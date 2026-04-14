@@ -20,7 +20,7 @@ fn greet(name: &str) -> String {
 fn get_data_dir_status(state: tauri::State<AppState>) -> Result<DataDirStatus, String> {
     let custom = state.custom_data_dir.lock().map_err(|e| e.to_string())?;
     if let Some(ref path) = *custom {
-        let writable = utils::app_data::is_dir_writable(path);
+        let _writable = utils::app_data::is_dir_writable(path);
         let fallback = utils::app_data::fallback_data_dir()?;
         let portable = utils::app_data::portable_data_dir()?;
         return Ok(DataDirStatus {
