@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Editor } from "@tiptap/react";
 
 interface ToolbarProps {
@@ -8,7 +9,7 @@ interface ToolbarButtonProps {
   onClick: () => void;
   isActive?: boolean;
   title: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }
 
 function ToolbarButton({ onClick, isActive, title, children }: ToolbarButtonProps) {
