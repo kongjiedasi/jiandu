@@ -19,7 +19,7 @@ function App() {
     setLoading(true);
     setError("");
     try {
-      const result = await invoke<DataDirStatus>("get_data_dir_status");
+      const result = await invoke<DataDirStatus>("get_data_dir");
       setStatus(result);
     } catch (e) {
       setError(String(e));
