@@ -1,7 +1,7 @@
 import { UIProvider, useUIStore } from "./stores/uiStore";
 import Layout from "./components/Layout";
 import EmptyState from "./notebook/EmptyState";
-import EditorPlaceholder from "./notebook/EditorPlaceholder";
+import { Editor } from "./editor";
 
 function AppContent() {
   const { state, dispatch } = useUIStore();
@@ -15,7 +15,7 @@ function AppContent() {
       {state.view === "empty" ? (
         <EmptyState onCreateDoc={handleCreateDoc} />
       ) : (
-        <EditorPlaceholder />
+        <Editor />
       )}
     </Layout>
   );

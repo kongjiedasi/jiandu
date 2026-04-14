@@ -1,0 +1,103 @@
+/* ProseMirror 编辑区域基础样式 */
+.editor-content {
+  min-height: 100%;
+  padding: 2rem 3rem;
+  max-width: 860px;
+  margin: 0 auto;
+  outline: none;
+  font-size: 1rem;
+  line-height: 1.75;
+  color: #1a1a1a;
+}
+
+/* 占位符 */
+.editor-content .is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: #aaa;
+  pointer-events: none;
+  float: left;
+  height: 0;
+}
+
+/* 标题 */
+.editor-content h1 {
+  font-size: 1.875rem;
+  font-weight: 700;
+  margin: 1.5rem 0 0.75rem;
+  line-height: 1.3;
+}
+.editor-content h2 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin: 1.25rem 0 0.625rem;
+  line-height: 1.35;
+}
+.editor-content h3 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin: 1rem 0 0.5rem;
+  line-height: 1.4;
+}
+
+/* 段落 */
+.editor-content p {
+  margin: 0.5rem 0;
+}
+
+/* 引用 */
+.editor-content blockquote {
+  border-left: 4px solid #e5e7eb;
+  margin: 0.75rem 0;
+  padding: 0.25rem 1rem;
+  color: #6b7280;
+}
+
+/* 列表 */
+.editor-content ul {
+  list-style-type: disc;
+  padding-left: 1.5rem;
+  margin: 0.5rem 0;
+}
+.editor-content ol {
+  list-style-type: decimal;
+  padding-left: 1.5rem;
+  margin: 0.5rem 0;
+}
+.editor-content li {
+  margin: 0.25rem 0;
+}
+
+/* 行内代码 */
+.editor-content code,
+.editor-inline-code {
+  background-color: #f3f4f6;
+  border-radius: 0.25rem;
+  padding: 0.1em 0.35em;
+  font-family: "Fira Mono", "Consolas", "Menlo", monospace;
+  font-size: 0.875em;
+  color: #374151;
+}
+
+/* 代码块 */
+.editor-content pre,
+.editor-code-block {
+  background-color: #1e1e2e;
+  border-radius: 0.5rem;
+  padding: 1rem 1.25rem;
+  margin: 0.75rem 0;
+  overflow-x: auto;
+}
+.editor-content pre code {
+  background: none;
+  padding: 0;
+  font-family: "Fira Mono", "Consolas", "Menlo", monospace;
+  font-size: 0.875rem;
+  color: #cdd6f4;
+}
+
+/* 水平分隔线 */
+.editor-content hr {
+  border: none;
+  border-top: 2px solid #e5e7eb;
+  margin: 1.5rem 0;
+}
