@@ -77,3 +77,40 @@
 4. **提交前必须口头总结**：执行 `git commit` 前，向用户说明本次提交的概要内容。
 5. **使用指定开发者账号提交到 `dev` 分支**：确保以 `develop1` 或 `develop2` 身份将代码推送到 `dev` 分支，禁止直接向 `main` 分支推送。
 6. **保持轻量**：不引入不必要的重型依赖，不设计超前的抽象。
+
+## 附录：常用命令
+
+### 启动项目
+
+```bash
+pnpm tauri dev   # 启动桌面应用（首次编译 Rust 约 60s，后续热重载）
+```
+
+- 关闭窗口（点 X）会终止所有服务，包括 Vite dev server。
+- **不要** 用 `pnpm dev` 验收 UI，必须用 `pnpm tauri dev` 看真实桌面窗口。
+
+---
+
+## 附录：Claude Code 工具陷阱与处理
+
+### A.1 worktree 内使用 Bash 工具报 127 错误
+**现象**：当 Claude 会话位于某个 worktree 目录时，直接通过 Bash 工具执行任何命令（即使指定了绝对路径）都会返回 `exit code 127`，错误信息包含 `No such file or directory`（指向 shell snapshot 文件）。
+
+**原因**：Bash 工具在该环境下无法正确解析 shell snapshot 路径。
+
+**正确处理**：
+1. 先调用 `ExitWorktree` 返回主仓库目录；
+2. 再通过 Bash 执行需要操作的命令（如 `git worktree remove`）。
+
+**错误示例**（在 worktree 内直接执行）：
+```
+Bash({ command: "git worktree remove -f E:/鸟雀/.claude/worktrees/xxx" })
+→ exit code 127
+```
+
+**正确示例**：
+```
+ExitWorktree({ action: "keep" })
+Bash({ command: "git worktree remove -f .claude/worktrees/xxx" })
+→ 成功
+```
