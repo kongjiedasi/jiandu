@@ -1,4 +1,5 @@
 use std::sync::Mutex;
+use tauri::Manager;
 
 mod commands;
 mod services;
@@ -58,6 +59,13 @@ pub fn run() {
             commands::data_dir::set_data_dir,
             pick_data_dir,
         ])
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { .. } = event {
+                // 点击 X 时显式退出整个进程，确保 Tauri CLI 能及时清理
+                // beforeDevCommand（Vite dev server）等子进程，避免端口残留
+                window.app_handle().exit(0);
+            }
+        })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
