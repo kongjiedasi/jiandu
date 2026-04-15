@@ -240,6 +240,62 @@ pub async fn list_trashed_documents(
     Ok(docs)
 }
 
+/// 批量更新文档排序，在事务中执行以保证原子性
+/// items: (id, sort_order) 对的切片
+pub async fn reorder_documents(pool: &SqlitePool, items: &[(String, i64)]) -> Result<(), sqlx::Error> {
+    let mut tx = pool.begin().await?;
+
+    for (id, sort_order) in items {
+        sqlx::query("UPDATE documents SET sort_order = ? WHERE id = ? AND is_deleted = 0")
+            .bind(sort_order)
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+    }
+
+    tx.commit().await?;
+    info!(count = items.len(), "文档排序已更新");
+    Ok(())
+}
+
+/// 移动文档到指定分组并更新排序
+/// new_group_id 为 None 时将文档移到未分组（group_id = NULL）
+pub async fn move_document(
+    pool: &SqlitePool,
+    id: &str,
+    new_group_id: Option<&str>,
+    sort_order: i64,
+) -> Result<(), sqlx::Error> {
+    let now = chrono::Utc::now().to_rfc3339();
+
+    let result = sqlx::query(
+        r#"
+        UPDATE documents
+        SET group_id = ?, sort_order = ?, updated_at = ?
+        WHERE id = ? AND is_deleted = 0
+        "#,
+    )
+    .bind(new_group_id)
+    .bind(sort_order)
+    .bind(&now)
+    .bind(id)
+    .execute(pool)
+    .await?;
+
+    if result.rows_affected() == 0 {
+        warn!(id = %id, "move_document: 未找到目标文档");
+        return Err(sqlx::Error::RowNotFound);
+    }
+
+    info!(
+        id = %id,
+        new_group_id = ?new_group_id,
+        sort_order = sort_order,
+        "文档已移动"
+    );
+    Ok(())
+}
+
 /// 清理超过 N 天的软删除文档（硬删除）
 /// 返回清理的文档数量
 pub async fn purge_old_trashed(pool: &SqlitePool, days: i64) -> Result<u64, sqlx::Error> {

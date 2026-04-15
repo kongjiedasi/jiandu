@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import SimpleDocumentList from "../notebook/SimpleDocumentList";
+import DirectoryTree from "../notebook/DirectoryTree";
 
 interface LayoutProps {
   children: ReactNode;
@@ -10,7 +10,7 @@ export default function Layout({ children }: LayoutProps) {
     <div className="flex h-screen">
       {/* 左侧目录区：固定 260px */}
       <aside className="flex w-[260px] flex-shrink-0 flex-col bg-gray-100 border-r border-gray-200">
-        <SimpleDocumentList />
+        <DirectoryTree />
       </aside>
 
       {/* 右侧内容区：flex-1 自适应 */}

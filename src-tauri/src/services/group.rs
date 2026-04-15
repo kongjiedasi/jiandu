@@ -80,6 +80,24 @@ pub async fn rename_group(pool: &SqlitePool, id: &str, name: &str) -> Result<(),
     Ok(())
 }
 
+/// 批量更新分组排序，在事务中执行以保证原子性
+/// items: (id, sort_order) 对的切片
+pub async fn reorder_groups(pool: &SqlitePool, items: &[(String, i64)]) -> Result<(), sqlx::Error> {
+    let mut tx = pool.begin().await?;
+
+    for (id, sort_order) in items {
+        sqlx::query("UPDATE groups SET sort_order = ? WHERE id = ?")
+            .bind(sort_order)
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+    }
+
+    tx.commit().await?;
+    tracing::info!(count = items.len(), "分组排序已更新");
+    Ok(())
+}
+
 /// 删除分组；外键约束为 ON DELETE SET NULL，关联文档的 group_id 将被置为 NULL（文档保留，移至未分组）
 pub async fn delete_group(pool: &SqlitePool, id: &str) -> Result<(), sqlx::Error> {
     let rows_affected = sqlx::query("DELETE FROM groups WHERE id = ?")

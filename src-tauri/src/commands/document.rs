@@ -3,6 +3,7 @@ use tauri::State;
 
 use crate::models::{Document, DocumentSummary};
 use crate::services::document as svc;
+use crate::commands::notebook::ReorderItem;
 
 #[tauri::command]
 pub async fn cmd_create_document(
@@ -135,6 +136,39 @@ pub async fn cmd_purge_old_trashed(
         return Err("天数不能为负数".to_string());
     }
     svc::purge_old_trashed(&pool, days)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn cmd_reorder_documents(
+    pool: State<'_, SqlitePool>,
+    items: Vec<ReorderItem>,
+) -> Result<(), String> {
+    if items.is_empty() {
+        return Ok(());
+    }
+    let pairs: Vec<(String, i64)> = items.into_iter().map(|i| (i.id, i.sort_order)).collect();
+    svc::reorder_documents(&pool, &pairs)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn cmd_move_document(
+    pool: State<'_, SqlitePool>,
+    id: String,
+    new_group_id: Option<String>,
+    sort_order: i64,
+) -> Result<(), String> {
+    let id = id.trim().to_string();
+    if id.is_empty() {
+        return Err("文档 ID 不能为空".to_string());
+    }
+    let new_group_id = new_group_id
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    svc::move_document(&pool, &id, new_group_id.as_deref(), sort_order)
         .await
         .map_err(|e| e.to_string())
 }

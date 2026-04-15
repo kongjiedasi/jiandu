@@ -92,6 +92,13 @@ pub fn run() {
             commands::document::cmd_restore_document,
             commands::document::cmd_list_trashed,
             commands::document::cmd_purge_old_trashed,
+            // Reorder & Move
+            commands::notebook::cmd_reorder_notebooks,
+            commands::group::cmd_reorder_groups,
+            commands::document::cmd_reorder_documents,
+            commands::document::cmd_move_document,
+            // Import
+            commands::import::cmd_import_markdown_folder,
         ])
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { .. } = event {

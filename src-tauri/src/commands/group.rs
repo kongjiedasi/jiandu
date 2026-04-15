@@ -3,6 +3,8 @@ use tauri::State;
 
 use crate::models::Group;
 use crate::services::group as svc;
+// 复用 notebook command 中定义的 ReorderItem，避免重复定义
+use crate::commands::notebook::ReorderItem;
 
 #[tauri::command]
 pub async fn cmd_create_group(
@@ -72,6 +74,20 @@ pub async fn cmd_delete_group(
         return Err("分组 ID 不能为空".to_string());
     }
     svc::delete_group(&pool, &id)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn cmd_reorder_groups(
+    pool: State<'_, SqlitePool>,
+    items: Vec<ReorderItem>,
+) -> Result<(), String> {
+    if items.is_empty() {
+        return Ok(());
+    }
+    let pairs: Vec<(String, i64)> = items.into_iter().map(|i| (i.id, i.sort_order)).collect();
+    svc::reorder_groups(&pool, &pairs)
         .await
         .map_err(|e| e.to_string())
 }
