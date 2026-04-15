@@ -87,7 +87,9 @@ export const SLASH_COMMANDS: SlashCommand[] = [
 
 /**
  * 根据查询字符串过滤命令列表。
- * 支持中文直接匹配、拼音前缀匹配、拼音/英文包含匹配。
+ * 支持中文直接匹配（路径 1）和拼音/英文前缀匹配（路径 2）。
+ * 注意：路径 1 的 label/description 包含匹配已覆盖「代码」同时命中行内代码和代码块的场景，
+ * 无需对 keywords 使用 includes，否则会造成短串误匹配（如 "ol" 命中 "bold"）。
  */
 export function filterCommands(query: string): SlashCommand[] {
   if (!query) return SLASH_COMMANDS;
@@ -95,12 +97,10 @@ export function filterCommands(query: string): SlashCommand[] {
   const q = query.toLowerCase().trim();
 
   return SLASH_COMMANDS.filter((cmd) => {
-    // 路径 1：label/description 直接包含（中文输入）
+    // 路径 1：label/description 直接包含（中文输入，如 "代码" 同时匹配「代码块」和「行内代码」）
     if (cmd.label.includes(q) || cmd.description.includes(q)) return true;
-    // 路径 2：keywords 前缀匹配（拼音输入，如 "daimakuai"）
+    // 路径 2：keywords 前缀匹配（拼音/英文，如 "daimakuai"、"h1"、"dmk"）
     if (cmd.keywords.some((kw) => kw.startsWith(q))) return true;
-    // 路径 3：keywords 包含匹配（处理 "代码" 同时命中两个代码命令）
-    if (cmd.keywords.some((kw) => kw.includes(q))) return true;
     return false;
   });
 }
