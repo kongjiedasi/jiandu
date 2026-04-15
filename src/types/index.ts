@@ -1,0 +1,50 @@
+// 对应 Rust models/mod.rs，serde 默认序列化（snake_case 字段）
+
+export interface Notebook {
+  id: string;
+  name: string;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Group {
+  id: string;
+  notebook_id: string;
+  name: string;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+/** 文档摘要（列表展示用，不含 content_json） */
+export interface DocumentSummary {
+  id: string;
+  notebook_id: string;
+  group_id: string | null;
+  title: string;
+  /** SQLite INTEGER：0 = 未收藏，非 0 = 已收藏 */
+  is_starred: number;
+  sort_order: number;
+  /** 软删除时间（回收站视图使用），未删除时为 null */
+  deleted_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** 完整文档（含内容） */
+export interface Document {
+  id: string;
+  notebook_id: string;
+  group_id: string | null;
+  title: string;
+  content_json: string;
+  /** SQLite INTEGER：0 = 未删除，非 0 = 已删除 */
+  is_deleted: number;
+  deleted_at: string | null;
+  /** SQLite INTEGER：0 = 未收藏，非 0 = 已收藏 */
+  is_starred: number;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
