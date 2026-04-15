@@ -2,6 +2,7 @@ import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
 import Toolbar from "./Toolbar";
+import { SlashCommandExtension } from "./slash-command";
 import "./editor.css";
 
 export default function Editor() {
@@ -15,6 +16,7 @@ export default function Editor() {
       Placeholder.configure({
         placeholder: "开始输入，或使用 / 唤起命令…",
       }),
+      SlashCommandExtension,
     ],
     editorProps: {
       attributes: {
