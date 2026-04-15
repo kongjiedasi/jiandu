@@ -117,3 +117,24 @@ ExitWorktree({ action: "keep" })
 Bash({ command: "git worktree remove -f .claude/worktrees/xxx" })
 → 成功
 ```
+
+### A.2 Bash 工具中 git 命令带中文路径报 127 错误
+**现象**：`git -C "E:/鸟雀" status` 返回 exit 127，但不带中文路径的 `git status` 完全正常。
+
+**原因**：Git Bash 在解析 `-C <path>` 中的 CJK 字符时失败。
+
+**正确处理**：
+- **不要** 使用 `git -C "/含中文的路径/..."` 形式。
+- **直接**在仓库 CWD 内执行 `git`（Claude Code 会话 CWD 已经是 `E:\鸟雀`，无需 `-C`）。
+
+### A.3 Bash 工具中多行命令（heredoc）报 127 错误
+**现象**：包含 `<< 'EOF'` heredoc 的多行 Bash 命令失败，简单单行命令正常。
+
+**原因**：Bash 工具的命令拼接机制不支持跨行 heredoc 结构。
+
+**正确处理（git commit 消息）**：
+1. 用 **Write 工具**将提交信息写入 `C:\Users\MyPC\AppData\Local\Temp\git_commit_msg.txt`；
+2. 用单行 Bash：`git commit -F /c/Users/MyPC/AppData/Local/Temp/git_commit_msg.txt`；
+3. 用单行 Bash 清理：`rm /c/Users/MyPC/AppData/Local/Temp/git_commit_msg.txt`。
+
+此方法已固化到 `git-commit` skill，后续直接调用 `/git-commit` 即可。
