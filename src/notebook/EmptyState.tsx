@@ -1,0 +1,43 @@
+interface EmptyStateProps {
+  onCreateDoc: () => void;
+}
+
+export default function EmptyState({ onCreateDoc }: EmptyStateProps) {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center bg-white p-8">
+      {/* 插图占位 */}
+      <div className="mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-indigo-50">
+        <svg
+          className="h-12 w-12 text-indigo-300"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={1.5}
+            d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"
+          />
+        </svg>
+      </div>
+
+      {/* 引导文案 */}
+      <h2 className="mb-2 text-xl font-semibold text-gray-700">
+        还没有文档
+      </h2>
+      <p className="mb-8 text-center text-gray-400">
+        点击左上角新建一篇吧
+      </p>
+
+      {/* 新建文档按钮 */}
+      <button
+        onClick={onCreateDoc}
+        className="rounded-lg bg-indigo-600 px-6 py-2.5 font-medium text-white shadow transition hover:bg-indigo-700 active:bg-indigo-800"
+      >
+        新建文档
+      </button>
+    </div>
+  );
+}
