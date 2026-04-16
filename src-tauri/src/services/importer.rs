@@ -154,7 +154,7 @@ fn markdown_to_tiptap(md: &str) -> Value {
             Event::End(TagEnd::Heading(_))
             | Event::End(TagEnd::Paragraph)
             | Event::End(TagEnd::CodeBlock)
-            | Event::End(TagEnd::BlockQuote) => {
+            | Event::End(TagEnd::BlockQuote(_)) => {
                 flush_inline(&mut stack, &mut inline_buf);
                 pop_and_append(&mut stack);
             }
