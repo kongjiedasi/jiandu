@@ -166,6 +166,10 @@ export default function DirectoryTree() {
   const [importMessage, setImportMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const importTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // 用 ref 读取最新 docsCache，避免 effect 闭包陈旧
+  const docsCacheRef = useRef<DocsCache>({});
+  docsCacheRef.current = docsCache;
+
   // 当前拖拽中的 item（用于 DragOverlay）
   const [activeItem, setActiveItem] = useState<DragItem | null>(null);
 
@@ -249,6 +253,19 @@ export default function DirectoryTree() {
     }
   }, [editingTarget]);
 
+  // ── 监听 activeDocument 变化，若文档不在 docsCache 中则刷新对应缓存 ─────────────
+  // 场景：从 EmptyState 等外部创建文档后，DirectoryTree 需要自动补充缓存项
+
+  useEffect(() => {
+    if (!activeDocument) return;
+    const key = docsCacheKey(activeDocument.notebook_id, activeDocument.group_id);
+    const cached = docsCacheRef.current[key];
+    if (!cached || !cached.some((d) => d.id === activeDocument.id)) {
+      void refreshGroupDocs(activeDocument.notebook_id, activeDocument.group_id);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeDocument?.id]);
+
   // ── 展开/折叠 笔记本 ─────────────────────────────────────────────────────────
 
   const toggleNotebook = useCallback(
@@ -256,6 +273,11 @@ export default function DirectoryTree() {
       const isOpen = expanded.notebooks.has(notebookId);
       if (!isOpen) {
         await fetchGroups(notebookId);
+        setActiveNotebook(notebookId);
+        // 同步加载根目录文档（groupId=null）
+        const rootKey = docsCacheKey(notebookId, null);
+        const rootDocs = await fetchDocumentsAndReturn(notebookId, null);
+        setDocsCache((prev) => ({ ...prev, [rootKey]: rootDocs }));
       }
       setExpanded((prev) => {
         const next = new Set(prev.notebooks);
@@ -263,7 +285,7 @@ export default function DirectoryTree() {
         return { ...prev, notebooks: next };
       });
     },
-    [expanded.notebooks, fetchGroups]
+    [expanded.notebooks, fetchGroups, setActiveNotebook]  // fetchDocumentsAndReturn 定义在后，只在函数体闭包中捕获，不放入 deps
   );
 
   // ── 展开/折叠 分组 ───────────────────────────────────────────────────────────
@@ -1074,6 +1096,65 @@ export default function DirectoryTree() {
                         );
                       })}
                     </SortableContext>
+                    {/* 根目录文档（groupId = null），笔记本展开时直接显示 */}
+                    {(() => {
+                      const rootKey = docsCacheKey(notebook.id, null);
+                      const rootDocs = docsCache[rootKey] ?? [];
+                      if (rootDocs.length === 0) return null;
+                      const rootDocDndIds = rootDocs.map((d) => `doc-${d.id}`);
+                      return (
+                        <SortableContext items={rootDocDndIds} strategy={verticalListSortingStrategy}>
+                          {rootDocs.map((doc) => {
+                            const isActive = activeDocument?.id === doc.id;
+                            const isEditingDoc = editingTarget?.kind === 'document' && editingTarget.id === doc.id;
+                            return (
+                              <SortableDocRow
+                                key={doc.id}
+                                docId={doc.id}
+                                isActive={isActive}
+                                isEditing={isEditingDoc}
+                                isDraggingGlobal={isDraggingGlobal}
+                                onClick={() => handleOpenDocument(doc.id, notebook.id, null)}
+                                onContextMenu={(e) => {
+                                  if (isEditingDoc) { e.preventDefault(); e.stopPropagation(); return; }
+                                  e.stopPropagation();
+                                  handleContextMenu(e, {
+                                    kind: 'document',
+                                    id: doc.id,
+                                    name: doc.title || '无标题',
+                                    notebookId: notebook.id,
+                                    groupId: null,
+                                  });
+                                }}
+                                onDoubleClick={(e) => {
+                                  e.stopPropagation();
+                                  startEditing('document', doc.id, doc.title || '无标题');
+                                }}
+                              >
+                                {isEditingDoc ? (
+                                  <input
+                                    ref={editingInputRef}
+                                    className={[
+                                      'flex-1 text-sm leading-5 px-1 rounded outline-none bg-white border',
+                                      editingError ? 'border-red-500' : 'border-indigo-400',
+                                    ].join(' ')}
+                                    value={editingName}
+                                    onChange={(e) => { setEditingName(e.target.value); setEditingError(false); }}
+                                    onKeyDown={(e) => handleEditKeyDown(e, doc.title || '无标题', notebook.id, null)}
+                                    onBlur={() => commitEditing(editingTarget, editingName, doc.title || '无标题', notebook.id, null)}
+                                    onClick={(e) => e.stopPropagation()}
+                                  />
+                                ) : (
+                                  <span className="flex-1 truncate leading-5 pl-1">
+                                    {doc.title || '无标题'}
+                                  </span>
+                                )}
+                              </SortableDocRow>
+                            );
+                          })}
+                        </SortableContext>
+                      );
+                    })()}
                   </div>
                 )}
               </div>

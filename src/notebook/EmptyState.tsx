@@ -28,7 +28,7 @@ export default function EmptyState({ onCreateDoc }: EmptyStateProps) {
         还没有文档
       </h2>
       <p className="mb-8 text-center text-gray-400">
-        点击左上角新建一篇吧
+        从左侧展开笔记本，或点击下方按钮新建一篇
       </p>
 
       {/* 新建文档按钮 */}
