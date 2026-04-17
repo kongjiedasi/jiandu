@@ -3,6 +3,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-dialog';
 import { useNotebookStore } from '../stores/notebookStore';
 import { useDocumentStore } from '../stores/documentStore';
+import PromptModal from '../components/PromptModal';
 import type { DocumentSummary } from '../types';
 
 interface DocumentListPanelProps {
@@ -35,6 +36,7 @@ export default function DocumentListPanel({ collapsed = false, onCollapseRequest
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState('');
   const [editingError, setEditingError] = useState(false);
+  const [docPromptOpen, setDocPromptOpen] = useState(false);
   const editingInputRef = useRef<HTMLInputElement>(null);
   const plusButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -115,18 +117,25 @@ export default function DocumentListPanel({ collapsed = false, onCollapseRequest
     [commitEditing, cancelEditing]
   );
 
-  const handleCreateDocument = useCallback(async () => {
+  const handleCreateDocument = useCallback(() => {
     setPlusMenuOpen(false);
     if (!activeKbId) return;
-    const title = window.prompt('请输入文档标题', '无标题');
-    if (!title?.trim()) return;
-    try {
-      const doc = await createDocument(activeKbId, title.trim());
-      await openDocument(doc.id);
-    } catch (err) {
-      console.error('[DocumentListPanel] 新建文档失败:', err);
-    }
-  }, [activeKbId, createDocument, openDocument]);
+    setDocPromptOpen(true);
+  }, [activeKbId]);
+
+  const handleConfirmCreateDocument = useCallback(
+    async (title: string) => {
+      setDocPromptOpen(false);
+      if (!title.trim() || !activeKbId) return;
+      try {
+        const doc = await createDocument(activeKbId, title.trim());
+        await openDocument(doc.id);
+      } catch (err) {
+        console.error('[DocumentListPanel] 新建文档失败:', err);
+      }
+    },
+    [activeKbId, createDocument, openDocument]
+  );
 
   const handleImportMarkdown = useCallback(async () => {
     setPlusMenuOpen(false);
@@ -300,6 +309,16 @@ export default function DocumentListPanel({ collapsed = false, onCollapseRequest
           onAction={handleMenuAction}
         />
       )}
+
+      {/* 新建文档模态框 */}
+      <PromptModal
+        isOpen={docPromptOpen}
+        title="新建文档"
+        placeholder="文档标题"
+        defaultValue="无标题"
+        onConfirm={handleConfirmCreateDocument}
+        onCancel={() => setDocPromptOpen(false)}
+      />
     </div>
   );
 }

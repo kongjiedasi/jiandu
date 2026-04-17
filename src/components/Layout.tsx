@@ -10,6 +10,8 @@ interface LayoutProps {
   onSidebar1ExpandRequest?: () => void;
   onSidebar2ExpandRequest?: () => void;
   onCollapseAllRequest?: () => void;
+  onSidebar1WidthChange?: (width: number) => void;
+  onSidebar2WidthChange?: (width: number) => void;
 }
 
 export default function Layout({
@@ -21,10 +23,42 @@ export default function Layout({
   onSidebar1ExpandRequest,
   onSidebar2ExpandRequest,
   onCollapseAllRequest,
+  onSidebar1WidthChange,
+  onSidebar2WidthChange,
 }: LayoutProps) {
   const s1Width = sidebar1Collapsed ? 56 : sidebar1Width;
   const s2Width = sidebar2Collapsed ? 0 : sidebar2Width;
   const bothCollapsed = sidebar1Collapsed && sidebar2Collapsed;
+
+  // 拖拽调整宽度
+  const handleResizeStart = (
+    e: React.MouseEvent,
+    _target: 'sidebar1' | 'sidebar2',
+    currentWidth: number,
+    onChange?: (width: number) => void
+  ) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startWidth = currentWidth;
+
+    const handleMouseMove = (moveEvent: MouseEvent) => {
+      const delta = moveEvent.clientX - startX;
+      const newWidth = Math.max(150, Math.min(400, startWidth + delta));
+      onChange?.(newWidth);
+    };
+
+    const handleMouseUp = () => {
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    };
+
+    document.addEventListener('mousemove', handleMouseMove);
+    document.addEventListener('mouseup', handleMouseUp);
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+  };
 
   return (
     <div className="flex h-screen overflow-hidden">
@@ -36,6 +70,7 @@ export default function Layout({
         <KnowledgeBasePanel
           collapsed={sidebar1Collapsed}
           onExpandRequest={onSidebar1ExpandRequest}
+          onCollapseRequest={onCollapseAllRequest}
         />
 
         {/* 第一栏收起时，左边缘悬停展开按钮 */}
@@ -61,6 +96,7 @@ export default function Layout({
         <div
           className="w-[4px] flex-shrink-0 cursor-col-resize bg-transparent hover:bg-indigo-200 active:bg-indigo-300"
           title="拖拽调整宽度"
+          onMouseDown={(e) => handleResizeStart(e, 'sidebar1', sidebar1Width, onSidebar1WidthChange)}
         />
       )}
 
@@ -80,11 +116,15 @@ export default function Layout({
         <div
           className="w-[4px] flex-shrink-0 cursor-col-resize bg-transparent hover:bg-indigo-200 active:bg-indigo-300"
           title="拖拽调整宽度"
+          onMouseDown={(e) => handleResizeStart(e, 'sidebar2', sidebar2Width, onSidebar2WidthChange)}
         />
       )}
 
       {/* 第三栏：编辑区域 */}
-      <main className="relative flex flex-1 flex-col overflow-hidden">
+      <main
+        className="relative flex flex-1 flex-col overflow-hidden"
+        onContextMenu={(e) => e.preventDefault()}
+      >
         {/* 双栏收起时，编辑器左侧悬浮展开按钮 */}
         {bothCollapsed && (
           <button

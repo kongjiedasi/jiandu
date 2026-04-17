@@ -123,15 +123,25 @@ function AppContent() {
     setSidebar2Collapsed(false);
   };
 
+  // 展开第一栏时，如果第二栏也是收起的，同步展开第二栏，避免用户困惑
+  const handleExpandSidebar1 = () => {
+    setSidebar1Collapsed(false);
+    if (sidebar2Collapsed) {
+      setSidebar2Collapsed(false);
+    }
+  };
+
   return (
     <Layout
       sidebar1Collapsed={sidebar1Collapsed}
       sidebar2Collapsed={sidebar2Collapsed}
       sidebar1Width={sidebar1Width}
       sidebar2Width={sidebar2Width}
-      onSidebar1ExpandRequest={() => setSidebar1Collapsed(false)}
+      onSidebar1ExpandRequest={handleExpandSidebar1}
       onSidebar2ExpandRequest={handleExpandAll}
       onCollapseAllRequest={handleCollapseAll}
+      onSidebar1WidthChange={setSidebar1Width}
+      onSidebar2WidthChange={setSidebar2Width}
     >
       {state.view === "empty" ? (
         <EmptyState onCreateDoc={() => { void handleCreateDoc(); }} />

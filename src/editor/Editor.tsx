@@ -57,7 +57,7 @@ export default function Editor() {
   if (!editor) return null;
 
   return (
-    <div className="flex flex-1 flex-col overflow-hidden bg-white">
+    <div className="flex flex-1 flex-col overflow-hidden bg-white" onContextMenu={(e) => e.preventDefault()}>
       <div className="flex items-center justify-between border-b border-gray-200 bg-white px-3 py-1.5">
         <Toolbar editor={editor} />
         <div className="ml-2 flex-shrink-0">

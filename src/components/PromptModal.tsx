@@ -1,0 +1,80 @@
+import { useEffect, useRef, useState } from 'react';
+
+interface PromptModalProps {
+  isOpen: boolean;
+  title: string;
+  placeholder?: string;
+  defaultValue?: string;
+  confirmText?: string;
+  cancelText?: string;
+  onConfirm: (value: string) => void;
+  onCancel: () => void;
+}
+
+export default function PromptModal({
+  isOpen,
+  title,
+  placeholder,
+  defaultValue = '',
+  confirmText = '确认',
+  cancelText = '取消',
+  onConfirm,
+  onCancel,
+}: PromptModalProps) {
+  const [value, setValue] = useState(defaultValue);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setValue(defaultValue);
+      // 稍延迟聚焦，确保模态框已渲染
+      const timer = setTimeout(() => {
+        inputRef.current?.focus();
+        inputRef.current?.select();
+      }, 50);
+      return () => clearTimeout(timer);
+    }
+  }, [isOpen, defaultValue]);
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30">
+      <div className="w-80 rounded-lg bg-white p-4 shadow-lg">
+        <h3 className="mb-3 text-sm font-semibold text-gray-800">{title}</h3>
+        <input
+          ref={inputRef}
+          type="text"
+          className="mb-4 w-full rounded border border-gray-300 px-2 py-1.5 text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+          placeholder={placeholder}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              onConfirm(value);
+            }
+            if (e.key === 'Escape') {
+              e.preventDefault();
+              onCancel();
+            }
+          }}
+        />
+        <div className="flex justify-end gap-2">
+          <button
+            onClick={onCancel}
+            className="rounded px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-100 transition-colors"
+          >
+            {cancelText}
+          </button>
+          <button
+            onClick={() => onConfirm(value)}
+            className="rounded bg-indigo-600 px-3 py-1.5 text-sm text-white hover:bg-indigo-700 transition-colors"
+          >
+            {confirmText}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

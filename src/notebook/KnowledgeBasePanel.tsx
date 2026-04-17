@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { useNotebookStore } from '../stores/notebookStore';
+import PromptModal from '../components/PromptModal';
 import type { KnowledgeBase } from '../types';
 
 interface KnowledgeBasePanelProps {
   collapsed?: boolean;
   onExpandRequest?: () => void;
+  onCollapseRequest?: () => void;
 }
 
 type MenuTarget = { kind: 'kb'; id: string; name: string } | { kind: 'blank' };
@@ -15,7 +17,7 @@ interface ContextMenuState {
   target: MenuTarget;
 }
 
-export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest }: KnowledgeBasePanelProps) {
+export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest, onCollapseRequest }: KnowledgeBasePanelProps) {
   const {
     knowledgeBases,
     activeKbId,
@@ -32,6 +34,7 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest 
   const [editingError, setEditingError] = useState(false);
   const [searchKeyword, setSearchKeyword] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
+  const [kbPromptOpen, setKbPromptOpen] = useState(false);
   const editingInputRef = useRef<HTMLInputElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -138,16 +141,23 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest 
     }
   }, [collapsed, onExpandRequest, handleSearchSubmit]);
 
-  const handleCreate = useCallback(async () => {
-    const name = window.prompt('请输入知识库名称', '新建知识库');
-    if (!name?.trim()) return;
-    try {
-      await createKnowledgeBase(name.trim());
-      await fetchKnowledgeBases();
-    } catch (err) {
-      console.error('[KnowledgeBasePanel] 新建知识库失败:', err);
-    }
-  }, [createKnowledgeBase, fetchKnowledgeBases]);
+  const handleCreate = useCallback(() => {
+    setKbPromptOpen(true);
+  }, []);
+
+  const handleConfirmCreate = useCallback(
+    async (name: string) => {
+      setKbPromptOpen(false);
+      if (!name.trim()) return;
+      try {
+        await createKnowledgeBase(name.trim());
+        await fetchKnowledgeBases();
+      } catch (err) {
+        console.error('[KnowledgeBasePanel] 新建知识库失败:', err);
+      }
+    },
+    [createKnowledgeBase, fetchKnowledgeBases]
+  );
 
   const handleDelete = useCallback(
     async (kb: KnowledgeBase) => {
@@ -256,6 +266,15 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest 
       <div className="flex flex-col gap-2 px-3 py-2 border-b border-gray-200 shrink-0">
         <div className="flex items-center justify-between">
           <span className="font-semibold text-gray-600 text-xs tracking-wide uppercase">知识库</span>
+          <button
+            onClick={onCollapseRequest}
+            className="w-6 h-6 flex items-center justify-center rounded text-gray-400 hover:bg-gray-200 hover:text-indigo-600 transition-colors"
+            title="收起知识库栏"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
+            </svg>
+          </button>
         </div>
         <div className="relative">
           <input
@@ -352,6 +371,16 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest 
           onAction={handleMenuAction}
         />
       )}
+
+      {/* 新建知识库模态框 */}
+      <PromptModal
+        isOpen={kbPromptOpen}
+        title="新建知识库"
+        placeholder="知识库名称"
+        defaultValue="新建知识库"
+        onConfirm={handleConfirmCreate}
+        onCancel={() => setKbPromptOpen(false)}
+      />
     </div>
   );
 }
