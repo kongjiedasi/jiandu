@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { UIProvider, useUIStore } from "./stores/uiStore";
 import { useDocumentStore } from "./stores";
 import { useNotebookStore } from "./stores";
@@ -6,12 +6,98 @@ import Layout from "./components/Layout";
 import EmptyState from "./notebook/EmptyState";
 import { Editor } from "./editor";
 
+const LAYOUT_KEY = "niaoque_layout_state";
+
+interface LayoutState {
+  sidebar1Collapsed: boolean;
+  sidebar2Collapsed: boolean;
+  sidebar1Width: number;
+  sidebar2Width: number;
+  lastKbId: string | null;
+  lastDocId: string | null;
+}
+
+function saveLayoutState(state: LayoutState) {
+  try {
+    localStorage.setItem(LAYOUT_KEY, JSON.stringify(state));
+  } catch {
+    // 忽略 localStorage 写入失败
+  }
+}
+
+function loadLayoutState(): Partial<LayoutState> | null {
+  try {
+    const raw = localStorage.getItem(LAYOUT_KEY);
+    return raw ? (JSON.parse(raw) as Partial<LayoutState>) : null;
+  } catch {
+    return null;
+  }
+}
+
 function AppContent() {
   const { state, dispatch } = useUIStore();
-  const { activeDocument, createDocument } = useDocumentStore();
-  const { activeKbId } = useNotebookStore();
+  const { activeDocument, createDocument, openDocument } = useDocumentStore();
+  const { activeKbId, fetchKnowledgeBases, setActiveKb, knowledgeBases } = useNotebookStore();
   const [sidebar1Collapsed, setSidebar1Collapsed] = useState(false);
   const [sidebar2Collapsed, setSidebar2Collapsed] = useState(false);
+  const [sidebar1Width, setSidebar1Width] = useState(200);
+  const [sidebar2Width, setSidebar2Width] = useState(240);
+  const initializedRef = useRef(false);
+
+  // 初始化：从 localStorage 恢复状态
+  useEffect(() => {
+    if (initializedRef.current) return;
+    initializedRef.current = true;
+
+    const saved = loadLayoutState();
+    if (!saved) return;
+
+    if (typeof saved.sidebar1Collapsed === "boolean") {
+      setSidebar1Collapsed(saved.sidebar1Collapsed);
+    }
+    if (typeof saved.sidebar2Collapsed === "boolean") {
+      setSidebar2Collapsed(saved.sidebar2Collapsed);
+    }
+    if (typeof saved.sidebar1Width === "number") {
+      setSidebar1Width(saved.sidebar1Width);
+    }
+    if (typeof saved.sidebar2Width === "number") {
+      setSidebar2Width(saved.sidebar2Width);
+    }
+
+    const restore = async () => {
+      await fetchKnowledgeBases();
+      if (saved.lastKbId) {
+        // 在 fetchKnowledgeBases 完成后检查 lastKbId 是否有效
+        // 由于 zustand 的 set 是同步的，fetchKnowledgeBases 已更新 knowledgeBases
+        const kbExists = knowledgeBases.some((kb) => kb.id === saved.lastKbId);
+        if (kbExists) {
+          setActiveKb(saved.lastKbId);
+        }
+      }
+      if (saved.lastDocId) {
+        try {
+          await openDocument(saved.lastDocId);
+        } catch {
+          // 文档不存在或已删除，静默忽略
+        }
+      }
+    };
+
+    void restore();
+  }, [fetchKnowledgeBases, setActiveKb, openDocument, knowledgeBases]);
+
+  // 持久化布局状态
+  useEffect(() => {
+    saveLayoutState({
+      sidebar1Collapsed,
+      sidebar2Collapsed,
+      sidebar1Width,
+      sidebar2Width,
+      lastKbId: activeKbId,
+      lastDocId: activeDocument?.id ?? null,
+    });
+  }, [sidebar1Collapsed, sidebar2Collapsed, sidebar1Width, sidebar2Width, activeKbId, activeDocument?.id]);
 
   // 有活跃文档时自动切换到编辑器视图；无文档时退回空态
   useEffect(() => {
@@ -41,6 +127,8 @@ function AppContent() {
     <Layout
       sidebar1Collapsed={sidebar1Collapsed}
       sidebar2Collapsed={sidebar2Collapsed}
+      sidebar1Width={sidebar1Width}
+      sidebar2Width={sidebar2Width}
       onSidebar1ExpandRequest={() => setSidebar1Collapsed(false)}
       onSidebar2ExpandRequest={handleExpandAll}
       onCollapseAllRequest={handleCollapseAll}
