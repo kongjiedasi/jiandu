@@ -4,6 +4,7 @@ import type { KnowledgeBase } from '../types';
 
 interface KnowledgeBasePanelProps {
   collapsed?: boolean;
+  onExpandRequest?: () => void;
 }
 
 type MenuTarget = { kind: 'kb'; id: string; name: string } | { kind: 'blank' };
@@ -14,7 +15,7 @@ interface ContextMenuState {
   target: MenuTarget;
 }
 
-export default function KnowledgeBasePanel({ collapsed = false }: KnowledgeBasePanelProps) {
+export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest }: KnowledgeBasePanelProps) {
   const {
     knowledgeBases,
     activeKbId,
@@ -29,7 +30,10 @@ export default function KnowledgeBasePanel({ collapsed = false }: KnowledgeBaseP
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState('');
   const [editingError, setEditingError] = useState(false);
+  const [searchKeyword, setSearchKeyword] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
   const editingInputRef = useRef<HTMLInputElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     fetchKnowledgeBases();
@@ -104,6 +108,36 @@ export default function KnowledgeBasePanel({ collapsed = false }: KnowledgeBaseP
     [commitEditing, cancelEditing]
   );
 
+  const handleSearchSubmit = useCallback(() => {
+    const trimmed = searchKeyword.trim();
+    if (trimmed) {
+      console.log('搜索:', trimmed);
+    }
+    window.alert('搜索功能将在 Phase 3 实现');
+  }, [searchKeyword]);
+
+  const handleSearchKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        handleSearchSubmit();
+      }
+    },
+    [handleSearchSubmit]
+  );
+
+  const handleSearchIconClick = useCallback(() => {
+    if (collapsed) {
+      onExpandRequest?.();
+      // 展开后自动聚焦搜索框
+      setTimeout(() => {
+        searchInputRef.current?.focus();
+      }, 250);
+    } else {
+      handleSearchSubmit();
+    }
+  }, [collapsed, onExpandRequest, handleSearchSubmit]);
+
   const handleCreate = useCallback(async () => {
     const name = window.prompt('请输入知识库名称', '新建知识库');
     if (!name?.trim()) return;
@@ -158,6 +192,15 @@ export default function KnowledgeBasePanel({ collapsed = false }: KnowledgeBaseP
         className="flex flex-col h-full items-center py-3 gap-3 select-none"
         onContextMenu={(e) => handleContextMenu(e, { kind: 'blank' })}
       >
+        <button
+          onClick={handleSearchIconClick}
+          className="w-10 h-10 rounded-lg flex items-center justify-center cursor-pointer text-gray-500 hover:bg-gray-200 hover:text-indigo-600 transition-colors"
+          title="搜索"
+        >
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+          </svg>
+        </button>
         {knowledgeBases.map((kb) => {
           const isActive = activeKbId === kb.id;
           return (
@@ -209,9 +252,36 @@ export default function KnowledgeBasePanel({ collapsed = false }: KnowledgeBaseP
       className="flex flex-col h-full select-none"
       onContextMenu={(e) => handleContextMenu(e, { kind: 'blank' })}
     >
-      {/* 顶部标题 */}
-      <div className="flex items-center justify-between px-3 py-2 border-b border-gray-200 shrink-0">
-        <span className="font-semibold text-gray-600 text-xs tracking-wide uppercase">知识库</span>
+      {/* 顶部标题 + 搜索 */}
+      <div className="flex flex-col gap-2 px-3 py-2 border-b border-gray-200 shrink-0">
+        <div className="flex items-center justify-between">
+          <span className="font-semibold text-gray-600 text-xs tracking-wide uppercase">知识库</span>
+        </div>
+        <div className="relative">
+          <input
+            ref={searchInputRef}
+            type="text"
+            value={searchKeyword}
+            onChange={(e) => setSearchKeyword(e.target.value)}
+            onKeyDown={handleSearchKeyDown}
+            onFocus={() => setSearchFocused(true)}
+            onBlur={() => setSearchFocused(false)}
+            placeholder="搜索文档..."
+            className={[
+              'w-full text-sm px-3 py-1.5 pr-8 rounded border bg-white outline-none transition-all',
+              searchFocused ? 'border-indigo-400 ring-2 ring-indigo-300' : 'border-gray-300',
+            ].join(' ')}
+          />
+          <button
+            onClick={handleSearchIconClick}
+            className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-indigo-600 transition-colors"
+            title="搜索"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+            </svg>
+          </button>
+        </div>
       </div>
 
       {/* 知识库列表 */}

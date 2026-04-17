@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { UIProvider, useUIStore } from "./stores/uiStore";
 import { useDocumentStore } from "./stores";
 import { useNotebookStore } from "./stores";
@@ -10,6 +10,7 @@ function AppContent() {
   const { state, dispatch } = useUIStore();
   const { activeDocument, createDocument } = useDocumentStore();
   const { activeKbId } = useNotebookStore();
+  const [sidebar1Collapsed, setSidebar1Collapsed] = useState(false);
 
   // 有活跃文档时自动切换到编辑器视图；无文档时退回空态
   useEffect(() => {
@@ -26,7 +27,10 @@ function AppContent() {
   }
 
   return (
-    <Layout>
+    <Layout
+      sidebar1Collapsed={sidebar1Collapsed}
+      onSidebar1ExpandRequest={() => setSidebar1Collapsed(false)}
+    >
       {state.view === "empty" ? (
         <EmptyState onCreateDoc={() => { void handleCreateDoc(); }} />
       ) : (

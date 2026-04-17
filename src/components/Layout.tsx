@@ -7,6 +7,7 @@ interface LayoutProps {
   sidebar2Collapsed?: boolean;
   sidebar1Width?: number;
   sidebar2Width?: number;
+  onSidebar1ExpandRequest?: () => void;
 }
 
 export default function Layout({
@@ -15,6 +16,7 @@ export default function Layout({
   sidebar2Collapsed = false,
   sidebar1Width = 200,
   sidebar2Width = 240,
+  onSidebar1ExpandRequest,
 }: LayoutProps) {
   const s1Width = sidebar1Collapsed ? 56 : sidebar1Width;
   const s2Width = sidebar2Collapsed ? 0 : sidebar2Width;
@@ -26,7 +28,10 @@ export default function Layout({
         className="flex flex-shrink-0 flex-col bg-gray-100 border-r border-gray-200 transition-[width] duration-200"
         style={{ width: s1Width }}
       >
-        <KnowledgeBasePanel collapsed={sidebar1Collapsed} />
+        <KnowledgeBasePanel
+          collapsed={sidebar1Collapsed}
+          onExpandRequest={onSidebar1ExpandRequest}
+        />
       </aside>
 
       {/* 第一栏与第二栏之间的可拖拽分隔线 */}
