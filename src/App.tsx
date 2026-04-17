@@ -37,7 +37,7 @@ function loadLayoutState(): Partial<LayoutState> | null {
 function AppContent() {
   const { state, dispatch } = useUIStore();
   const { activeDocument, createDocument, openDocument } = useDocumentStore();
-  const { activeKbId, fetchKnowledgeBases, setActiveKb, knowledgeBases } = useNotebookStore();
+  const { activeKbId, fetchKnowledgeBases, setActiveKb } = useNotebookStore();
   const [sidebar1Collapsed, setSidebar1Collapsed] = useState(false);
   const [sidebar2Collapsed, setSidebar2Collapsed] = useState(false);
   const [sidebar1Width, setSidebar1Width] = useState(200);
@@ -68,9 +68,9 @@ function AppContent() {
     const restore = async () => {
       await fetchKnowledgeBases();
       if (saved.lastKbId) {
-        // 在 fetchKnowledgeBases 完成后检查 lastKbId 是否有效
-        // 由于 zustand 的 set 是同步的，fetchKnowledgeBases 已更新 knowledgeBases
-        const kbExists = knowledgeBases.some((kb) => kb.id === saved.lastKbId);
+        // 通过 getState() 读取最新状态，避免闭包中的 knowledgeBases 为旧快照
+        const currentKbs = useNotebookStore.getState().knowledgeBases;
+        const kbExists = currentKbs.some((kb) => kb.id === saved.lastKbId);
         if (kbExists) {
           setActiveKb(saved.lastKbId);
         }
@@ -85,7 +85,7 @@ function AppContent() {
     };
 
     void restore();
-  }, [fetchKnowledgeBases, setActiveKb, openDocument, knowledgeBases]);
+  }, [fetchKnowledgeBases, setActiveKb, openDocument]);
 
   // 持久化布局状态
   useEffect(() => {

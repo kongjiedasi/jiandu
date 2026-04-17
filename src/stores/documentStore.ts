@@ -114,7 +114,7 @@ export const useDocumentStore = create<DocumentState>((set) => ({
       await invoke<void>('cmd_save_document', {
         id,
         title,
-        content_json: doc.content_json,
+        contentJson: doc.content_json,
       });
       set((state) => ({
         documents: state.documents.map((d) =>
