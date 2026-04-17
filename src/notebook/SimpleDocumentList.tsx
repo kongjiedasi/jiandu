@@ -7,7 +7,7 @@ import { useDocumentStore } from "../stores/documentStore";
  * Phase 2.2 将用目录树替换本组件。
  */
 export default function SimpleDocumentList() {
-  const { notebooks, fetchNotebooks, createNotebook, activeNotebookId, setActiveNotebook } =
+  const { knowledgeBases, fetchKnowledgeBases, createKnowledgeBase, activeKbId, setActiveKb } =
     useNotebookStore();
   const {
     documents,
@@ -26,28 +26,28 @@ export default function SimpleDocumentList() {
     initialized.current = true;
 
     (async () => {
-      await fetchNotebooks();
-      const { notebooks: current } = useNotebookStore.getState();
+      await fetchKnowledgeBases();
+      const { knowledgeBases: current } = useNotebookStore.getState();
 
-      let notebookId: string;
+      let kbId: string;
       if (current.length === 0) {
-        const nb = await createNotebook("我的笔记");
-        notebookId = nb.id;
+        const kb = await createKnowledgeBase("我的笔记");
+        kbId = kb.id;
       } else {
-        notebookId = current[0].id;
+        kbId = current[0].id;
       }
-      setActiveNotebook(notebookId);
-      await fetchDocuments(notebookId, null);
+      setActiveKb(kbId);
+      await fetchDocuments(kbId);
     })();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const currentNotebook =
-    notebooks.find((nb) => nb.id === activeNotebookId) ?? notebooks[0] ?? null;
+  const currentKb =
+    knowledgeBases.find((kb) => kb.id === activeKbId) ?? knowledgeBases[0] ?? null;
 
   const handleNewDocument = async () => {
-    if (!currentNotebook) return;
-    await createDocument(currentNotebook.id, null, "无标题");
+    if (!currentKb) return;
+    await createDocument(currentKb.id, "无标题");
   };
 
   const handleDelete = async (id: string) => {
@@ -60,7 +60,7 @@ export default function SimpleDocumentList() {
       {/* 顶部：笔记本名称 + 新建按钮 */}
       <div className="flex items-center justify-between px-3 py-2 border-b border-gray-200 shrink-0">
         <span className="text-sm font-semibold text-gray-700 truncate">
-          {currentNotebook?.name ?? "笔记本"}
+          {currentKb?.name ?? "知识库"}
         </span>
         <button
           onClick={handleNewDocument}

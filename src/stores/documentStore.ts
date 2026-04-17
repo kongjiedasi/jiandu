@@ -9,11 +9,10 @@ interface DocumentState {
   /** 编辑器有未保存内容时为 true */
   isDirty: boolean;
 
-  fetchDocuments: (notebookId: string, groupId: string | null) => Promise<void>;
+  fetchDocuments: (kbId: string) => Promise<void>;
   openDocument: (id: string) => Promise<void>;
   createDocument: (
-    notebookId: string,
-    groupId: string | null,
+    kbId: string,
     title: string
   ) => Promise<Document>;
   saveDocument: (id: string, title: string, contentJson: string) => Promise<void>;
@@ -27,11 +26,10 @@ export const useDocumentStore = create<DocumentState>((set) => ({
   activeDocument: null,
   isDirty: false,
 
-  fetchDocuments: async (notebookId: string, groupId: string | null) => {
+  fetchDocuments: async (kbId: string) => {
     try {
       const documents = await invoke<DocumentSummary[]>('cmd_list_documents', {
-        notebookId,
-        groupId,
+        kbId,
       });
       set({ documents });
     } catch (err) {
@@ -54,21 +52,18 @@ export const useDocumentStore = create<DocumentState>((set) => ({
   },
 
   createDocument: async (
-    notebookId: string,
-    groupId: string | null,
+    kbId: string,
     title: string
   ) => {
     try {
       const doc = await invoke<Document>('cmd_create_document', {
-        notebookId,
-        groupId,
+        kbId,
         title,
       });
       // 将新文档的摘要追加到列表
       const summary: DocumentSummary = {
         id: doc.id,
-        notebook_id: doc.notebook_id,
-        group_id: doc.group_id,
+        kb_id: doc.kb_id,
         title: doc.title,
         is_starred: doc.is_starred,
         sort_order: doc.sort_order,

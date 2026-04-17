@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import DirectoryTree from "../notebook/DirectoryTree";
+import { KnowledgeBasePanel } from "../notebook";
 
 interface LayoutProps {
   children: ReactNode;
@@ -26,7 +26,7 @@ export default function Layout({
         className="flex flex-shrink-0 flex-col bg-gray-100 border-r border-gray-200 transition-[width] duration-200"
         style={{ width: s1Width }}
       >
-        <DirectoryTree />
+        <KnowledgeBasePanel collapsed={sidebar1Collapsed} />
       </aside>
 
       {/* 第一栏与第二栏之间的可拖拽分隔线 */}

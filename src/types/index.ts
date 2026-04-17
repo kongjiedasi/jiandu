@@ -1,17 +1,9 @@
 // 对应 Rust models/mod.rs，serde 默认序列化（snake_case 字段）
 
-export interface Notebook {
+export interface KnowledgeBase {
   id: string;
   name: string;
-  sort_order: number;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface Group {
-  id: string;
-  notebook_id: string;
-  name: string;
+  is_default: number;
   sort_order: number;
   created_at: string;
   updated_at: string;
@@ -20,8 +12,7 @@ export interface Group {
 /** 文档摘要（列表展示用，不含 content_json） */
 export interface DocumentSummary {
   id: string;
-  notebook_id: string;
-  group_id: string | null;
+  kb_id: string;
   title: string;
   /** SQLite INTEGER：0 = 未收藏，非 0 = 已收藏 */
   is_starred: number;
@@ -35,8 +26,7 @@ export interface DocumentSummary {
 /** 完整文档（含内容） */
 export interface Document {
   id: string;
-  notebook_id: string;
-  group_id: string | null;
+  kb_id: string;
   title: string;
   content_json: string;
   /** SQLite INTEGER：0 = 未删除，非 0 = 已删除 */

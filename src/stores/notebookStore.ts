@@ -1,151 +1,70 @@
 import { create } from 'zustand';
 import { invoke } from '@tauri-apps/api/core';
-import type { Notebook, Group } from '../types';
+import type { KnowledgeBase } from '../types';
 
 interface NotebookState {
-  notebooks: Notebook[];
-  /** notebookId -> Group[] */
-  groups: Record<string, Group[]>;
-  activeNotebookId: string | null;
-  activeGroupId: string | null;
+  knowledgeBases: KnowledgeBase[];
+  activeKbId: string | null;
 
-  fetchNotebooks: () => Promise<void>;
-  fetchGroups: (notebookId: string) => Promise<void>;
-  createNotebook: (name: string) => Promise<Notebook>;
-  renameNotebook: (id: string, name: string) => Promise<void>;
-  deleteNotebook: (id: string) => Promise<void>;
-  createGroup: (notebookId: string, name: string) => Promise<Group>;
-  renameGroup: (id: string, name: string) => Promise<void>;
-  deleteGroup: (id: string) => Promise<void>;
-  setActiveNotebook: (id: string | null) => void;
-  setActiveGroup: (id: string | null) => void;
+  fetchKnowledgeBases: () => Promise<void>;
+  createKnowledgeBase: (name: string) => Promise<KnowledgeBase>;
+  renameKnowledgeBase: (id: string, name: string) => Promise<void>;
+  deleteKnowledgeBase: (id: string) => Promise<void>;
+  setActiveKb: (id: string | null) => void;
 }
 
-export const useNotebookStore = create<NotebookState>((set, get) => ({
-  notebooks: [],
-  groups: {},
-  activeNotebookId: null,
-  activeGroupId: null,
+export const useNotebookStore = create<NotebookState>((set) => ({
+  knowledgeBases: [],
+  activeKbId: null,
 
-  fetchNotebooks: async () => {
+  fetchKnowledgeBases: async () => {
     try {
-      const notebooks = await invoke<Notebook[]>('cmd_list_notebooks');
-      set({ notebooks });
+      const knowledgeBases = await invoke<KnowledgeBase[]>('cmd_list_kbs');
+      set({ knowledgeBases });
     } catch (err) {
-      console.error('[notebookStore] fetchNotebooks 失败:', err);
+      console.error('[notebookStore] fetchKnowledgeBases 失败:', err);
     }
   },
 
-  fetchGroups: async (notebookId: string) => {
+  createKnowledgeBase: async (name: string) => {
     try {
-      const groups = await invoke<Group[]>('cmd_list_groups', { notebookId });
-      set((state) => ({
-        groups: { ...state.groups, [notebookId]: groups },
-      }));
+      const knowledgeBase = await invoke<KnowledgeBase>('cmd_create_kb', { name });
+      set((state) => ({ knowledgeBases: [...state.knowledgeBases, knowledgeBase] }));
+      return knowledgeBase;
     } catch (err) {
-      console.error('[notebookStore] fetchGroups 失败:', err);
-    }
-  },
-
-  createNotebook: async (name: string) => {
-    try {
-      const notebook = await invoke<Notebook>('cmd_create_notebook', { name });
-      set((state) => ({ notebooks: [...state.notebooks, notebook] }));
-      return notebook;
-    } catch (err) {
-      console.error('[notebookStore] createNotebook 失败:', err);
+      console.error('[notebookStore] createKnowledgeBase 失败:', err);
       throw err;
     }
   },
 
-  renameNotebook: async (id: string, name: string) => {
+  renameKnowledgeBase: async (id: string, name: string) => {
     try {
-      await invoke<void>('cmd_rename_notebook', { id, name });
+      await invoke<void>('cmd_rename_kb', { id, name });
       set((state) => ({
-        notebooks: state.notebooks.map((nb) =>
-          nb.id === id ? { ...nb, name } : nb
+        knowledgeBases: state.knowledgeBases.map((kb) =>
+          kb.id === id ? { ...kb, name } : kb
         ),
       }));
     } catch (err) {
-      console.error('[notebookStore] renameNotebook 失败:', err);
+      console.error('[notebookStore] renameKnowledgeBase 失败:', err);
       throw err;
     }
   },
 
-  deleteNotebook: async (id: string) => {
+  deleteKnowledgeBase: async (id: string) => {
     try {
-      await invoke<void>('cmd_delete_notebook', { id });
-      set((state) => {
-        const groups = { ...state.groups };
-        delete groups[id];
-        return {
-          notebooks: state.notebooks.filter((nb) => nb.id !== id),
-          groups,
-          activeNotebookId:
-            state.activeNotebookId === id ? null : state.activeNotebookId,
-        };
-      });
-    } catch (err) {
-      console.error('[notebookStore] deleteNotebook 失败:', err);
-      throw err;
-    }
-  },
-
-  createGroup: async (notebookId: string, name: string) => {
-    try {
-      const group = await invoke<Group>('cmd_create_group', { notebookId, name });
+      await invoke<void>('cmd_delete_kb', { id });
       set((state) => ({
-        groups: {
-          ...state.groups,
-          [notebookId]: [...(state.groups[notebookId] ?? []), group],
-        },
+        knowledgeBases: state.knowledgeBases.filter((kb) => kb.id !== id),
+        activeKbId: state.activeKbId === id ? null : state.activeKbId,
       }));
-      return group;
     } catch (err) {
-      console.error('[notebookStore] createGroup 失败:', err);
+      console.error('[notebookStore] deleteKnowledgeBase 失败:', err);
       throw err;
     }
   },
 
-  renameGroup: async (id: string, name: string) => {
-    try {
-      await invoke<void>('cmd_rename_group', { id, name });
-      set((state) => {
-        const groups: Record<string, Group[]> = {};
-        for (const [nbId, list] of Object.entries(state.groups)) {
-          groups[nbId] = list.map((g) => (g.id === id ? { ...g, name } : g));
-        }
-        return { groups };
-      });
-    } catch (err) {
-      console.error('[notebookStore] renameGroup 失败:', err);
-      throw err;
-    }
-  },
-
-  deleteGroup: async (id: string) => {
-    try {
-      await invoke<void>('cmd_delete_group', { id });
-      set((state) => {
-        const groups: Record<string, Group[]> = {};
-        for (const [nbId, list] of Object.entries(state.groups)) {
-          groups[nbId] = list.filter((g) => g.id !== id);
-        }
-        const activeGroupId =
-          state.activeGroupId === id ? null : state.activeGroupId;
-        return { groups, activeGroupId };
-      });
-    } catch (err) {
-      console.error('[notebookStore] deleteGroup 失败:', err);
-      throw err;
-    }
-  },
-
-  setActiveNotebook: (id: string | null) => {
-    set({ activeNotebookId: id });
-  },
-
-  setActiveGroup: (id: string | null) => {
-    set({ activeGroupId: id });
+  setActiveKb: (id: string | null) => {
+    set({ activeKbId: id });
   },
 }));

@@ -9,7 +9,7 @@ import { Editor } from "./editor";
 function AppContent() {
   const { state, dispatch } = useUIStore();
   const { activeDocument, createDocument } = useDocumentStore();
-  const { activeNotebookId } = useNotebookStore();
+  const { activeKbId } = useNotebookStore();
 
   // 有活跃文档时自动切换到编辑器视图；无文档时退回空态
   useEffect(() => {
@@ -21,8 +21,8 @@ function AppContent() {
   }, [activeDocument, dispatch]);
 
   async function handleCreateDoc() {
-    if (!activeNotebookId) return;
-    await createDocument(activeNotebookId, null, "无标题");
+    if (!activeKbId) return;
+    await createDocument(activeKbId, "无标题");
   }
 
   return (
