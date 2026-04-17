@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { KnowledgeBasePanel } from "../notebook";
+import { KnowledgeBasePanel, DocumentListPanel } from "../notebook";
 
 interface LayoutProps {
   children: ReactNode;
@@ -39,13 +39,10 @@ export default function Layout({
 
       {/* 第二栏：文档列表栏 */}
       <aside
-        className="flex flex-shrink-0 flex-col bg-gray-50 border-r border-gray-200 transition-[width] duration-200"
+        className="flex flex-shrink-0 flex-col bg-gray-50 border-r border-gray-200 transition-[width] duration-200 overflow-hidden"
         style={{ width: s2Width }}
       >
-        {/* 占位：文档列表面板 */}
-        <div className="flex h-full items-center justify-center text-sm text-gray-400">
-          文档列表占位
-        </div>
+        <DocumentListPanel collapsed={sidebar2Collapsed} />
       </aside>
 
       {/* 第二栏与第三栏之间的可拖拽分隔线 */}

@@ -16,6 +16,7 @@ interface DocumentState {
     title: string
   ) => Promise<Document>;
   saveDocument: (id: string, title: string, contentJson: string) => Promise<void>;
+  renameDocument: (id: string, title: string) => Promise<void>;
   deleteDocument: (id: string) => Promise<void>;
   setDirty: (dirty: boolean) => void;
   updateTitle: (title: string) => void;
@@ -100,6 +101,32 @@ export const useDocumentStore = create<DocumentState>((set) => ({
       }));
     } catch (err) {
       console.error('[documentStore] saveDocument 失败:', err);
+      throw err;
+    }
+  },
+
+  renameDocument: async (id: string, title: string) => {
+    try {
+      const doc = await invoke<Document | null>('cmd_get_document', { id });
+      if (!doc) {
+        throw new Error('文档不存在');
+      }
+      await invoke<void>('cmd_save_document', {
+        id,
+        title,
+        content_json: doc.content_json,
+      });
+      set((state) => ({
+        documents: state.documents.map((d) =>
+          d.id === id ? { ...d, title } : d
+        ),
+        activeDocument:
+          state.activeDocument?.id === id
+            ? { ...state.activeDocument, title }
+            : state.activeDocument,
+      }));
+    } catch (err) {
+      console.error('[documentStore] renameDocument 失败:', err);
       throw err;
     }
   },
