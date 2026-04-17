@@ -7,6 +7,7 @@ import type { DocumentSummary } from '../types';
 
 interface DocumentListPanelProps {
   collapsed?: boolean;
+  onCollapseRequest?: () => void;
 }
 
 type DocMenuTarget = { kind: 'doc'; doc: DocumentSummary } | { kind: 'blank' };
@@ -17,7 +18,7 @@ interface ContextMenuState {
   target: DocMenuTarget;
 }
 
-export default function DocumentListPanel({ collapsed = false }: DocumentListPanelProps) {
+export default function DocumentListPanel({ collapsed = false, onCollapseRequest }: DocumentListPanelProps) {
   const { knowledgeBases, activeKbId } = useNotebookStore();
   const {
     documents,
@@ -187,7 +188,17 @@ export default function DocumentListPanel({ collapsed = false }: DocumentListPan
         <span className="font-semibold text-gray-700 text-sm truncate">
           {currentKb?.name ?? '知识库'}
         </span>
-        <div className="relative">
+        <div className="flex items-center gap-1">
+          <button
+            onClick={onCollapseRequest}
+            className="w-6 h-6 flex items-center justify-center rounded text-gray-400 hover:bg-gray-100 hover:text-indigo-600 transition-colors"
+            title="收起文档栏"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
+            </svg>
+          </button>
+          <div className="relative">
           <button
             ref={plusButtonRef}
             onClick={() => setPlusMenuOpen((v) => !v)}
@@ -218,6 +229,7 @@ export default function DocumentListPanel({ collapsed = false }: DocumentListPan
               </div>
             </>
           )}
+        </div>
         </div>
       </div>
 

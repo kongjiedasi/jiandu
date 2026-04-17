@@ -45,7 +45,7 @@ export default function Editor() {
     }
     try {
       const content = JSON.parse(activeDocument.content_json);
-      editor.commands.setContent(content);
+      editor.commands.setContent(content, { emitUpdate: false });
     } catch {
       // content_json 不合法时清空，避免崩溃
       editor.commands.clearContent(false);
