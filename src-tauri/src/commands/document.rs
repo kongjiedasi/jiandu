@@ -3,18 +3,17 @@ use tauri::State;
 
 use crate::models::{Document, DocumentSummary};
 use crate::services::document as svc;
-use crate::commands::notebook::ReorderItem;
+use crate::commands::kb::ReorderItem;
 
 #[tauri::command]
 pub async fn cmd_create_document(
     pool: State<'_, SqlitePool>,
-    notebook_id: String,
-    group_id: Option<String>,
+    kb_id: String,
     title: String,
 ) -> Result<Document, String> {
-    let notebook_id = notebook_id.trim().to_string();
-    if notebook_id.is_empty() {
-        return Err("笔记本 ID 不能为空".to_string());
+    let kb_id = kb_id.trim().to_string();
+    if kb_id.is_empty() {
+        return Err("知识库 ID 不能为空".to_string());
     }
     let title = title.trim().to_string();
     if title.is_empty() {
@@ -23,11 +22,7 @@ pub async fn cmd_create_document(
     if title.len() > 200 {
         return Err("文档标题不能超过 200 个字符".to_string());
     }
-    // 规范化 group_id：空字符串视为 None
-    let group_id = group_id
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty());
-    svc::create_document(&pool, &notebook_id, group_id.as_deref(), &title)
+    svc::create_document(&pool, &kb_id, &title)
         .await
         .map_err(|e| e.to_string())
 }
@@ -49,17 +44,13 @@ pub async fn cmd_get_document(
 #[tauri::command]
 pub async fn cmd_list_documents(
     pool: State<'_, SqlitePool>,
-    notebook_id: String,
-    group_id: Option<String>,
+    kb_id: String,
 ) -> Result<Vec<DocumentSummary>, String> {
-    let notebook_id = notebook_id.trim().to_string();
-    if notebook_id.is_empty() {
-        return Err("笔记本 ID 不能为空".to_string());
+    let kb_id = kb_id.trim().to_string();
+    if kb_id.is_empty() {
+        return Err("知识库 ID 不能为空".to_string());
     }
-    let group_id = group_id
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty());
-    svc::list_documents(&pool, &notebook_id, group_id.as_deref())
+    svc::list_documents(&pool, &kb_id)
         .await
         .map_err(|e| e.to_string())
 }
@@ -150,25 +141,6 @@ pub async fn cmd_reorder_documents(
     }
     let pairs: Vec<(String, i64)> = items.into_iter().map(|i| (i.id, i.sort_order)).collect();
     svc::reorder_documents(&pool, &pairs)
-        .await
-        .map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-pub async fn cmd_move_document(
-    pool: State<'_, SqlitePool>,
-    id: String,
-    new_group_id: Option<String>,
-    sort_order: i64,
-) -> Result<(), String> {
-    let id = id.trim().to_string();
-    if id.is_empty() {
-        return Err("文档 ID 不能为空".to_string());
-    }
-    let new_group_id = new_group_id
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty());
-    svc::move_document(&pool, &id, new_group_id.as_deref(), sort_order)
         .await
         .map_err(|e| e.to_string())
 }

@@ -1,5 +1,4 @@
 pub mod data_dir;
 pub mod document;
-pub mod notebook;
-pub mod group;
+pub mod kb_service;
 pub mod importer;

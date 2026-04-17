@@ -2,19 +2,10 @@ use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
-pub struct Notebook {
+pub struct KnowledgeBase {
     pub id: String,
     pub name: String,
-    pub sort_order: i64,
-    pub created_at: String,
-    pub updated_at: String,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
-pub struct Group {
-    pub id: String,
-    pub notebook_id: String,
-    pub name: String,
+    pub is_default: i64,
     pub sort_order: i64,
     pub created_at: String,
     pub updated_at: String,
@@ -24,8 +15,7 @@ pub struct Group {
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
 pub struct DocumentSummary {
     pub id: String,
-    pub notebook_id: String,
-    pub group_id: Option<String>,
+    pub kb_id: String,
     pub title: String,
     /// SQLite INTEGER 存储，0 = false，非 0 = true
     pub is_starred: i64,
@@ -40,8 +30,7 @@ pub struct DocumentSummary {
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
 pub struct Document {
     pub id: String,
-    pub notebook_id: String,
-    pub group_id: Option<String>,
+    pub kb_id: String,
     pub title: String,
     pub content_json: String,
     /// SQLite INTEGER 存储，0 = false，非 0 = true

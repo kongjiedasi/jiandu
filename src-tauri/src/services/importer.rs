@@ -95,26 +95,16 @@ fn pop_and_append(stack: &mut Vec<Value>) {
 }
 
 /// Markdown 转 Tiptap JSON
-///
-/// 使用 pulldown-cmark 事件流，按节点类型组装 Tiptap doc 格式。
-/// 支持：heading、paragraph、image、bulletList/orderedList/listItem、
-///       codeBlock、blockquote、horizontalRule、强调/加粗/行内代码 marks。
 fn markdown_to_tiptap(md: &str) -> Value {
     let opts = Options::all();
     let parser = Parser::new_ext(md, opts);
 
-    // 内容节点栈，支持嵌套（list → listItem → paragraph）
     let mut stack: Vec<Value> = vec![json!({"type": "doc", "content": []})];
-
-    // 当前正在积累 inline 内容的节点列表
     let mut inline_buf: Vec<Value> = Vec::new();
-
-    // 当前激活的 marks（强调、加粗）
     let mut marks: Vec<Value> = Vec::new();
 
     for event in parser {
         match event {
-            // ── 块级开始 ────────────────────────────────────────────────
             Event::Start(Tag::Heading { level, .. }) => {
                 let lvl = heading_level_to_u8(level);
                 stack.push(json!({
@@ -131,7 +121,6 @@ fn markdown_to_tiptap(md: &str) -> Value {
                 stack.push(json!({"type": list_type, "content": []}));
             }
             Event::Start(Tag::Item) => {
-                // listItem 下套一个 paragraph 承接内联文本
                 stack.push(json!({"type": "listItem", "content": []}));
                 stack.push(json!({"type": "paragraph", "content": []}));
             }
@@ -150,7 +139,6 @@ fn markdown_to_tiptap(md: &str) -> Value {
                 stack.push(json!({"type": "blockquote", "content": []}));
             }
 
-            // ── 块级结束 ────────────────────────────────────────────────
             Event::End(TagEnd::Heading(_))
             | Event::End(TagEnd::Paragraph)
             | Event::End(TagEnd::CodeBlock)
@@ -159,16 +147,14 @@ fn markdown_to_tiptap(md: &str) -> Value {
                 pop_and_append(&mut stack);
             }
             Event::End(TagEnd::Item) => {
-                // 先结束内层 paragraph，再结束 listItem
                 flush_inline(&mut stack, &mut inline_buf);
-                pop_and_append(&mut stack); // paragraph → listItem
-                pop_and_append(&mut stack); // listItem → list
+                pop_and_append(&mut stack);
+                pop_and_append(&mut stack);
             }
             Event::End(TagEnd::List(_)) => {
                 pop_and_append(&mut stack);
             }
 
-            // ── 行内 marks ──────────────────────────────────────────────
             Event::Start(Tag::Emphasis) => {
                 marks.push(json!({"type": "italic"}));
             }
@@ -182,7 +168,6 @@ fn markdown_to_tiptap(md: &str) -> Value {
                 marks.retain(|m| m["type"] != "bold");
             }
             Event::Code(text) => {
-                // 行内代码，固定附加 code mark
                 let node = json!({
                     "type": "text",
                     "text": text.as_ref(),
@@ -191,7 +176,6 @@ fn markdown_to_tiptap(md: &str) -> Value {
                 inline_buf.push(node);
             }
 
-            // ── 图片（行内形式，后续 process_images 负责路径替换）─────────
             Event::Start(Tag::Image { dest_url, .. }) => {
                 let node = json!({
                     "type": "image",
@@ -199,11 +183,8 @@ fn markdown_to_tiptap(md: &str) -> Value {
                 });
                 inline_buf.push(node);
             }
-            Event::End(TagEnd::Image) => {
-                // image 是 void 节点，不需要额外操作
-            }
+            Event::End(TagEnd::Image) => {}
 
-            // ── 文本 ────────────────────────────────────────────────────
             Event::Text(text) => {
                 let node = if marks.is_empty() {
                     json!({"type": "text", "text": text.as_ref()})
@@ -217,15 +198,12 @@ fn markdown_to_tiptap(md: &str) -> Value {
                 inline_buf.push(node);
             }
             Event::SoftBreak => {
-                // 软换行：插入空格保持可读性
                 inline_buf.push(json!({"type": "text", "text": " "}));
             }
             Event::HardBreak => {
-                // 硬换行：插入 hardBreak 节点
                 inline_buf.push(json!({"type": "hardBreak"}));
             }
             Event::Rule => {
-                // 水平分隔线：直接写入当前块父节点
                 if let Some(top) = stack.last_mut() {
                     if let Some(content) = top.get_mut("content").and_then(|c| c.as_array_mut()) {
                         content.push(json!({"type": "horizontalRule"}));
@@ -233,16 +211,14 @@ fn markdown_to_tiptap(md: &str) -> Value {
                 }
             }
 
-            // 其余事件暂不处理
             _ => {}
         }
     }
 
-    // 返回 doc 根节点（栈底）
     stack.pop().unwrap_or_else(|| json!({"type": "doc", "content": []}))
 }
 
-/// 递归处理节点树中的所有 image 节点（async 递归需要 Box::pin 避免无限大类型）
+/// 递归处理节点树中的所有 image 节点
 fn process_images_node<'a>(
     node: &'a mut Value,
     md_dir: &'a Path,
@@ -252,7 +228,6 @@ fn process_images_node<'a>(
     Box::pin(async move {
         if node.get("type").and_then(|t| t.as_str()) == Some("image") {
             if let Some(src) = node["attrs"]["src"].as_str().map(|s| s.to_string()) {
-                // 只处理本地路径，跳过 http/https 外链
                 if src.starts_with("http://") || src.starts_with("https://") {
                     return;
                 }
@@ -272,7 +247,6 @@ fn process_images_node<'a>(
                         );
                     }
                     Ok(bytes) => {
-                        // 计算 SHA-256
                         let mut hasher = Sha256::new();
                         hasher.update(&bytes);
                         let hash = hex::encode(hasher.finalize());
@@ -310,7 +284,6 @@ fn process_images_node<'a>(
                             }
                         }
 
-                        // 写入 attachments 表（INSERT OR IGNORE 避免重复插入）
                         let att_id = uuid::Uuid::new_v4().to_string();
                         let now = chrono::Utc::now().to_rfc3339();
                         let rel_path = format!("attachments/{}/{}/{}", prefix, hash, filename);
@@ -329,7 +302,6 @@ fn process_images_node<'a>(
                         .execute(pool)
                         .await;
 
-                        // 替换 src 为内部相对路径
                         node["attrs"]["src"] = json!(rel_path);
                         tracing::info!(src = %src, dest = %rel_path, "图片已导入为附件");
                     }
@@ -337,7 +309,6 @@ fn process_images_node<'a>(
             }
         }
 
-        // 递归处理子节点 content 数组
         if let Some(arr) = node.get_mut("content").and_then(|c| c.as_array_mut()) {
             for child in arr.iter_mut() {
                 process_images_node(child, md_dir, data_dir, pool).await;
@@ -346,7 +317,6 @@ fn process_images_node<'a>(
     })
 }
 
-/// 扫描并处理 Tiptap JSON 中所有图片节点的本地路径
 async fn process_images(
     tiptap: &mut Value,
     md_dir: &Path,
@@ -356,15 +326,11 @@ async fn process_images(
     process_images_node(tiptap, md_dir, data_dir, pool).await;
 }
 
-/// 导入指定目录下所有 Markdown 文件到指定笔记本
-///
-/// - `folder_path`：待导入的目录（递归处理子目录）
-/// - `notebook_id`：目标笔记本 ID
-/// - `data_dir`：应用数据目录（用于存放附件）
+/// 导入指定目录下所有 Markdown 文件到指定知识库
 pub async fn import_markdown_folder(
     pool: &SqlitePool,
     folder_path: &Path,
-    notebook_id: &str,
+    kb_id: &str,
     data_dir: &Path,
 ) -> Result<ImportReport, String> {
     let files = collect_md_files(folder_path);
@@ -387,7 +353,6 @@ pub async fn import_markdown_folder(
             .unwrap_or("unknown")
             .to_string();
 
-        // 读取文件内容
         let md_content = match std::fs::read_to_string(file_path) {
             Ok(s) => s,
             Err(e) => {
@@ -397,17 +362,11 @@ pub async fn import_markdown_folder(
             }
         };
 
-        // 提取标题
         let title = extract_title(&md_content, file_path);
-
-        // Markdown → Tiptap JSON
         let mut tiptap = markdown_to_tiptap(&md_content);
-
-        // 处理本地图片（哈希存储 + 路径替换）
         let md_dir = file_path.parent().unwrap_or(folder_path);
         process_images(&mut tiptap, md_dir, data_dir, pool).await;
 
-        // 序列化 Tiptap JSON
         let content_json = match serde_json::to_string(&tiptap) {
             Ok(s) => s,
             Err(e) => {
@@ -417,8 +376,7 @@ pub async fn import_markdown_folder(
             }
         };
 
-        // 创建文档（放入无分组）
-        let doc = match create_document(pool, notebook_id, None, &title).await {
+        let doc = match create_document(pool, kb_id, &title).await {
             Ok(d) => d,
             Err(e) => {
                 tracing::error!(file = %file_path.display(), error = %e, "创建文档失败");
@@ -427,7 +385,6 @@ pub async fn import_markdown_folder(
             }
         };
 
-        // 保存 Tiptap 内容
         if let Err(e) = save_document(pool, &doc.id, &title, &content_json).await {
             tracing::error!(doc_id = %doc.id, error = %e, "保存文档内容失败");
             report.failures.push(format!("{}: 保存内容失败 - {}", file_name, e));
