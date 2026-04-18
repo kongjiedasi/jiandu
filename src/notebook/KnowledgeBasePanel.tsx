@@ -211,39 +211,41 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest,
             <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
           </svg>
         </button>
-        {knowledgeBases.map((kb) => {
-          const isActive = activeKbId === kb.id;
-          return (
-            <div
-              key={kb.id}
-              className="group relative"
-              onClick={() => setActiveKb(kb.id)}
-              onContextMenu={(e) => handleContextMenu(e, { kind: 'kb', id: kb.id, name: kb.name })}
-            >
+        <div className="flex-1 overflow-y-auto flex flex-col items-center gap-3 w-full min-h-0 no-scrollbar">
+          {knowledgeBases.map((kb) => {
+            const isActive = activeKbId === kb.id;
+            return (
               <div
-                className={[
-                  'w-10 h-10 rounded-lg flex items-center justify-center cursor-pointer text-xl transition-colors',
-                  isActive
-                    ? 'bg-indigo-100 text-indigo-700'
-                    : 'bg-white text-gray-600 hover:bg-gray-200',
-                ].join(' ')}
-                title={kb.name}
+                key={kb.id}
+                className="group relative"
+                onClick={() => setActiveKb(kb.id)}
+                onContextMenu={(e) => handleContextMenu(e, { kind: 'kb', id: kb.id, name: kb.name })}
               >
-                <span role="img" aria-label="知识库">📚</span>
+                <div
+                  className={[
+                    'w-10 h-10 rounded-lg flex items-center justify-center cursor-pointer text-xl transition-colors',
+                    isActive
+                      ? 'bg-indigo-100 text-indigo-700'
+                      : 'bg-white text-gray-600 hover:bg-gray-200',
+                  ].join(' ')}
+                  title={kb.name}
+                >
+                  <span role="img" aria-label="知识库">📚</span>
+                </div>
+                <div className="absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 bg-gray-800 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-50">
+                  {kb.name}
+                </div>
               </div>
-              <div className="absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 bg-gray-800 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-50">
-                {kb.name}
-              </div>
-            </div>
-          );
-        })}
-        <button
-          onClick={handleCreate}
-          className="w-10 h-10 rounded-lg flex items-center justify-center cursor-pointer text-gray-400 hover:bg-gray-200 hover:text-indigo-600 transition-colors text-xl"
-          title="新建知识库"
-        >
-          +
-        </button>
+            );
+          })}
+          <button
+            onClick={handleCreate}
+            className="w-10 h-10 rounded-lg flex items-center justify-center cursor-pointer text-gray-400 hover:bg-gray-200 hover:text-indigo-600 transition-colors text-xl"
+            title="新建知识库"
+          >
+            +
+          </button>
+        </div>
 
         {contextMenu && (
           <ContextMenu
@@ -253,6 +255,15 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest,
             onAction={handleMenuAction}
           />
         )}
+
+        <PromptModal
+          isOpen={kbPromptOpen}
+          title="新建知识库"
+          placeholder="知识库名称"
+          defaultValue="新建知识库"
+          onConfirm={handleConfirmCreate}
+          onCancel={() => setKbPromptOpen(false)}
+        />
       </div>
     );
   }
