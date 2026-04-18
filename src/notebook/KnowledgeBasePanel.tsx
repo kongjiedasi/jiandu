@@ -350,16 +350,15 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest,
             </div>
           );
         })}
-      </div>
-
-      {/* 底部新建按钮 */}
-      <div className="px-3 py-2 border-t border-gray-200 shrink-0">
-        <button
-          onClick={handleCreate}
-          className="w-full text-left text-sm text-indigo-600 hover:text-indigo-800 font-medium"
-        >
-          + 新建知识库
-        </button>
+        {/* 新建按钮始终跟随列表末尾，滚动时 sticky 在底部 */}
+        <div className="sticky bottom-0 px-3 py-2 bg-gray-100 border-t border-gray-200">
+          <button
+            onClick={handleCreate}
+            className="w-full text-left text-sm text-indigo-600 hover:text-indigo-800 font-medium"
+          >
+            + 新建知识库
+          </button>
+        </div>
       </div>
 
       {/* 右键菜单 */}

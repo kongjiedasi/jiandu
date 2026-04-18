@@ -5,60 +5,24 @@ interface LayoutProps {
   children: ReactNode;
   sidebar1Collapsed?: boolean;
   sidebar2Collapsed?: boolean;
-  sidebar1Width?: number;
-  sidebar2Width?: number;
   onSidebar1ExpandRequest?: () => void;
   onSidebar2ExpandRequest?: () => void;
-  onCollapseAllRequest?: () => void;
-  onSidebar1WidthChange?: (width: number) => void;
-  onSidebar2WidthChange?: (width: number) => void;
+  onSidebar1CollapseRequest?: () => void;
+  onSidebar2CollapseRequest?: () => void;
 }
 
 export default function Layout({
   children,
   sidebar1Collapsed = false,
   sidebar2Collapsed = false,
-  sidebar1Width = 200,
-  sidebar2Width = 240,
   onSidebar1ExpandRequest,
   onSidebar2ExpandRequest,
-  onCollapseAllRequest,
-  onSidebar1WidthChange,
-  onSidebar2WidthChange,
+  onSidebar1CollapseRequest,
+  onSidebar2CollapseRequest,
 }: LayoutProps) {
-  const s1Width = sidebar1Collapsed ? 56 : sidebar1Width;
-  const s2Width = sidebar2Collapsed ? 0 : sidebar2Width;
+  const s1Width = sidebar1Collapsed ? 56 : 200;
+  const s2Width = sidebar2Collapsed ? 0 : 200;
   const bothCollapsed = sidebar1Collapsed && sidebar2Collapsed;
-
-  // 拖拽调整宽度
-  const handleResizeStart = (
-    e: React.MouseEvent,
-    _target: 'sidebar1' | 'sidebar2',
-    currentWidth: number,
-    onChange?: (width: number) => void
-  ) => {
-    e.preventDefault();
-    const startX = e.clientX;
-    const startWidth = currentWidth;
-
-    const handleMouseMove = (moveEvent: MouseEvent) => {
-      const delta = moveEvent.clientX - startX;
-      const newWidth = Math.max(150, Math.min(400, startWidth + delta));
-      onChange?.(newWidth);
-    };
-
-    const handleMouseUp = () => {
-      document.removeEventListener('mousemove', handleMouseMove);
-      document.removeEventListener('mouseup', handleMouseUp);
-      document.body.style.cursor = '';
-      document.body.style.userSelect = '';
-    };
-
-    document.addEventListener('mousemove', handleMouseMove);
-    document.addEventListener('mouseup', handleMouseUp);
-    document.body.style.cursor = 'col-resize';
-    document.body.style.userSelect = 'none';
-  };
 
   return (
     <div className="flex h-screen overflow-hidden">
@@ -70,7 +34,7 @@ export default function Layout({
         <KnowledgeBasePanel
           collapsed={sidebar1Collapsed}
           onExpandRequest={onSidebar1ExpandRequest}
-          onCollapseRequest={onCollapseAllRequest}
+          onCollapseRequest={onSidebar1CollapseRequest}
         />
 
         {/* 第一栏收起时，左边缘悬停展开按钮 */}
@@ -91,15 +55,6 @@ export default function Layout({
         )}
       </aside>
 
-      {/* 第一栏与第二栏之间的可拖拽分隔线 */}
-      {!sidebar1Collapsed && (
-        <div
-          className="w-[4px] flex-shrink-0 cursor-col-resize bg-transparent hover:bg-indigo-200 active:bg-indigo-300"
-          title="拖拽调整宽度"
-          onMouseDown={(e) => handleResizeStart(e, 'sidebar1', sidebar1Width, onSidebar1WidthChange)}
-        />
-      )}
-
       {/* 第二栏：文档列表栏 */}
       <aside
         className="flex flex-shrink-0 flex-col bg-gray-50 border-r border-gray-200 transition-[width] duration-200 overflow-hidden"
@@ -107,18 +62,9 @@ export default function Layout({
       >
         <DocumentListPanel
           collapsed={sidebar2Collapsed}
-          onCollapseRequest={onCollapseAllRequest}
+          onCollapseRequest={onSidebar2CollapseRequest}
         />
       </aside>
-
-      {/* 第二栏与第三栏之间的可拖拽分隔线 */}
-      {!sidebar2Collapsed && (
-        <div
-          className="w-[4px] flex-shrink-0 cursor-col-resize bg-transparent hover:bg-indigo-200 active:bg-indigo-300"
-          title="拖拽调整宽度"
-          onMouseDown={(e) => handleResizeStart(e, 'sidebar2', sidebar2Width, onSidebar2WidthChange)}
-        />
-      )}
 
       {/* 第三栏：编辑区域 */}
       <main
