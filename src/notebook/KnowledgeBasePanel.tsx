@@ -266,15 +266,6 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest,
       <div className="flex flex-col gap-2 px-3 py-2 border-b border-gray-200 shrink-0">
         <div className="flex items-center justify-between">
           <span className="font-semibold text-gray-600 text-xs tracking-wide uppercase">知识库</span>
-          <button
-            onClick={onCollapseRequest}
-            className="w-6 h-6 flex items-center justify-center rounded text-gray-400 hover:bg-gray-200 hover:text-indigo-600 transition-colors"
-            title="收起知识库栏"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
-            </svg>
-          </button>
         </div>
         <div className="relative">
           <input

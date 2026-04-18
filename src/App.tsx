@@ -38,6 +38,8 @@ function AppContent() {
   const { activeKbId, fetchKnowledgeBases, setActiveKb } = useNotebookStore();
   const [sidebar1Collapsed, setSidebar1Collapsed] = useState(false);
   const [sidebar2Collapsed, setSidebar2Collapsed] = useState(false);
+  // 记录联动收起前的状态快照，展开时恢复到之前的状态
+  const [syncSnapshot, setSyncSnapshot] = useState<{ s1: boolean; s2: boolean } | null>(null);
   const initializedRef = useRef(false);
 
   // 初始化：从 localStorage 恢复状态
@@ -103,20 +105,30 @@ function AppContent() {
 
   const handleCollapseSidebar1 = () => {
     setSidebar1Collapsed(true);
+    setSyncSnapshot(null); // 单独操作清除快照
   };
 
   const handleCollapseSidebar2 = () => {
+    // 联动收起前保存当前状态快照
+    setSyncSnapshot({ s1: sidebar1Collapsed, s2: sidebar2Collapsed });
     setSidebar1Collapsed(true);
     setSidebar2Collapsed(true);
   };
 
-  const handleExpandAll = () => {
-    setSidebar1Collapsed(false);
-    setSidebar2Collapsed(false);
+  const handleExpandSidebar2 = () => {
+    if (syncSnapshot) {
+      // 有快照时恢复到联动收起前的状态
+      setSidebar1Collapsed(syncSnapshot.s1);
+      setSidebar2Collapsed(syncSnapshot.s2);
+      setSyncSnapshot(null);
+    } else {
+      setSidebar2Collapsed(false);
+    }
   };
 
   const handleExpandSidebar1 = () => {
     setSidebar1Collapsed(false);
+    setSyncSnapshot(null); // 单独操作清除快照
   };
 
   return (
@@ -124,7 +136,7 @@ function AppContent() {
       sidebar1Collapsed={sidebar1Collapsed}
       sidebar2Collapsed={sidebar2Collapsed}
       onSidebar1ExpandRequest={handleExpandSidebar1}
-      onSidebar2ExpandRequest={handleExpandAll}
+      onSidebar2ExpandRequest={handleExpandSidebar2}
       onSidebar1CollapseRequest={handleCollapseSidebar1}
       onSidebar2CollapseRequest={handleCollapseSidebar2}
     >
