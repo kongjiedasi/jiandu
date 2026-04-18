@@ -1,10 +1,11 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
 import Toolbar from "./Toolbar";
 import { SlashCommandExtension } from "./slash-command";
 import SaveStatus from "../components/SaveStatus";
+import EditorContextMenu from "../components/EditorContextMenu";
 import { useSaveDocument } from "../hooks/useSaveDocument";
 import { useDocumentStore } from "../stores";
 import "./editor.css";
@@ -35,6 +36,7 @@ export default function Editor() {
   });
 
   const { saveState } = useSaveDocument({ editor });
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
 
   // 切换文档时重置编辑器内容（不触发 dirty）
   useEffect(() => {
@@ -56,8 +58,13 @@ export default function Editor() {
 
   if (!editor) return null;
 
+  const handleContextMenu = (e: React.MouseEvent) => {
+    e.preventDefault();
+    setContextMenu({ x: e.clientX, y: e.clientY });
+  };
+
   return (
-    <div className="flex flex-1 flex-col overflow-hidden bg-white" onContextMenu={(e) => e.preventDefault()}>
+    <div className="flex flex-1 flex-col overflow-hidden bg-white" onContextMenu={handleContextMenu}>
       <div className="flex items-center justify-between border-b border-gray-200 bg-white px-3 py-1.5">
         <Toolbar editor={editor} />
         <div className="ml-2 flex-shrink-0">
@@ -80,6 +87,15 @@ export default function Editor() {
         </div>
         <EditorContent editor={editor} className="h-full" />
       </div>
+
+      {contextMenu && (
+        <EditorContextMenu
+          editor={editor}
+          x={contextMenu.x}
+          y={contextMenu.y}
+          onClose={() => setContextMenu(null)}
+        />
+      )}
     </div>
   );
 }

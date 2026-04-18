@@ -69,7 +69,6 @@ export default function Layout({
       {/* 第三栏：编辑区域 */}
       <main
         className="relative flex flex-1 flex-col overflow-hidden"
-        onContextMenu={(e) => e.preventDefault()}
       >
         {/* 双栏收起时，编辑器左侧悬浮展开按钮 */}
         {bothCollapsed && (

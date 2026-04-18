@@ -4,7 +4,7 @@ interface EmptyStateProps {
 
 export default function EmptyState({ onCreateDoc }: EmptyStateProps) {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center bg-white p-8" onContextMenu={(e) => e.preventDefault()}>
+    <div className="flex flex-1 flex-col items-center justify-center bg-white p-8">
       {/* 插图占位 */}
       <div className="mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-indigo-50">
         <svg
