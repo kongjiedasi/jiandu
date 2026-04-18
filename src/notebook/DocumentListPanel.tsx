@@ -44,7 +44,19 @@ export default function DocumentListPanel({ collapsed = false, onCollapseRequest
 
   useEffect(() => {
     if (activeKbId) {
-      void fetchDocuments(activeKbId);
+      void fetchDocuments(activeKbId).then(() => {
+        const state = useDocumentStore.getState();
+        const currentDoc = state.activeDocument;
+        if (state.documents.length === 0) {
+          // 新知识库没有文档，清空编辑区域显示空态
+          state.clearActiveDocument();
+          return;
+        }
+        // 切换知识库后，若当前无打开文档或文档不属于该知识库，自动打开第一个
+        if (!currentDoc || currentDoc.kb_id !== activeKbId) {
+          void state.openDocument(state.documents[0].id);
+        }
+      });
     }
   }, [activeKbId, fetchDocuments]);
 

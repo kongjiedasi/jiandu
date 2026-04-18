@@ -18,6 +18,7 @@ interface DocumentState {
   saveDocument: (id: string, title: string, contentJson: string) => Promise<void>;
   renameDocument: (id: string, title: string) => Promise<void>;
   deleteDocument: (id: string) => Promise<void>;
+  clearActiveDocument: () => void;
   setDirty: (dirty: boolean) => void;
   updateTitle: (title: string) => void;
 }
@@ -145,6 +146,10 @@ export const useDocumentStore = create<DocumentState>((set) => ({
       console.error('[documentStore] deleteDocument 失败:', err);
       throw err;
     }
+  },
+
+  clearActiveDocument: () => {
+    set({ activeDocument: null, isDirty: false });
   },
 
   setDirty: (dirty: boolean) => {
