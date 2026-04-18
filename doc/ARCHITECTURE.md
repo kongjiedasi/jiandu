@@ -66,7 +66,7 @@
 鸟雀/
 ├── src/                      # 前端代码（按功能模块）
 │   ├── editor/               # Tiptap 配置、Slash 命令、工具栏、自定义扩展
-│   ├── notebook/             # 三栏布局组件（知识库列表、文档列表、面板收起/展开）
+│   ├── notebook/             # 三栏布局组件（知识库列表、文档列表、面板展开/收起交互）
 │   ├── search/               # 全文搜索 UI、搜索状态、结果高亮
 │   ├── components/           # 通用 UI 组件（Button、Modal、Layout、Toast 等）
 │   ├── hooks/                # 通用 React Hooks
