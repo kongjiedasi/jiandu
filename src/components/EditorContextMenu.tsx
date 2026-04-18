@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { Editor } from "@tiptap/core";
+import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 
 interface EditorContextMenuProps {
   editor: Editor;
@@ -10,7 +11,7 @@ interface EditorContextMenuProps {
 
 interface MenuAction {
   label: string;
-  action: () => void;
+  action: () => unknown | Promise<unknown>;
   disabled?: boolean;
   separator?: false;
 }
@@ -20,6 +21,12 @@ interface MenuSeparator {
 }
 
 type MenuItem = MenuAction | MenuSeparator;
+
+function getSelectedText(editor: Editor): string {
+  const { from, to, empty } = editor.state.selection;
+  if (empty) return "";
+  return editor.state.doc.textBetween(from, to);
+}
 
 export default function EditorContextMenu({
   editor,
@@ -35,6 +42,8 @@ export default function EditorContextMenu({
     return () => window.removeEventListener("click", handleClick);
   }, [onClose]);
 
+  const hasSelection = !editor.state.selection.empty;
+
   const items: MenuItem[] = [
     {
       label: "撤销",
@@ -47,9 +56,40 @@ export default function EditorContextMenu({
       disabled: !editor.can().redo(),
     },
     { separator: true },
-    { label: "剪切", action: () => document.execCommand("cut") },
-    { label: "复制", action: () => document.execCommand("copy") },
-    { label: "粘贴", action: () => document.execCommand("paste") },
+    {
+      label: "剪切",
+      action: async () => {
+        const text = getSelectedText(editor);
+        if (text) {
+          await writeText(text);
+          editor.chain().focus().deleteSelection().run();
+        }
+      },
+      disabled: !hasSelection,
+    },
+    {
+      label: "复制",
+      action: async () => {
+        const text = getSelectedText(editor);
+        if (text) {
+          await writeText(text);
+        }
+      },
+      disabled: !hasSelection,
+    },
+    {
+      label: "粘贴",
+      action: async () => {
+        try {
+          const text = await readText();
+          if (text) {
+            editor.chain().focus().insertContent(text).run();
+          }
+        } catch (err) {
+          console.error("[EditorContextMenu] 粘贴失败:", err);
+        }
+      },
+    },
     { separator: true },
     {
       label: "全选",
@@ -77,9 +117,9 @@ export default function EditorContextMenu({
                 ? "text-gray-300 cursor-not-allowed"
                 : "text-gray-700 hover:bg-gray-100",
             ].join(" ")}
-            onClick={() => {
+            onClick={async () => {
               if (!item.disabled) {
-                item.action();
+                await item.action();
                 onClose();
               }
             }}
