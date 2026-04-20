@@ -54,7 +54,10 @@ export default function Editor() {
         if (!imageItem) return false;
 
         event.preventDefault();
-        void handleImageUpload(imageItem.getAsBlob(), "paste-image.png");
+        const blob = imageItem.getAsFile();
+        if (blob) {
+          void handleImageUpload(blob, "paste-image.png");
+        }
         return true;
       },
     },

@@ -10,21 +10,25 @@ interface ToolbarProps {
 interface ToolbarButtonProps {
   onClick: () => void;
   isActive?: boolean;
+  disabled?: boolean;
   title: string;
   children: ReactNode;
 }
 
-function ToolbarButton({ onClick, isActive, title, children }: ToolbarButtonProps) {
+function ToolbarButton({ onClick, isActive, disabled, title, children }: ToolbarButtonProps) {
   return (
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
       title={title}
       className={[
         "rounded px-2 py-1 text-sm font-medium transition-colors",
-        isActive
-          ? "bg-gray-200 text-gray-900"
-          : "text-gray-600 hover:bg-gray-100 hover:text-gray-900",
+        disabled
+          ? "opacity-50 cursor-not-allowed text-gray-400"
+          : isActive
+            ? "bg-gray-200 text-gray-900"
+            : "text-gray-600 hover:bg-gray-100 hover:text-gray-900",
       ].join(" ")}
     >
       {children}
@@ -39,6 +43,28 @@ function Divider() {
 export default function Toolbar({ editor, endSlot }: ToolbarProps) {
   return (
     <div className="flex flex-1 flex-wrap items-center gap-0.5">
+      {/* 撤销 / 重做 */}
+      <ToolbarButton
+        onClick={() => editor.chain().focus().undo().run()}
+        disabled={!editor.can().undo()}
+        title="撤销 (Ctrl+Z)"
+      >
+        <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3" />
+        </svg>
+      </ToolbarButton>
+      <ToolbarButton
+        onClick={() => editor.chain().focus().redo().run()}
+        disabled={!editor.can().redo()}
+        title="重做 (Ctrl+Y)"
+      >
+        <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+          <path strokeLinecap="round" strokeLinejoin="round" d="m15 15 6-6m0 0-6-6m6 6H9a6 6 0 0 0 0 12h3" />
+        </svg>
+      </ToolbarButton>
+
+      <Divider />
+
       {/* 标题 */}
       <ToolbarButton
         onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}

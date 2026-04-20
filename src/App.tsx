@@ -5,6 +5,7 @@ import { useNotebookStore } from "./stores";
 import Layout from "./components/Layout";
 import EmptyState from "./notebook/EmptyState";
 import { Editor } from "./editor";
+import { SearchPanel } from "./search";
 
 const LAYOUT_KEY = "niaoque_layout_state";
 
@@ -38,6 +39,7 @@ function AppContent() {
   const { activeKbId, fetchKnowledgeBases, setActiveKb } = useNotebookStore();
   const [sidebar1Collapsed, setSidebar1Collapsed] = useState(false);
   const [sidebar2Collapsed, setSidebar2Collapsed] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   // 记录联动收起前的状态快照，展开时恢复到之前的状态
   const [syncSnapshot, setSyncSnapshot] = useState<{ s1: boolean; s2: boolean } | null>(null);
   const initializedRef = useRef(false);
@@ -98,6 +100,13 @@ function AppContent() {
     }
   }, [activeDocument, dispatch]);
 
+  // 监听打开搜索面板事件
+  useEffect(() => {
+    const handleOpenSearch = () => setSearchOpen(true);
+    window.addEventListener('openSearchPanel', handleOpenSearch);
+    return () => window.removeEventListener('openSearchPanel', handleOpenSearch);
+  }, []);
+
   async function handleCreateDoc() {
     if (!activeKbId) return;
     await createDocument(activeKbId, "无标题");
@@ -145,6 +154,7 @@ function AppContent() {
       ) : (
         <Editor />
       )}
+      {searchOpen && <SearchPanel onClose={() => setSearchOpen(false)} />}
     </Layout>
   );
 }

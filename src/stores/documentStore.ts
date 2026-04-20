@@ -8,6 +8,8 @@ interface DocumentState {
   activeDocument: Document | null;
   /** 编辑器有未保存内容时为 true */
   isDirty: boolean;
+  /** 回收站中的文档列表 */
+  trashedDocuments: DocumentSummary[];
 
   fetchDocuments: (kbId: string) => Promise<void>;
   openDocument: (id: string) => Promise<void>;
@@ -21,12 +23,16 @@ interface DocumentState {
   clearActiveDocument: () => void;
   setDirty: (dirty: boolean) => void;
   updateTitle: (title: string) => void;
+  fetchTrashedDocuments: () => Promise<void>;
+  restoreDocument: (id: string) => Promise<void>;
+  permanentlyDeleteDocument: (id: string) => Promise<void>;
 }
 
 export const useDocumentStore = create<DocumentState>((set) => ({
   documents: [],
   activeDocument: null,
   isDirty: false,
+  trashedDocuments: [],
 
   fetchDocuments: async (kbId: string) => {
     try {
@@ -164,5 +170,38 @@ export const useDocumentStore = create<DocumentState>((set) => ({
         isDirty: true,
       };
     });
+  },
+
+  fetchTrashedDocuments: async () => {
+    try {
+      const documents = await invoke<DocumentSummary[]>('cmd_list_trashed');
+      set({ trashedDocuments: documents });
+    } catch (err) {
+      console.error('[documentStore] fetchTrashedDocuments 失败:', err);
+    }
+  },
+
+  restoreDocument: async (id: string) => {
+    try {
+      await invoke<void>('cmd_restore_document', { id });
+      set((state) => ({
+        trashedDocuments: state.trashedDocuments.filter((d) => d.id !== id),
+      }));
+    } catch (err) {
+      console.error('[documentStore] restoreDocument 失败:', err);
+      throw err;
+    }
+  },
+
+  permanentlyDeleteDocument: async (id: string) => {
+    try {
+      await invoke<void>('cmd_permanently_delete_document', { id });
+      set((state) => ({
+        trashedDocuments: state.trashedDocuments.filter((d) => d.id !== id),
+      }));
+    } catch (err) {
+      console.error('[documentStore] permanentlyDeleteDocument 失败:', err);
+      throw err;
+    }
   },
 }));

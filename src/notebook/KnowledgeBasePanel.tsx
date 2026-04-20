@@ -17,7 +17,7 @@ interface ContextMenuState {
   target: MenuTarget;
 }
 
-export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest, onCollapseRequest }: KnowledgeBasePanelProps) {
+export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest }: KnowledgeBasePanelProps) {
   const {
     knowledgeBases,
     activeKbId,
@@ -116,7 +116,7 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest,
     if (trimmed) {
       console.log('搜索:', trimmed);
     }
-    window.alert('搜索功能将在 Phase 3 实现');
+    window.dispatchEvent(new CustomEvent('openSearchPanel'));
   }, [searchKeyword]);
 
   const handleSearchKeyDown = useCallback(

@@ -1,0 +1,256 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { invoke } from '@tauri-apps/api/core';
+import { useDocumentStore } from '../stores/documentStore';
+import { useNotebookStore } from '../stores/notebookStore';
+import type { SearchResult } from '../types';
+
+interface SearchPanelProps {
+  onClose: () => void;
+}
+
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function HighlightText({ text, keyword }: { text: string; keyword: string }) {
+  if (!keyword.trim()) {
+    return <>{text}</>;
+  }
+  const parts = text.split(new RegExp(`(${escapeRegExp(keyword)})`, 'gi'));
+  return (
+    <>
+      {parts.map((part, i) =>
+        part.toLowerCase() === keyword.toLowerCase() ? (
+          <mark key={i} className="bg-yellow-200 rounded px-0.5">
+            {part}
+          </mark>
+        ) : (
+          <span key={i}>{part}</span>
+        )
+      )}
+    </>
+  );
+}
+
+export default function SearchPanel({ onClose }: SearchPanelProps) {
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<SearchResult[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [searched, setSearched] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  const { openDocument } = useDocumentStore();
+  const { setActiveKb, fetchKnowledgeBases } = useNotebookStore();
+
+  // 自动聚焦输入框
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
+
+  // Escape 关闭面板
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
+  // 面板外点击关闭
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (panelRef.current && !panelRef.current.contains(e.target as Node)) {
+        onClose();
+      }
+    };
+    // 延迟绑定，避免打开瞬间的点击事件立即触发关闭
+    const timer = setTimeout(() => {
+      window.addEventListener('mousedown', handleClickOutside);
+    }, 0);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [onClose]);
+
+  const performSearch = useCallback(async (q: string) => {
+    const trimmed = q.trim();
+    if (!trimmed) {
+      setResults([]);
+      setSearched(false);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setSearched(true);
+    try {
+      const data = await invoke<SearchResult[]>('cmd_search_documents', { query: trimmed });
+      setResults(data);
+    } catch (err) {
+      console.error('[SearchPanel] 搜索失败:', err);
+      setResults([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const handleQueryChange = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const value = e.target.value;
+      setQuery(value);
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
+      debounceTimerRef.current = setTimeout(() => {
+        void performSearch(value);
+      }, 300);
+    },
+    [performSearch]
+  );
+
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (e.key === 'Enter') {
+        if (debounceTimerRef.current) {
+          clearTimeout(debounceTimerRef.current);
+        }
+        void performSearch(query);
+      }
+    },
+    [query, performSearch]
+  );
+
+  const handleResultClick = useCallback(
+    async (result: SearchResult) => {
+      onClose();
+      setActiveKb(result.kb_id);
+      await fetchKnowledgeBases();
+      await openDocument(result.id);
+    },
+    [onClose, setActiveKb, fetchKnowledgeBases, openDocument]
+  );
+
+  const snippetText = useCallback((result: SearchResult): string => {
+    if (result.snippet && result.snippet.trim()) {
+      return result.snippet.trim();
+    }
+    return result.content_text.slice(0, 80);
+  }, []);
+
+  // 清理 debounce timer
+  useEffect(() => {
+    return () => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
+    };
+  }, []);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-start justify-center pt-24 bg-black/20">
+      <div
+        ref={panelRef}
+        className="w-[480px] max-w-[90vw] bg-white rounded-xl shadow-2xl border border-gray-200 flex flex-col overflow-hidden"
+      >
+        {/* 搜索输入框 */}
+        <div className="flex items-center gap-2 px-4 py-3 border-b border-gray-100">
+          <svg
+            className="w-5 h-5 text-gray-400 shrink-0"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"
+            />
+          </svg>
+          <input
+            ref={inputRef}
+            type="text"
+            value={query}
+            onChange={handleQueryChange}
+            onKeyDown={handleKeyDown}
+            placeholder="搜索文档..."
+            className="flex-1 text-sm outline-none text-gray-800 placeholder:text-gray-400"
+          />
+          {loading && (
+            <svg
+              className="w-4 h-4 text-gray-400 animate-spin shrink-0"
+              fill="none"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <circle
+                className="opacity-25"
+                cx="12"
+                cy="12"
+                r="10"
+                stroke="currentColor"
+                strokeWidth="4"
+              />
+              <path
+                className="opacity-75"
+                fill="currentColor"
+                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+              />
+            </svg>
+          )}
+          <button
+            onClick={onClose}
+            className="text-gray-400 hover:text-gray-600 transition-colors shrink-0"
+            title="关闭 (Esc)"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        {/* 结果列表 */}
+        <div className="max-h-[360px] overflow-y-auto">
+          {searched && !loading && results.length === 0 && (
+            <div className="px-4 py-8 text-sm text-gray-400 text-center">
+              未找到匹配文档
+            </div>
+          )}
+
+          {results.length > 0 && (
+            <ul className="py-1">
+              {results.map((result) => (
+                <li key={result.id}>
+                  <button
+                    onClick={() => { void handleResultClick(result); }}
+                    className="w-full text-left px-4 py-2.5 hover:bg-gray-50 transition-colors"
+                  >
+                    <div className="text-sm font-medium text-gray-800 truncate">
+                      <HighlightText text={result.title} keyword={query} />
+                    </div>
+                    <div className="text-xs text-gray-500 mt-0.5 truncate">
+                      <HighlightText text={snippetText(result)} keyword={query} />
+                    </div>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        {/* 底部提示 */}
+        <div className="px-4 py-2 border-t border-gray-100 bg-gray-50 text-[11px] text-gray-400 flex items-center justify-between">
+          <span>Enter 搜索 · Esc 关闭</span>
+          <span>
+            {results.length > 0 ? `${results.length} 条结果` : searched && !loading ? '0 条结果' : ''}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -38,3 +38,12 @@ export interface Document {
   created_at: string;
   updated_at: string;
 }
+
+/** 全文搜索结果 */
+export interface SearchResult {
+  id: string;
+  kb_id: string;
+  title: string;
+  content_text: string;
+  snippet?: string;
+}
