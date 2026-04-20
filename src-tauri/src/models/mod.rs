@@ -42,3 +42,24 @@ pub struct Document {
     pub created_at: String,
     pub updated_at: String,
 }
+
+/// 附件记录
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+pub struct Attachment {
+    pub id: String,
+    pub hash: String,
+    pub filename: String,
+    pub mime_type: String,
+    pub size: i64,
+    pub created_at: String,
+}
+
+/// 全文搜索结果
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+pub struct SearchResult {
+    pub id: String,
+    pub kb_id: String,
+    pub title: String,
+    pub content_text: String,
+    pub snippet: Option<String>,
+}

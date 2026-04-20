@@ -237,3 +237,21 @@ pub async fn purge_old_trashed(pool: &SqlitePool, days: i64) -> Result<u64, sqlx
 
     Ok(count)
 }
+
+/// 硬删除单篇文档（仅限已软删除的文档）
+pub async fn permanently_delete_document(pool: &SqlitePool, id: &str) -> Result<(), sqlx::Error> {
+    let result = sqlx::query(
+        "DELETE FROM documents WHERE id = ? AND is_deleted = 1"
+    )
+    .bind(id)
+    .execute(pool)
+    .await?;
+
+    if result.rows_affected() == 0 {
+        warn!(id = %id, "permanently_delete_document: 未找到目标文档或文档未在回收站中");
+        return Err(sqlx::Error::RowNotFound);
+    }
+
+    info!(id = %id, "文档已从回收站永久删除");
+    Ok(())
+}
