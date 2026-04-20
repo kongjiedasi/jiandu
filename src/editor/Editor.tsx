@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
+import Image from "@tiptap/extension-image";
+import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import Toolbar from "./Toolbar";
 import { SlashCommandExtension } from "./slash-command";
 import SaveStatus from "../components/SaveStatus";
@@ -9,6 +11,15 @@ import EditorContextMenu from "../components/EditorContextMenu";
 import { useSaveDocument } from "../hooks/useSaveDocument";
 import { useDocumentStore } from "../stores";
 import "./editor.css";
+
+interface Attachment {
+  id: string;
+  hash: string;
+  filename: string;
+  mime_type: string;
+  size: number;
+  created_at: string;
+}
 
 export default function Editor() {
   const { activeDocument, setDirty, updateTitle } = useDocumentStore();
@@ -24,10 +35,27 @@ export default function Editor() {
         placeholder: "开始输入，或使用 / 唤起命令…",
       }),
       SlashCommandExtension,
+      Image.configure({
+        allowBase64: false,
+      }),
     ],
     editorProps: {
       attributes: {
         class: "editor-content",
+      },
+      handlePaste: (_view, event) => {
+        if (!activeDocument) return false;
+        const items = event.clipboardData?.items;
+        if (!items) return false;
+
+        const imageItem = Array.from(items).find((item) =>
+          item.type.startsWith("image/")
+        );
+        if (!imageItem) return false;
+
+        event.preventDefault();
+        void handleImageUpload(imageItem.getAsBlob(), "paste-image.png");
+        return true;
       },
     },
     onUpdate: () => {
@@ -37,6 +65,8 @@ export default function Editor() {
 
   const { saveState } = useSaveDocument({ editor });
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
+  const [isDragOver, setIsDragOver] = useState(false);
+  const uploadingRef = useRef(false);
 
   // 切换文档时重置编辑器内容（不触发 dirty）
   useEffect(() => {
@@ -52,8 +82,8 @@ export default function Editor() {
       // content_json 不合法时清空，避免崩溃
       editor.commands.clearContent(false);
     }
-  // editor 实例初始化后稳定，只依赖 activeDocument.id 变化
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // editor 实例初始化后稳定，只依赖 activeDocument.id 变化
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeDocument?.id, editor]);
 
   if (!editor) return null;
@@ -63,8 +93,98 @@ export default function Editor() {
     setContextMenu({ x: e.clientX, y: e.clientY });
   };
 
+  const removePlaceholder = useCallback((placeholderId: string) => {
+    const { state } = editor;
+    let found = false;
+    state.doc.descendants((node, pos) => {
+      if (found) return false;
+      if (node.attrs.id === placeholderId) {
+        found = true;
+        editor.chain().focus().deleteRange({ from: pos, to: pos + node.nodeSize }).run();
+        return false;
+      }
+    });
+    return found;
+  }, [editor]);
+
+  const handleImageUpload = useCallback(async (blob: Blob | null, filename?: string) => {
+    if (!blob || !activeDocument || uploadingRef.current) return;
+    uploadingRef.current = true;
+
+    const placeholderId = `uploading-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    editor
+      .chain()
+      .focus()
+      .insertContent({
+        type: "paragraph",
+        attrs: { id: placeholderId },
+        content: [{ type: "text", text: "上传中…" }],
+      })
+      .run();
+
+    try {
+      const arrayBuffer = await blob.arrayBuffer();
+      const data = Array.from(new Uint8Array(arrayBuffer));
+
+      const attachment = await invoke<Attachment>("cmd_save_attachment", {
+        docId: activeDocument.id,
+        data,
+        filename: filename || "paste-image.png",
+        mime: blob.type || "image/png",
+      });
+
+      const absolutePath = await invoke<string>("cmd_get_attachment_path", {
+        hash: attachment.hash,
+        filename: attachment.filename,
+      });
+      const url = convertFileSrc(absolutePath);
+
+      removePlaceholder(placeholderId);
+      editor.chain().focus().setImage({ src: url }).run();
+    } catch (err) {
+      console.error("图片上传失败:", err);
+      alert("图片上传失败");
+      removePlaceholder(placeholderId);
+    } finally {
+      uploadingRef.current = false;
+    }
+  }, [activeDocument, editor, removePlaceholder]);
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragOver(true);
+  };
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragOver(false);
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragOver(false);
+    if (!activeDocument) return;
+
+    const files = Array.from(e.dataTransfer.files).filter((file) =>
+      file.type.startsWith("image/")
+    );
+    if (files.length === 0) return;
+
+    for (const file of files) {
+      void handleImageUpload(file, file.name);
+    }
+  };
+
   return (
-    <div className="flex flex-1 flex-col overflow-hidden bg-white" onContextMenu={handleContextMenu}>
+    <div
+      className={`flex flex-1 flex-col overflow-hidden bg-white transition-colors ${
+        isDragOver ? "bg-indigo-50" : ""
+      }`}
+      onContextMenu={handleContextMenu}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
       <div className="flex items-center justify-between border-b border-gray-200 bg-white px-3 py-1.5">
         <Toolbar editor={editor} />
         <div className="ml-2 flex-shrink-0">
@@ -79,7 +199,7 @@ export default function Editor() {
         <div className="px-16 pt-10 pb-4">
           <input
             type="text"
-            value={activeDocument?.title ?? ''}
+            value={activeDocument?.title ?? ""}
             onChange={(e) => updateTitle(e.target.value)}
             placeholder="无标题"
             className="w-full border-none bg-transparent text-3xl font-bold text-gray-900 outline-none placeholder:text-gray-300"
