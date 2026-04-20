@@ -3,6 +3,7 @@ use tauri::State;
 
 use crate::models::{Document, DocumentSummary};
 use crate::services::document as svc;
+use crate::services::search as search_svc;
 use crate::commands::kb::ReorderItem;
 
 #[tauri::command]
@@ -78,7 +79,14 @@ pub async fn cmd_save_document(
     }
     svc::save_document(&pool, &id, &title, &content_json)
         .await
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+
+    // 同步 FTS5 索引
+    if let Err(e) = search_svc::sync_document_to_fts(&pool, &id, &title, &content_json).await {
+        tracing::warn!(error = %e, "保存文档后同步 FTS5 失败");
+    }
+
+    Ok(())
 }
 
 #[tauri::command]
@@ -92,7 +100,14 @@ pub async fn cmd_delete_document(
     }
     svc::soft_delete_document(&pool, &id)
         .await
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+
+    // 从 FTS5 索引中移除
+    if let Err(e) = search_svc::remove_document_from_fts(&pool, &id).await {
+        tracing::warn!(error = %e, "删除文档后移除 FTS5 索引失败");
+    }
+
+    Ok(())
 }
 
 #[tauri::command]
@@ -141,6 +156,20 @@ pub async fn cmd_reorder_documents(
     }
     let pairs: Vec<(String, i64)> = items.into_iter().map(|i| (i.id, i.sort_order)).collect();
     svc::reorder_documents(&pool, &pairs)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn cmd_permanently_delete_document(
+    pool: State<'_, SqlitePool>,
+    id: String,
+) -> Result<(), String> {
+    let id = id.trim().to_string();
+    if id.is_empty() {
+        return Err("文档 ID 不能为空".to_string());
+    }
+    svc::permanently_delete_document(&pool, &id)
         .await
         .map_err(|e| e.to_string())
 }

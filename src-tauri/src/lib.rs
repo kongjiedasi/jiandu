@@ -62,6 +62,33 @@ pub fn run() {
             let pool = tauri::async_runtime::block_on(db::init_db(&data_dir_for_db))
                 .expect("启动失败：无法初始化 SQLite 数据库（请检查数据目录权限）");
 
+            // 启动时清理：回收站过期文档 + 孤儿附件
+            let pool_clone = pool.clone();
+            let app_handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                let state = app_handle.state::<AppState>();
+
+                match services::document::purge_old_trashed(&pool_clone, 7).await {
+                    Ok(count) => {
+                        tracing::info!(count = count, "启动清理：已清理过期回收站文档");
+                    }
+                    Err(e) => {
+                        tracing::warn!(error = %e, "启动清理：回收站文档清理失败");
+                    }
+                }
+
+                match services::attachment::delete_orphan_attachments(
+                    &pool_clone, &state,
+                ).await {
+                    Ok(count) => {
+                        tracing::info!(count = count, "启动清理：已清理孤儿附件");
+                    }
+                    Err(e) => {
+                        tracing::warn!(error = %e, "启动清理：孤儿附件清理失败");
+                    }
+                }
+            });
+
             app.manage(pool);
 
             Ok(())
@@ -86,6 +113,13 @@ pub fn run() {
             commands::document::cmd_list_trashed,
             commands::document::cmd_purge_old_trashed,
             commands::document::cmd_reorder_documents,
+            commands::document::cmd_permanently_delete_document,
+            // Attachment
+            commands::attachment::cmd_save_attachment,
+            commands::attachment::cmd_get_attachment_path,
+            commands::attachment::cmd_delete_orphan_attachments,
+            // Search
+            commands::search::cmd_search_documents,
             // Import
             commands::import::cmd_import_markdown_folder,
         ])
