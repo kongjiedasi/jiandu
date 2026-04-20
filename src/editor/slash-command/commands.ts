@@ -73,7 +73,7 @@ export const SLASH_COMMANDS: SlashCommand[] = [
     id: "code",
     label: "行内代码",
     description: "在行内插入代码片段",
-    keywords: ["code", "inline", "hangdaima", "hdm", "行内代码", "代码"],
+    keywords: ["code", "inline", "hangdaima", "hdm", "daima", "dm", "行内代码", "代码"],
     execute: (editor) => editor.chain().focus().toggleCode().run(),
   },
   {
@@ -101,6 +101,8 @@ export function filterCommands(query: string): SlashCommand[] {
     if (cmd.label.includes(q) || cmd.description.includes(q)) return true;
     // 路径 2：keywords 前缀匹配（拼音/英文，如 "daimakuai"、"h1"、"dmk"）
     if (cmd.keywords.some((kw) => kw.startsWith(q))) return true;
+    // 路径 3：keywords 子串匹配（长查询支持拼音中间段，如 "daim" 匹配 "hangdaima" / "daimakuai"）
+    if (q.length >= 2 && cmd.keywords.some((kw) => kw.includes(q))) return true;
     return false;
   });
 }

@@ -30,8 +30,10 @@ function positionContainer(
     left = window.innerWidth - MENU_WIDTH - 8;
   }
   // 防止菜单超出视口底部 → 向上弹出
-  if (top + MENU_MAX_HEIGHT > window.innerHeight) {
-    top = rect.top - MENU_MAX_HEIGHT - MENU_OFFSET_Y;
+  // 使用实际渲染高度（过滤后面板变小时能紧贴光标），未渲染时回退到最大高度
+  const menuHeight = container.offsetHeight > 0 ? container.offsetHeight : MENU_MAX_HEIGHT;
+  if (top + menuHeight > window.innerHeight) {
+    top = rect.top - menuHeight - MENU_OFFSET_Y;
   }
 
   container.style.top = `${top}px`;
@@ -104,7 +106,14 @@ export const SlashCommandExtension = Extension.create({
                 query: props.query,
               });
 
-              if (container) positionContainer(container, props);
+              if (container) {
+                positionContainer(container, props);
+                // React 重新渲染后，用实际高度再次校正位置（过滤后选项变少时
+                // 面板高度缩小，向上弹出场景需要重新贴紧光标）
+                requestAnimationFrame(() => {
+                  if (container) positionContainer(container, props);
+                });
+              }
             },
 
             onKeyDown(props: SuggestionKeyDownProps): boolean {

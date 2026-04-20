@@ -1,118 +1,84 @@
+以下是精简后的 `CLAUDE.md`，核心规则与红线全部保留，冗余描述和示例已压缩：
+
+---
+
 # 鸟雀 - AI 协作约束
 
-> 本文件面向 Claude Code 及所有 AI 辅助开发工具，明确行为红线与代码规范。
+## 1. 项目定位
 
-## 1. 项目定位（一句话）
-
-鸟雀是一款面向 Windows 的离线绿色便携记事本，核心体验是类语雀的 WYSIWYG 编辑器 + 斜杠命令。所有功能必须在无网络环境下完全可用。
+鸟雀是一款 Windows 离线绿色便携记事本，核心体验是类语雀的 WYSIWYG 编辑器 + 斜杠命令，所有功能在无网络环境下完全可用。
 
 ## 2. 目录结构红线
 
 ```
-鸟雀/
-├── src/                   # 前端：按功能模块组织
-│   ├── editor/
-│   ├── notebook/
-│   ├── search/
-│   ├── components/
-│   ├── hooks/
-│   ├── stores/
-│   └── utils/
-├── src-tauri/src/         # 后端：按类型分层
-│   ├── commands/
-│   ├── db/
-│   ├── models/
-│   ├── services/
-│   └── utils/
-└── data/                  # 运行时数据（绿色便携版）
-    ├── attachments/
-    └── db.sqlite
+src/                   # 前端：按模块组织
+├── editor/, notebook/, search/
+├── components/, hooks/, stores/, utils/
+src-tauri/src/         # 后端：按类型分层
+├── commands/, db/, models/, services/, utils/
+data/                  # 运行时数据（绿色便携）
+├── attachments/, db.sqlite
 ```
 
-- **前端**新增代码必须放入对应功能模块，禁止随意创建深层目录（不超过 3 层）。
-- **后端**业务逻辑必须下沉到 `services/`，`commands/` 只做参数校验和调用转发。
+- 前端新增代码放入对应功能模块，目录深度不超过 3 层。
+- 后端业务逻辑下沉到 `services/`，`commands/` 只做参数校验和调用转发。
 
-## 3. 代码风格（轻量指导）
+## 3. 代码风格
 
-### 3.1 前端
-- 优先函数组件 + React Hooks，禁用 Class 组件。
-- TypeScript `strict` 必须开启。
-- **TailwindCSS 优先**，尽量避免手写 `.css` 文件。
-- 新增依赖前必须向用户说明理由。
+### 前端
+- 函数组件 + Hooks，禁用 Class 组件；TypeScript `strict` 开启。
+- TailwindCSS 优先，避免手写 `.css`；新增依赖须说明理由。
 
-### 3.2 后端
-- 优先 `Result<T, E>` 错误处理，**禁止裸 `unwrap()`**（启动初始化阶段的 `expect` 除外，需附清晰说明）。
-- 数据库/IO 操作必须异步。
-- 使用 `tracing` 输出日志，禁止 `println!`。
+### 后端
+- 优先 `Result<T, E>`，**禁止裸 `unwrap()`**（启动阶段 `expect` 除外，须附说明）。
+- 数据库/IO 必须异步；使用 `tracing` 日志，禁止 `println!`。
 
-### 3.3 命名
+### 命名
 - 前端组件 PascalCase，hooks/tools camelCase。
-- 后端 Rust 文件 snake_case，结构体 PascalCase，函数 snake_case。
+- 后端 Rust 文件 snake_case，结构体 PascalCase。
 - 数据库表名 snake_case 复数。
 
-## 4. Git 协作规范
+## 4. Git 规范
 
-### 4.1 仓库与账号
-- **仓库**：`http://localhost:3000/pengpeng/niaoque.git`
-- **仓库属主（审核人）**：`pengpeng` / `test@123`，负责对所有提交进行代码审核
-- **开发者（提交人）**：`develop1` / `test@123`，`develop2` / `test@123`
+### 仓库信息
+- 仓库：`http://localhost:3000/pengpeng/niaoque.git`
+- 审核人：`pengpeng` / `test@123`
+- 开发者：`develop1~4` / `test@123`
 
-### 4.2 提交格式（强制）
+### 提交格式（强制）
 ```
-<概要：一句话，不超过 72 字符>
+<type>: <概要，≤72 字符>
 
-<详细描述：说明为什么做、改了哪些、关键实现思路。>
+<详细描述：为什么做、改了哪些、关键实现思路>
 ```
+- 概要和详细描述用**中文**，type 前缀（`feat`/`fix`/`docs` 等）保留英文。
 
-- **概要和详细描述必须使用中文**，type 前缀（`feat`/`fix`/`docs` 等）保留英文。
-
-### 4.3 分支协作
-- **稳定分支**：`main`，仅接收经过审核合并的代码。
-- **开发分支**：`dev`，所有日常开发提交必须推送到 `dev` 分支。
-- **推荐 worktree**：开发独立功能时优先使用 worktree 隔离环境，避免本地分支切换污染构建缓存。worktree 中的分支仍应以 `dev` 为基线或推送到 `dev`。
+### 分支策略
+- `main`：仅接收审核后的代码。
+- `dev`：日常开发必须推送到 `dev`。
+- 独立功能优先用 worktree 隔离，基线仍为 `dev`，完成后及时推送。
 
 ## 5. AI 行为红线
 
-1. **不得擅自添加 P2 及以下功能**。若用户提到未在需求文档中明确的功能，必须先确认优先级。
-2. **不得修改需求文档**（`鸟雀-需求文档.md`）除非用户明确授权。
-3. **优先复用已有实现**：新增代码前检查 `src/` 和 `src-tauri/src/` 中是否已有相似逻辑。
-4. **提交前必须口头总结**：执行 `git commit` 前，向用户说明本次提交的概要内容。
-5. **使用指定开发者账号提交到 `dev` 分支**：确保以 `develop1` 或 `develop2` 身份将代码推送到 `dev` 分支，禁止直接向 `main` 分支推送。
-6. **保持轻量**：不引入不必要的重型依赖，不设计超前的抽象。
+1. **不擅自添加 P2 及以下功能**，未明确功能须先确认优先级。
+2. **不修改需求文档**（`鸟雀-需求文档.md`）除非用户明确授权。
+3. **优先复用已有实现**，新增前检查 `src/` 和 `src-tauri/src/`。
+4. **提交前口头总结**，执行 `git commit` 前说明本次提交概要。
+5. **使用 develop 账号推送到 `dev` 分支**，禁止直接向 `main` 推送。
+6. **保持轻量**，不引入不必要重型依赖，不设计超前抽象。
 
-## 附录：常用命令
+## 附录
 
-### 启动项目
-
+### 启动
 ```bash
-pnpm tauri dev   # 启动桌面应用（首次编译 Rust 约 60s，后续热重载）
+pnpm tauri dev   # 首次编译 Rust 约 60s，关闭窗口终止所有服务
 ```
+- 验收 UI 必须用 `pnpm tauri dev`，不可用 `pnpm dev`。
 
-- 关闭窗口（点 X）会终止所有服务，包括 Vite dev server。
-- **不要** 用 `pnpm dev` 验收 UI，必须用 `pnpm tauri dev` 看真实桌面窗口。
+### 工具陷阱处理
 
----
-
-## 附录：Claude Code 工具陷阱与处理
-
-### A.1 worktree 内使用 Bash 工具报 127 错误
-**现象**：当 Claude 会话位于某个 worktree 目录时，直接通过 Bash 工具执行任何命令（即使指定了绝对路径）都会返回 `exit code 127`，错误信息包含 `No such file or directory`（指向 shell snapshot 文件）。
-
-**原因**：Bash 工具在该环境下无法正确解析 shell snapshot 路径。
-
-**正确处理**：
-1. 先调用 `ExitWorktree` 返回主仓库目录；
-2. 再通过 Bash 执行需要操作的命令（如 `git worktree remove`）。
-
-**错误示例**（在 worktree 内直接执行）：
-```
-Bash({ command: "git worktree remove -f E:/鸟雀/.claude/worktrees/xxx" })
-→ exit code 127
-```
-
-**正确示例**：
-```
-ExitWorktree({ action: "keep" })
-Bash({ command: "git worktree remove -f .claude/worktrees/xxx" })
-→ 成功
-```
+| 问题 | 解决 |
+|------|------|
+| worktree 内 Bash 报 127 | 先 `ExitWorktree` 返回主仓库，再执行命令 |
+| `git -C "中文路径"` 报 127 | 不用 `-C`，直接在仓库 CWD 内执行 git |
+| 多行 heredoc 报 127 | 用 Write 工具写 commit 消息到临时文件，再用 `git commit -F 文件` |

@@ -2,6 +2,8 @@ use std::sync::Mutex;
 use tauri::Manager;
 
 mod commands;
+mod db;
+mod models;
 mod services;
 mod utils;
 
@@ -47,22 +49,48 @@ pub fn run() {
         "数据目录初始化完成"
     );
 
+    let data_dir_for_db = data_dir_service.active_path.clone();
+
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
         .manage(AppState {
             data_dir_service: Mutex::new(data_dir_service),
+        })
+        .setup(move |app| {
+            let pool = tauri::async_runtime::block_on(db::init_db(&data_dir_for_db))
+                .expect("启动失败：无法初始化 SQLite 数据库（请检查数据目录权限）");
+
+            app.manage(pool);
+
+            Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             greet,
             commands::data_dir::get_data_dir,
             commands::data_dir::set_data_dir,
             pick_data_dir,
+            // Knowledge Base
+            commands::kb::cmd_create_kb,
+            commands::kb::cmd_list_kbs,
+            commands::kb::cmd_rename_kb,
+            commands::kb::cmd_delete_kb,
+            // Document
+            commands::document::cmd_create_document,
+            commands::document::cmd_get_document,
+            commands::document::cmd_list_documents,
+            commands::document::cmd_save_document,
+            commands::document::cmd_delete_document,
+            commands::document::cmd_restore_document,
+            commands::document::cmd_list_trashed,
+            commands::document::cmd_purge_old_trashed,
+            commands::document::cmd_reorder_documents,
+            // Import
+            commands::import::cmd_import_markdown_folder,
         ])
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { .. } = event {
-                // 点击 X 时显式退出整个进程，确保 Tauri CLI 能及时清理
-                // beforeDevCommand（Vite dev server）等子进程，避免端口残留
                 window.app_handle().exit(0);
             }
         })

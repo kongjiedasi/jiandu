@@ -1,0 +1,376 @@
+import { useEffect, useRef, useState, useCallback } from 'react';
+import { invoke } from '@tauri-apps/api/core';
+import { open } from '@tauri-apps/plugin-dialog';
+import { useNotebookStore } from '../stores/notebookStore';
+import { useDocumentStore } from '../stores/documentStore';
+import PromptModal from '../components/PromptModal';
+import type { DocumentSummary } from '../types';
+
+interface DocumentListPanelProps {
+  collapsed?: boolean;
+  onCollapseRequest?: () => void;
+}
+
+type DocMenuTarget = { kind: 'doc'; doc: DocumentSummary } | { kind: 'blank' };
+
+interface ContextMenuState {
+  x: number;
+  y: number;
+  target: DocMenuTarget;
+}
+
+export default function DocumentListPanel({ collapsed = false, onCollapseRequest }: DocumentListPanelProps) {
+  const { knowledgeBases, activeKbId } = useNotebookStore();
+  const {
+    documents,
+    activeDocument,
+    fetchDocuments,
+    openDocument,
+    createDocument,
+    deleteDocument,
+    renameDocument,
+  } = useDocumentStore();
+
+  const [plusMenuOpen, setPlusMenuOpen] = useState(false);
+  const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingTitle, setEditingTitle] = useState('');
+  const [editingError, setEditingError] = useState(false);
+  const [docPromptOpen, setDocPromptOpen] = useState(false);
+  const editingInputRef = useRef<HTMLInputElement>(null);
+  const plusButtonRef = useRef<HTMLButtonElement>(null);
+
+  const currentKb = knowledgeBases.find((kb) => kb.id === activeKbId) ?? null;
+
+  useEffect(() => {
+    if (activeKbId) {
+      void fetchDocuments(activeKbId).then(() => {
+        const state = useDocumentStore.getState();
+        const currentDoc = state.activeDocument;
+        if (state.documents.length === 0) {
+          // 新知识库没有文档，清空编辑区域显示空态
+          state.clearActiveDocument();
+          return;
+        }
+        // 切换知识库后，若当前无打开文档或文档不属于该知识库，自动打开第一个
+        if (!currentDoc || currentDoc.kb_id !== activeKbId) {
+          void state.openDocument(state.documents[0].id);
+        }
+      });
+    }
+  }, [activeKbId, fetchDocuments]);
+
+  useEffect(() => {
+    if (!contextMenu) return;
+    const close = () => setContextMenu(null);
+    window.addEventListener('click', close);
+    return () => window.removeEventListener('click', close);
+  }, [contextMenu]);
+
+  useEffect(() => {
+    if (editingId && editingInputRef.current) {
+      editingInputRef.current.focus();
+      editingInputRef.current.select();
+    }
+  }, [editingId]);
+
+  const handleContextMenu = useCallback(
+    (e: React.MouseEvent, target: DocMenuTarget) => {
+      e.preventDefault();
+      e.stopPropagation();
+      setContextMenu({ x: e.clientX, y: e.clientY, target });
+    },
+    []
+  );
+
+  const startEditing = useCallback((doc: DocumentSummary) => {
+    setEditingId(doc.id);
+    setEditingTitle(doc.title);
+    setEditingError(false);
+    setContextMenu(null);
+  }, []);
+
+  const commitEditing = useCallback(
+    async (id: string, originalTitle: string) => {
+      const trimmed = editingTitle.trim();
+      if (!trimmed) {
+        setEditingError(true);
+        return;
+      }
+      if (trimmed === originalTitle) {
+        setEditingId(null);
+        return;
+      }
+      try {
+        await renameDocument(id, trimmed);
+      } catch (err) {
+        console.error('[DocumentListPanel] 重命名失败:', err);
+      }
+      setEditingId(null);
+    },
+    [editingTitle, renameDocument]
+  );
+
+  const cancelEditing = useCallback(() => {
+    setEditingId(null);
+    setEditingError(false);
+  }, []);
+
+  const handleEditKeyDown = useCallback(
+    (e: React.KeyboardEvent, id: string, originalTitle: string) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        void commitEditing(id, originalTitle);
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        cancelEditing();
+      }
+    },
+    [commitEditing, cancelEditing]
+  );
+
+  const handleCreateDocument = useCallback(() => {
+    setPlusMenuOpen(false);
+    if (!activeKbId) return;
+    setDocPromptOpen(true);
+  }, [activeKbId]);
+
+  const handleConfirmCreateDocument = useCallback(
+    async (title: string) => {
+      setDocPromptOpen(false);
+      if (!title.trim() || !activeKbId) return;
+      try {
+        const doc = await createDocument(activeKbId, title.trim());
+        await openDocument(doc.id);
+      } catch (err) {
+        console.error('[DocumentListPanel] 新建文档失败:', err);
+      }
+    },
+    [activeKbId, createDocument, openDocument]
+  );
+
+  const handleImportMarkdown = useCallback(async () => {
+    setPlusMenuOpen(false);
+    if (!activeKbId) return;
+    try {
+      const selected = await open({ directory: true });
+      if (!selected || (Array.isArray(selected) && selected.length === 0)) return;
+      const folderPath = Array.isArray(selected) ? selected[0] : selected;
+      await invoke('cmd_import_markdown_folder', { folderPath, kbId: activeKbId });
+      await fetchDocuments(activeKbId);
+    } catch (err) {
+      console.error('[DocumentListPanel] 导入 Markdown 失败:', err);
+    }
+  }, [activeKbId, fetchDocuments]);
+
+  const handleDelete = useCallback(
+    async (doc: DocumentSummary) => {
+      if (!window.confirm(`确认删除文档「${doc.title || '无标题'}」？`)) return;
+      try {
+        await deleteDocument(doc.id);
+      } catch (err) {
+        console.error('[DocumentListPanel] 删除文档失败:', err);
+      }
+    },
+    [deleteDocument]
+  );
+
+  const handleMenuAction = useCallback(
+    async (action: string) => {
+      if (!contextMenu) return;
+      const { target } = contextMenu;
+      setContextMenu(null);
+      if (target.kind === 'doc') {
+        if (action === 'rename') {
+          startEditing(target.doc);
+        } else if (action === 'delete') {
+          await handleDelete(target.doc);
+        }
+      }
+    },
+    [contextMenu, startEditing, handleDelete]
+  );
+
+  if (collapsed) {
+    return (
+      <div className="flex h-full flex-col items-center py-3 gap-3 select-none">
+        <span className="text-xs text-gray-400 rotate-90 whitespace-nowrap mt-2">文档</span>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="flex h-full flex-col select-none bg-gray-50"
+      onContextMenu={(e) => handleContextMenu(e, { kind: 'blank' })}
+    >
+      {/* 顶部标题 + 新建按钮 */}
+      <div className="flex items-center justify-between px-3 py-2 border-b border-gray-200 shrink-0 bg-white">
+        <span className="font-semibold text-gray-700 text-sm truncate">
+          {currentKb?.name ?? '知识库'}
+        </span>
+        <div className="flex items-center gap-1">
+          <div className="relative">
+          <button
+            ref={plusButtonRef}
+            onClick={() => setPlusMenuOpen((v) => !v)}
+            className="w-6 h-6 flex items-center justify-center rounded text-gray-500 hover:bg-gray-100 hover:text-indigo-600 transition-colors text-lg leading-none"
+            title="新建"
+          >
+            +
+          </button>
+          {plusMenuOpen && (
+            <>
+              <div
+                className="fixed inset-0 z-40"
+                onClick={() => setPlusMenuOpen(false)}
+              />
+              <div className="absolute right-0 top-full mt-1 z-50 bg-white border border-gray-200 rounded-md shadow-lg py-1 min-w-[140px]">
+                <button
+                  className="w-full text-left px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100"
+                  onClick={handleCreateDocument}
+                >
+                  新建文档
+                </button>
+                <button
+                  className="w-full text-left px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100"
+                  onClick={handleImportMarkdown}
+                >
+                  导入 Markdown
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+        </div>
+      </div>
+
+      {/* 文档列表 */}
+      <div className="flex-1 overflow-y-auto py-1">
+        {!activeKbId && (
+          <div className="px-3 py-4 text-xs text-gray-400 text-center">
+            请先选择一个知识库
+          </div>
+        )}
+        {activeKbId && documents.length === 0 && (
+          <div className="px-3 py-4 text-xs text-gray-400 text-center">
+            暂无文档，点击 + 新建
+          </div>
+        )}
+        {documents.map((doc) => {
+          const isActive = activeDocument?.id === doc.id;
+          const isEditing = editingId === doc.id;
+          return (
+            <div
+              key={doc.id}
+              className={[
+                'flex items-center px-3 py-1.5 mx-2 rounded cursor-pointer gap-2',
+                isActive ? 'bg-indigo-100 text-indigo-800' : 'text-gray-700 hover:bg-gray-200',
+              ].join(' ')}
+              onClick={() => void openDocument(doc.id)}
+              onContextMenu={(e) => handleContextMenu(e, { kind: 'doc', doc })}
+              onDoubleClick={(e) => {
+                e.stopPropagation();
+                startEditing(doc);
+              }}
+            >
+              <span className="text-base leading-none shrink-0" role="img" aria-label="文档">
+                📝
+              </span>
+              {isEditing ? (
+                <input
+                  ref={editingInputRef}
+                  className={[
+                    'flex-1 text-sm leading-5 px-1 rounded outline-none bg-white border min-w-0',
+                    editingError ? 'border-red-500' : 'border-indigo-400',
+                  ].join(' ')}
+                  value={editingTitle}
+                  onChange={(e) => {
+                    setEditingTitle(e.target.value);
+                    setEditingError(false);
+                  }}
+                  onKeyDown={(e) => handleEditKeyDown(e, doc.id, doc.title)}
+                  onBlur={() => void commitEditing(doc.id, doc.title)}
+                  onClick={(e) => e.stopPropagation()}
+                />
+              ) : (
+                <span className="flex-1 truncate text-sm leading-5">
+                  {doc.title || '无标题'}
+                </span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* 右键菜单 */}
+      {contextMenu && (
+        <ContextMenu
+          x={contextMenu.x}
+          y={contextMenu.y}
+          target={contextMenu.target}
+          onAction={handleMenuAction}
+        />
+      )}
+
+      {/* 新建文档模态框 */}
+      <PromptModal
+        isOpen={docPromptOpen}
+        title="新建文档"
+        placeholder="文档标题"
+        defaultValue="无标题"
+        onConfirm={handleConfirmCreateDocument}
+        onCancel={() => setDocPromptOpen(false)}
+      />
+    </div>
+  );
+}
+
+interface ContextMenuProps {
+  x: number;
+  y: number;
+  target: DocMenuTarget;
+  onAction: (action: string) => void;
+}
+
+function ContextMenu({ x, y, target, onAction }: ContextMenuProps) {
+  type MenuItem = { label: string; action: string; danger?: boolean };
+
+  const items: MenuItem[] = (() => {
+    switch (target.kind) {
+      case 'doc':
+        return [
+          { label: '重命名', action: 'rename' },
+          { label: '删除', action: 'delete', danger: true },
+        ];
+      case 'blank':
+        return [];
+      default:
+        return [];
+    }
+  })();
+
+  if (items.length === 0) return null;
+
+  return (
+    <div
+      className="fixed z-50 bg-white border border-gray-200 rounded-md shadow-lg py-1 min-w-[120px]"
+      style={{ left: x, top: y }}
+      onClick={(e) => e.stopPropagation()}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      {items.map((item) => (
+        <button
+          key={item.action}
+          className={[
+            'w-full text-left px-3 py-1.5 text-sm hover:bg-gray-100',
+            item.danger ? 'text-red-600 hover:bg-red-50' : 'text-gray-700',
+          ].join(' ')}
+          onClick={() => onAction(item.action)}
+        >
+          {item.label}
+        </button>
+      ))}
+    </div>
+  );
+}

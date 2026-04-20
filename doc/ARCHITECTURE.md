@@ -27,9 +27,9 @@
 ```
 ┌─────────────────────────────────────┐
 │           前端 (React)              │
-│  ┌─────────┐ ┌─────────┐ ┌──────┐  │
-│  │ Editor  │ │Notebook │ │Search│  │
-│  │(Tiptap) │ │  Tree   │ │ Panel│  │
+│  ┌─────────┐ ┌──────────┐ ┌──────┐  │
+│  │ Editor  │ │Notebook  │ │Search│  │
+│  │(Tiptap) │ │  Panel   │ │ Panel│  │
 │  └────┬────┘ └────┬────┘ └──┬───┘  │
 │       │           │         │       │
 │       └───────────┴─────────┘       │
@@ -66,7 +66,7 @@
 鸟雀/
 ├── src/                      # 前端代码（按功能模块）
 │   ├── editor/               # Tiptap 配置、Slash 命令、工具栏、自定义扩展
-│   ├── notebook/             # 笔记本/分组/文档树、新建重命名删除逻辑
+│   ├── notebook/             # 三栏布局组件（知识库列表、文档列表、面板展开/收起交互）
 │   ├── search/               # 全文搜索 UI、搜索状态、结果高亮
 │   ├── components/           # 通用 UI 组件（Button、Modal、Layout、Toast 等）
 │   ├── hooks/                # 通用 React Hooks
@@ -97,16 +97,22 @@
 
 ### 4.2 附件存储策略
 
-- **存储路径**：`data/attachments/{doc_id}/{filename}`
-- 按文档 ID 分文件夹，避免单目录文件过多。
-- **生命周期管理**：删除文档时，`services/` 必须同步删除 `data/attachments/{doc_id}/` 目录，防止孤儿文件。
-- **插入方式**：支持截图粘贴和本地文件拖拽，插入后由后端统一复制到附件目录，前端只保存相对引用。
+- **存储路径**：`data/attachments/{hash[0..2]}/{hash}/{filename}`
+- 按内容哈希分目录，相同内容只存一份（去重），与 `doc_id` 解耦，避免文档移动导致引用断裂。
+- **生命周期管理**：删除文档时，`services/` 检查孤儿附件（无任何文档引用），自动清理文件和数据库记录。
+- **插入方式**：支持截图粘贴和本地文件拖拽，插入后由后端统一复制到附件目录，前端只保存哈希引用。
 
 ### 4.3 数据库表设计原则
 
-- 表名使用 snake_case 复数（如 `documents`、`notebooks`、`doc_attachments`）。
-- 使用外键约束维护文档-分组-笔记本的层级关系。
-- 全文搜索字段单独建表或利用 SQLite FTS5 扩展实现。
+- 表名使用 snake_case 复数（如 `documents`、`knowledge_bases`、`attachments`）。
+- 核心表结构：
+  ```sql
+  knowledge_bases (id, name, is_default, sort_order, created_at)
+  documents (id, kb_id, title, content_json, content_text, is_deleted, deleted_at, created_at, updated_at)
+  attachments (id, hash, filename, mime, size, created_at)
+  ```
+- 使用外键约束维护文档-知识库的层级关系。
+- 全文搜索通过 SQLite FTS5 扩展实现（`documents_fts` 虚拟表）。
 
 ### 4.4 导出 Markdown 规范
 
@@ -119,7 +125,7 @@
 
 - 使用 `snake_case`，按模块前缀组织，例如：
   - `doc_create`、`doc_update`、`doc_delete`
-  - `notebook_list`、`notebook_create`
+  - `kb_list`、`kb_create`、`kb_rename`、`kb_delete`
   - `attachment_save`、`attachment_delete`
   - `search_query`
 

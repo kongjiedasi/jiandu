@@ -3,6 +3,8 @@ import type { Editor } from "@tiptap/react";
 
 interface ToolbarProps {
   editor: Editor;
+  /** 工具栏右侧插槽，用于渲染保存状态等额外内容 */
+  endSlot?: ReactNode;
 }
 
 interface ToolbarButtonProps {
@@ -34,9 +36,9 @@ function Divider() {
   return <div className="mx-1 h-5 w-px bg-gray-200" />;
 }
 
-export default function Toolbar({ editor }: ToolbarProps) {
+export default function Toolbar({ editor, endSlot }: ToolbarProps) {
   return (
-    <div className="flex flex-wrap items-center gap-0.5 border-b border-gray-200 bg-white px-3 py-1.5">
+    <div className="flex flex-1 flex-wrap items-center gap-0.5">
       {/* 标题 */}
       <ToolbarButton
         onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
@@ -120,6 +122,12 @@ export default function Toolbar({ editor }: ToolbarProps) {
       >
         代码块
       </ToolbarButton>
+
+      {endSlot && (
+        <div className="ml-auto flex items-center">
+          {endSlot}
+        </div>
+      )}
     </div>
   );
 }
