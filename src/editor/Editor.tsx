@@ -21,6 +21,27 @@ interface Attachment {
   created_at: string;
 }
 
+/** 判断是否为图片文件：优先检查 MIME 类型，兜底检查扩展名 */
+const isImageFile = (file: File): boolean => {
+  if (file.type.startsWith("image/")) return true;
+  const ext = file.name.split(".").pop()?.toLowerCase();
+  return [
+    "jpg",
+    "jpeg",
+    "png",
+    "gif",
+    "webp",
+    "bmp",
+    "svg",
+    "ico",
+    "tiff",
+    "tif",
+    "avif",
+    "heic",
+    "heif",
+  ].includes(ext || "");
+};
+
 export default function Editor() {
   const { activeDocument, setDirty, updateTitle } = useDocumentStore();
 
@@ -45,6 +66,20 @@ export default function Editor() {
       },
       handlePaste: (_view, event) => {
         if (!activeDocument) return false;
+
+        // 优先处理实际文件（如从资源管理器复制粘贴），避免使用系统缩略图
+        const files = event.clipboardData?.files;
+        if (files && files.length > 0) {
+          const imageFiles = Array.from(files).filter(isImageFile);
+          if (imageFiles.length > 0) {
+            event.preventDefault();
+            for (const file of imageFiles) {
+              void handleImageUpload(file, file.name);
+            }
+            return true;
+          }
+        }
+
         const items = event.clipboardData?.items;
         if (!items) return false;
 
@@ -57,6 +92,21 @@ export default function Editor() {
         const blob = imageItem.getAsFile();
         if (blob) {
           void handleImageUpload(blob, "paste-image.png");
+        }
+        return true;
+      },
+      handleDrop: (_view, event) => {
+        if (!activeDocument) return false;
+
+        const dt = event.dataTransfer;
+        if (!dt) return false;
+
+        const files = Array.from(dt.files).filter(isImageFile);
+        if (files.length === 0) return false;
+
+        event.preventDefault();
+        for (const file of files) {
+          void handleImageUpload(file, file.name);
         }
         return true;
       },
@@ -96,31 +146,32 @@ export default function Editor() {
     setContextMenu({ x: e.clientX, y: e.clientY });
   };
 
-  const removePlaceholder = useCallback((placeholderId: string) => {
+  const removePlaceholder = useCallback(() => {
     const { state } = editor;
-    let found = false;
+    let deleteRange: { from: number; to: number } | null = null;
     state.doc.descendants((node, pos) => {
-      if (found) return false;
-      if (node.attrs.id === placeholderId) {
-        found = true;
-        editor.chain().focus().deleteRange({ from: pos, to: pos + node.nodeSize }).run();
+      if (deleteRange) return false;
+      if (node.type.name === "paragraph" && node.textContent === "上传中…") {
+        deleteRange = { from: pos, to: pos + node.nodeSize };
         return false;
       }
     });
-    return found;
+    if (deleteRange) {
+      editor.chain().focus().deleteRange(deleteRange).run();
+      return true;
+    }
+    return false;
   }, [editor]);
 
   const handleImageUpload = useCallback(async (blob: Blob | null, filename?: string) => {
     if (!blob || !activeDocument || uploadingRef.current) return;
     uploadingRef.current = true;
 
-    const placeholderId = `uploading-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     editor
       .chain()
       .focus()
       .insertContent({
         type: "paragraph",
-        attrs: { id: placeholderId },
         content: [{ type: "text", text: "上传中…" }],
       })
       .run();
@@ -142,7 +193,7 @@ export default function Editor() {
       });
       const url = convertFileSrc(absolutePath);
 
-      removePlaceholder(placeholderId);
+      removePlaceholder();
       editor.chain().focus().insertContent({
         type: "image",
         attrs: {
@@ -155,7 +206,7 @@ export default function Editor() {
     } catch (err) {
       console.error("图片上传失败:", err);
       alert("图片上传失败");
-      removePlaceholder(placeholderId);
+      removePlaceholder();
     } finally {
       uploadingRef.current = false;
     }
@@ -176,9 +227,7 @@ export default function Editor() {
     setIsDragOver(false);
     if (!activeDocument) return;
 
-    const files = Array.from(e.dataTransfer.files).filter((file) =>
-      file.type.startsWith("image/")
-    );
+    const files = Array.from(e.dataTransfer.files).filter(isImageFile);
     if (files.length === 0) return;
 
     for (const file of files) {
