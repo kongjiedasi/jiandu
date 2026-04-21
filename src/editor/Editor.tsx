@@ -44,6 +44,9 @@ const isImageFile = (file: File): boolean => {
 
 export default function Editor() {
   const { activeDocument, setDirty, updateTitle } = useDocumentStore();
+  // 用 ref 穿透 useEditor 闭包，确保拖拽/粘贴时总能读到最新的 activeDocument
+  const activeDocRef = useRef(activeDocument);
+  activeDocRef.current = activeDocument;
 
   const editor = useEditor({
     extensions: [
@@ -65,7 +68,7 @@ export default function Editor() {
         class: "editor-content",
       },
       handlePaste: (_view, event) => {
-        if (!activeDocument) return false;
+        if (!activeDocRef.current) return false;
 
         // 优先处理实际文件（如从资源管理器复制粘贴），避免使用系统缩略图
         const files = event.clipboardData?.files;
@@ -96,12 +99,26 @@ export default function Editor() {
         return true;
       },
       handleDrop: (_view, event) => {
-        if (!activeDocument) return false;
+        if (!activeDocRef.current) return false;
 
         const dt = event.dataTransfer;
         if (!dt) return false;
 
-        const files = Array.from(dt.files).filter(isImageFile);
+        let files = Array.from(dt.files).filter(isImageFile);
+
+        // 兜底：某些平台 dt.files 为空，尝试从 items 读取
+        if (files.length === 0 && dt.items) {
+          for (let i = 0; i < dt.items.length; i++) {
+            const item = dt.items[i];
+            if (item.kind === "file") {
+              const file = item.getAsFile();
+              if (file && isImageFile(file)) {
+                files.push(file);
+              }
+            }
+          }
+        }
+
         if (files.length === 0) return false;
 
         event.preventDefault();
@@ -164,7 +181,8 @@ export default function Editor() {
   }, [editor]);
 
   const handleImageUpload = useCallback(async (blob: Blob | null, filename?: string) => {
-    if (!blob || !activeDocument || uploadingRef.current) return;
+    const doc = activeDocRef.current;
+    if (!blob || !doc || uploadingRef.current) return;
     uploadingRef.current = true;
 
     editor
@@ -181,7 +199,7 @@ export default function Editor() {
       const data = Array.from(new Uint8Array(arrayBuffer));
 
       const attachment = await invoke<Attachment>("cmd_save_attachment", {
-        docId: activeDocument.id,
+        docId: doc.id,
         data,
         filename: filename || "paste-image.png",
         mime: blob.type || "image/png",
@@ -210,7 +228,7 @@ export default function Editor() {
     } finally {
       uploadingRef.current = false;
     }
-  }, [activeDocument, editor, removePlaceholder]);
+  }, [editor, removePlaceholder]);
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
@@ -225,9 +243,9 @@ export default function Editor() {
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragOver(false);
-    if (!activeDocument) return;
+    if (!activeDocRef.current) return;
 
-    const files = Array.from(e.dataTransfer.files).filter(isImageFile);
+    let files = Array.from(e.dataTransfer.files).filter(isImageFile);
     if (files.length === 0) return;
 
     for (const file of files) {
