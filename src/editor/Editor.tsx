@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
-import Image from "@tiptap/extension-image";
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
+import ImageWithHash from "./extensions/ImageWithHash";
 import Toolbar from "./Toolbar";
 import { SlashCommandExtension } from "./slash-command";
 import SaveStatus from "../components/SaveStatus";
@@ -35,7 +35,7 @@ export default function Editor() {
         placeholder: "开始输入，或使用 / 唤起命令…",
       }),
       SlashCommandExtension,
-      Image.configure({
+      ImageWithHash.configure({
         allowBase64: false,
       }),
     ],
@@ -143,7 +143,15 @@ export default function Editor() {
       const url = convertFileSrc(absolutePath);
 
       removePlaceholder(placeholderId);
-      editor.chain().focus().setImage({ src: url }).run();
+      editor.chain().focus().insertContent({
+        type: "image",
+        attrs: {
+          src: url,
+          hash: attachment.hash,
+          filename: attachment.filename,
+          mime: attachment.mime_type,
+        },
+      }).run();
     } catch (err) {
       console.error("图片上传失败:", err);
       alert("图片上传失败");
@@ -178,6 +186,33 @@ export default function Editor() {
     }
   };
 
+  const handleDragStart = useCallback(
+    async (e: React.DragEvent) => {
+      const target = e.target as HTMLElement;
+      const img = target.closest("img") as HTMLImageElement | null;
+      if (!img) return;
+
+      const hash = img.getAttribute("data-hash");
+      const filename = img.getAttribute("data-filename");
+      const mime = img.getAttribute("data-mime") || "image/png";
+      if (!hash || !filename) return;
+
+      try {
+        const absolutePath = await invoke<string>("cmd_get_attachment_path", {
+          hash,
+          filename,
+        });
+        const fileUrl = "file:///" + absolutePath.replace(/\\/g, "/");
+        e.dataTransfer.setData("DownloadURL", `${mime}:${filename}:${fileUrl}`);
+        e.dataTransfer.setData("text/uri-list", fileUrl);
+        e.dataTransfer.effectAllowed = "copy";
+      } catch (err) {
+        console.error("[Editor] 获取附件路径失败:", err);
+      }
+    },
+    []
+  );
+
   return (
     <div
       className={`flex flex-1 flex-col overflow-hidden bg-white transition-colors ${
@@ -187,6 +222,7 @@ export default function Editor() {
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
+      onDragStart={handleDragStart}
     >
       <div className="flex items-center justify-between border-b border-gray-200 bg-white px-3 py-1.5">
         <Toolbar editor={editor} />

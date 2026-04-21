@@ -1,5 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { Editor } from "@tiptap/core";
+import { invoke } from "@tauri-apps/api/core";
+import { openPath } from "@tauri-apps/plugin-opener";
 import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 
 interface EditorContextMenuProps {
@@ -43,6 +45,13 @@ export default function EditorContextMenu({
   }, [onClose]);
 
   const hasSelection = !editor.state.selection.empty;
+
+  // 判断右键点击目标是否为编辑器内图片
+  const clickedEl = document.elementFromPoint(x, y);
+  const imgEl = clickedEl?.closest("img") as HTMLImageElement | null;
+  const imgHash = imgEl?.getAttribute("data-hash");
+  const imgFilename = imgEl?.getAttribute("data-filename");
+  const isImageTarget = !!imgHash && !!imgFilename;
 
   const items: MenuItem[] = [
     {
@@ -95,6 +104,40 @@ export default function EditorContextMenu({
       label: "全选",
       action: () => editor.chain().focus().selectAll().run(),
     },
+    ...(isImageTarget
+      ? [
+          { separator: true } as MenuSeparator,
+          {
+            label: "在文件夹中显示",
+            action: async () => {
+              try {
+                const absolutePath = await invoke<string>(
+                  "cmd_get_attachment_path",
+                  { hash: imgHash, filename: imgFilename }
+                );
+                const folderPath = absolutePath.replace(/\\/g, "/").replace(/\/[^/]*$/, "");
+                await openPath(folderPath);
+              } catch (err) {
+                console.error("[EditorContextMenu] 打开文件夹失败:", err);
+              }
+            },
+          } as MenuAction,
+          {
+            label: "复制图片路径",
+            action: async () => {
+              try {
+                const absolutePath = await invoke<string>(
+                  "cmd_get_attachment_path",
+                  { hash: imgHash, filename: imgFilename }
+                );
+                await writeText(absolutePath);
+              } catch (err) {
+                console.error("[EditorContextMenu] 复制路径失败:", err);
+              }
+            },
+          } as MenuAction,
+        ]
+      : []),
   ];
 
   return (
