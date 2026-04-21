@@ -77,7 +77,28 @@ pub async fn remove_document_from_fts(pool: &SqlitePool, doc_id: &str) -> Result
     Ok(())
 }
 
-/// 执行 FTS5 全文搜索，若 FTS5 不可用则降级为 LIKE 模糊搜索
+/// 批量同步所有现有文档到 FTS5 索引（启动时调用）
+pub async fn sync_all_documents_to_fts(pool: &SqlitePool) -> Result<usize, sqlx::Error> {
+    let docs: Vec<(String, String, String)> = sqlx::query_as(
+        "SELECT id, title, content_json FROM documents WHERE is_deleted = 0"
+    )
+    .fetch_all(pool)
+    .await?;
+
+    let mut count = 0;
+    for (id, title, content_json) in docs {
+        if let Err(e) = sync_document_to_fts(pool, &id, &title, &content_json).await {
+            tracing::warn!(doc_id = %id, error = %e, "同步文档到 FTS5 失败");
+        } else {
+            count += 1;
+        }
+    }
+
+    info!(count = count, "FTS5 批量同步完成");
+    Ok(count)
+}
+
+/// 执行 FTS5 全文搜索，若 FTS5 无结果或不可用则降级为 LIKE 模糊搜索
 pub async fn search_documents(pool: &SqlitePool, query: &str) -> Result<Vec<SearchResult>, sqlx::Error> {
     let trimmed = query.trim();
     if trimmed.is_empty() {
@@ -98,32 +119,38 @@ pub async fn search_documents(pool: &SqlitePool, query: &str) -> Result<Vec<Sear
     .fetch_all(pool)
     .await;
 
+    let mut all_results: Vec<SearchResult> = Vec::new();
+
     match fts_result {
         Ok(results) => {
             info!(query = %trimmed, count = results.len(), "FTS5 搜索完成");
-            return Ok(results);
+            all_results = results;
         }
         Err(e) => {
             warn!(error = %e, "FTS5 搜索失败，降级为 LIKE 搜索");
         }
     }
 
-    // 降级方案：LIKE 模糊匹配标题和内容 JSON
-    let pattern = format!("%{trimmed}%");
-    let like_results = sqlx::query_as::<_, SearchResult>(
-        r#"
-        SELECT id, kb_id, title, content_json as content_text, NULL as snippet
-        FROM documents
-        WHERE is_deleted = 0
-          AND (title LIKE ? OR content_json LIKE ?)
-        ORDER BY updated_at DESC
-        "#,
-    )
-    .bind(&pattern)
-    .bind(&pattern)
-    .fetch_all(pool)
-    .await?;
+    // 若 FTS5 无结果或失败，降级为 LIKE 模糊匹配
+    if all_results.is_empty() {
+        let pattern = format!("%{trimmed}%");
+        let like_results = sqlx::query_as::<_, SearchResult>(
+            r#"
+            SELECT id, kb_id, title, content_json as content_text, NULL as snippet
+            FROM documents
+            WHERE is_deleted = 0
+              AND (title LIKE ? OR content_json LIKE ?)
+            ORDER BY updated_at DESC
+            "#,
+        )
+        .bind(&pattern)
+        .bind(&pattern)
+        .fetch_all(pool)
+        .await?;
 
-    info!(query = %trimmed, count = like_results.len(), "LIKE 降级搜索完成");
-    Ok(like_results)
+        info!(query = %trimmed, count = like_results.len(), "LIKE 降级搜索完成");
+        return Ok(like_results);
+    }
+
+    Ok(all_results)
 }

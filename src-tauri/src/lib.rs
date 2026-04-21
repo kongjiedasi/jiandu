@@ -62,6 +62,19 @@ pub fn run() {
             let pool = tauri::async_runtime::block_on(db::init_db(&data_dir_for_db))
                 .expect("启动失败：无法初始化 SQLite 数据库（请检查数据目录权限）");
 
+            // 启动时同步 FTS5 索引（确保旧文档也能被搜索到）
+            let pool_clone = pool.clone();
+            tauri::async_runtime::spawn(async move {
+                match services::search::sync_all_documents_to_fts(&pool_clone).await {
+                    Ok(count) => {
+                        tracing::info!(count = count, "启动时 FTS5 索引同步完成");
+                    }
+                    Err(e) => {
+                        tracing::warn!(error = %e, "启动时 FTS5 索引同步失败");
+                    }
+                }
+            });
+
             // 启动时清理：回收站过期文档 + 孤儿附件
             let pool_clone = pool.clone();
             let app_handle = app.handle().clone();

@@ -9,6 +9,7 @@ interface EditorContextMenuProps {
   x: number;
   y: number;
   onClose: () => void;
+  onPasteImage?: (blob: Blob, filename: string) => void;
 }
 
 interface MenuAction {
@@ -35,6 +36,7 @@ export default function EditorContextMenu({
   x,
   y,
   onClose,
+  onPasteImage,
 }: EditorContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -90,6 +92,25 @@ export default function EditorContextMenu({
       label: "粘贴",
       action: async () => {
         try {
+          // 优先尝试读取剪贴板中的图片（navigator.clipboard 在 WebView2 中可用）
+          if (typeof navigator !== "undefined" && navigator.clipboard && onPasteImage) {
+            try {
+              const items = await navigator.clipboard.read();
+              for (const item of items) {
+                for (const type of item.types) {
+                  if (type.startsWith("image/")) {
+                    const blob = await item.getType(type);
+                    const ext = type.split("/")[1] || "png";
+                    onPasteImage(blob, `paste-image.${ext}`);
+                    return;
+                  }
+                }
+              }
+            } catch {
+              // navigator.clipboard.read() 可能因权限或环境不支持而失败，降级到文本
+            }
+          }
+
           const text = await readText();
           if (text) {
             editor.chain().focus().insertContent(text).run();

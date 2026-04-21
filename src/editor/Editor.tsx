@@ -42,11 +42,37 @@ const isImageFile = (file: File): boolean => {
   ].includes(ext || "");
 };
 
+/** 删除编辑器中「上传中…」占位段落 */
+function removePlaceholder(ed: ReturnType<typeof useEditor>): boolean {
+  if (!ed) return false;
+  const { state } = ed;
+  let deleteRange: { from: number; to: number } | null = null;
+  state.doc.descendants((node, pos) => {
+    if (deleteRange) return false;
+    if (node.type.name === "paragraph" && node.textContent === "上传中…") {
+      deleteRange = { from: pos, to: pos + node.nodeSize };
+      return false;
+    }
+  });
+  if (deleteRange) {
+    ed.chain().focus().deleteRange(deleteRange).run();
+    return true;
+  }
+  return false;
+}
+
 export default function Editor() {
   const { activeDocument, setDirty, updateTitle } = useDocumentStore();
   // 用 ref 穿透 useEditor 闭包，确保拖拽/粘贴时总能读到最新的 activeDocument
   const activeDocRef = useRef(activeDocument);
   activeDocRef.current = activeDocument;
+
+  // 供 useEditor 闭包访问最新 editor 实例
+  const editorRef = useRef<ReturnType<typeof useEditor>>(null);
+  // 供 useEditor 闭包访问最新图片上传函数
+  const handleImageUploadRef = useRef<(blob: Blob | null, filename?: string) => Promise<void>>(
+    async () => {}
+  );
 
   const editor = useEditor({
     extensions: [
@@ -77,7 +103,7 @@ export default function Editor() {
           if (imageFiles.length > 0) {
             event.preventDefault();
             for (const file of imageFiles) {
-              void handleImageUpload(file, file.name);
+              void handleImageUploadRef.current(file, file.name);
             }
             return true;
           }
@@ -94,7 +120,7 @@ export default function Editor() {
         event.preventDefault();
         const blob = imageItem.getAsFile();
         if (blob) {
-          void handleImageUpload(blob, "paste-image.png");
+          void handleImageUploadRef.current(blob, "paste-image.png");
         }
         return true;
       },
@@ -122,8 +148,9 @@ export default function Editor() {
         if (files.length === 0) return false;
 
         event.preventDefault();
+        event.stopPropagation();
         for (const file of files) {
-          void handleImageUpload(file, file.name);
+          void handleImageUploadRef.current(file, file.name);
         }
         return true;
       },
@@ -132,6 +159,9 @@ export default function Editor() {
       setDirty(true);
     },
   });
+
+  // 保持 editorRef 始终指向最新 editor
+  editorRef.current = editor;
 
   const { saveState } = useSaveDocument({ editor });
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
@@ -163,30 +193,13 @@ export default function Editor() {
     setContextMenu({ x: e.clientX, y: e.clientY });
   };
 
-  const removePlaceholder = useCallback(() => {
-    const { state } = editor;
-    let deleteRange: { from: number; to: number } | null = null;
-    state.doc.descendants((node, pos) => {
-      if (deleteRange) return false;
-      if (node.type.name === "paragraph" && node.textContent === "上传中…") {
-        deleteRange = { from: pos, to: pos + node.nodeSize };
-        return false;
-      }
-    });
-    if (deleteRange) {
-      editor.chain().focus().deleteRange(deleteRange).run();
-      return true;
-    }
-    return false;
-  }, [editor]);
-
   const handleImageUpload = useCallback(async (blob: Blob | null, filename?: string) => {
     const doc = activeDocRef.current;
-    if (!blob || !doc || uploadingRef.current) return;
+    const ed = editorRef.current;
+    if (!blob || !doc || !ed || uploadingRef.current) return;
     uploadingRef.current = true;
 
-    editor
-      .chain()
+    ed.chain()
       .focus()
       .insertContent({
         type: "paragraph",
@@ -211,8 +224,8 @@ export default function Editor() {
       });
       const url = convertFileSrc(absolutePath);
 
-      removePlaceholder();
-      editor.chain().focus().insertContent({
+      removePlaceholder(ed);
+      ed.chain().focus().insertContent({
         type: "image",
         attrs: {
           src: url,
@@ -224,11 +237,14 @@ export default function Editor() {
     } catch (err) {
       console.error("图片上传失败:", err);
       alert("图片上传失败");
-      removePlaceholder();
+      removePlaceholder(ed);
     } finally {
       uploadingRef.current = false;
     }
-  }, [editor, removePlaceholder]);
+  }, []);
+
+  // 保持 handleImageUploadRef 始终指向最新函数
+  handleImageUploadRef.current = handleImageUpload;
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
@@ -320,6 +336,7 @@ export default function Editor() {
           x={contextMenu.x}
           y={contextMenu.y}
           onClose={() => setContextMenu(null)}
+          onPasteImage={handleImageUpload}
         />
       )}
     </div>
