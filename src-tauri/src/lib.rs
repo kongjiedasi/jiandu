@@ -104,6 +104,12 @@ pub fn run() {
 
             app.manage(pool);
 
+            // 禁用开发者工具（防止 Ctrl+Shift+I 打开 DevTools）
+            #[cfg(not(debug_assertions))]
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.set_devtools_enabled(false);
+            }
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -129,6 +135,7 @@ pub fn run() {
             commands::document::cmd_permanently_delete_document,
             // Attachment
             commands::attachment::cmd_save_attachment,
+            commands::attachment::cmd_save_attachment_from_path,
             commands::attachment::cmd_get_attachment_path,
             commands::attachment::cmd_delete_orphan_attachments,
             // Search

@@ -129,9 +129,10 @@ export default function SearchPanel({ onClose }: SearchPanelProps) {
       onClose();
       setActiveKb(result.kb_id);
       await fetchKnowledgeBases();
+      useDocumentStore.getState().setPendingSearchKeyword(query.trim());
       await openDocument(result.id);
     },
-    [onClose, setActiveKb, fetchKnowledgeBases, openDocument]
+    [onClose, setActiveKb, fetchKnowledgeBases, openDocument, query]
   );
 
   const snippetText = useCallback((result: SearchResult): string => {

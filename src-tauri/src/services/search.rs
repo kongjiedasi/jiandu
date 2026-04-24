@@ -98,6 +98,40 @@ pub async fn sync_all_documents_to_fts(pool: &SqlitePool) -> Result<usize, sqlx:
     Ok(count)
 }
 
+/** 从文本中提取关键词所在位置的上下文摘要（按字符边界安全切片） */
+fn generate_snippet(text: &str, keyword: &str, context_len: usize) -> String {
+    let lower_text = text.to_lowercase();
+    let lower_keyword = keyword.to_lowercase();
+
+    if let Some(byte_pos) = lower_text.find(&lower_keyword) {
+        // 字节索引 → 字符索引，避免多字节字符中间切片 panic
+        let char_pos = lower_text[..byte_pos].chars().count();
+        let keyword_char_len = keyword.chars().count();
+
+        let start_char = char_pos.saturating_sub(context_len);
+        let end_char = char_pos + keyword_char_len + context_len;
+        let text_char_count = text.chars().count();
+
+        let snippet: String = text
+            .chars()
+            .skip(start_char)
+            .take(end_char.saturating_sub(start_char))
+            .collect();
+
+        let prefix = if start_char > 0 { "…" } else { "" };
+        let suffix = if end_char < text_char_count { "…" } else { "" };
+        format!("{}{}{}", prefix, snippet, suffix)
+    } else {
+        // 关键词在 title 中匹配，取正文前 120 字符
+        let cutoff: String = text.chars().take(120).collect();
+        if text.chars().count() > 120 {
+            format!("{}…", cutoff)
+        } else {
+            cutoff
+        }
+    }
+}
+
 /// 执行 FTS5 全文搜索，若 FTS5 无结果或不可用则降级为 LIKE 模糊搜索
 pub async fn search_documents(pool: &SqlitePool, query: &str) -> Result<Vec<SearchResult>, sqlx::Error> {
     let trimmed = query.trim();
@@ -105,10 +139,11 @@ pub async fn search_documents(pool: &SqlitePool, query: &str) -> Result<Vec<Sear
         return Ok(Vec::new());
     }
 
-    // 优先尝试 FTS5
+    // 优先尝试 FTS5，使用 snippet() 生成纯文本摘要
     let fts_result = sqlx::query_as::<_, SearchResult>(
         r#"
-        SELECT d.id, d.kb_id, d.title, fts.content_text, NULL as snippet
+        SELECT d.id, d.kb_id, d.title, fts.content_text,
+               snippet(documents_fts, 1, '', '', '…', 20) as snippet
         FROM documents_fts fts
         JOIN documents d ON fts.rowid = d.rowid
         WHERE documents_fts MATCH ? AND d.is_deleted = 0
@@ -134,9 +169,9 @@ pub async fn search_documents(pool: &SqlitePool, query: &str) -> Result<Vec<Sear
     // 若 FTS5 无结果或失败，降级为 LIKE 模糊匹配
     if all_results.is_empty() {
         let pattern = format!("%{trimmed}%");
-        let like_results = sqlx::query_as::<_, SearchResult>(
+        let like_rows: Vec<(String, String, String, String)> = sqlx::query_as(
             r#"
-            SELECT id, kb_id, title, content_json as content_text, NULL as snippet
+            SELECT id, kb_id, title, content_json
             FROM documents
             WHERE is_deleted = 0
               AND (title LIKE ? OR content_json LIKE ?)
@@ -148,8 +183,22 @@ pub async fn search_documents(pool: &SqlitePool, query: &str) -> Result<Vec<Sear
         .fetch_all(pool)
         .await?;
 
-        info!(query = %trimmed, count = like_results.len(), "LIKE 降级搜索完成");
-        return Ok(like_results);
+        info!(query = %trimmed, count = like_rows.len(), "LIKE 降级搜索完成");
+
+        return Ok(like_rows
+            .into_iter()
+            .map(|(id, kb_id, title, content_json)| {
+                let content_text = extract_text_from_json(&content_json);
+                let snippet = generate_snippet(&content_text, trimmed, 40);
+                SearchResult {
+                    id,
+                    kb_id,
+                    title,
+                    content_text,
+                    snippet: Some(snippet),
+                }
+            })
+            .collect());
     }
 
     Ok(all_results)

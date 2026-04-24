@@ -10,9 +10,12 @@ interface DocumentState {
   isDirty: boolean;
   /** 回收站中的文档列表 */
   trashedDocuments: DocumentSummary[];
+  /** 从搜索面板点击打开文档时，携带的待定位关键词 */
+  pendingSearchKeyword: string | null;
 
   fetchDocuments: (kbId: string) => Promise<void>;
   openDocument: (id: string) => Promise<void>;
+  setPendingSearchKeyword: (keyword: string | null) => void;
   createDocument: (
     kbId: string,
     title: string
@@ -33,6 +36,7 @@ export const useDocumentStore = create<DocumentState>((set) => ({
   activeDocument: null,
   isDirty: false,
   trashedDocuments: [],
+  pendingSearchKeyword: null,
 
   fetchDocuments: async (kbId: string) => {
     try {
@@ -154,8 +158,12 @@ export const useDocumentStore = create<DocumentState>((set) => ({
     }
   },
 
+  setPendingSearchKeyword: (keyword: string | null) => {
+    set({ pendingSearchKeyword: keyword });
+  },
+
   clearActiveDocument: () => {
-    set({ activeDocument: null, isDirty: false });
+    set({ activeDocument: null, isDirty: false, pendingSearchKeyword: null });
   },
 
   setDirty: (dirty: boolean) => {

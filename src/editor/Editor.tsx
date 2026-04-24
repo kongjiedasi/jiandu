@@ -3,6 +3,7 @@ import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
+import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import ImageWithHash from "./extensions/ImageWithHash";
 import Toolbar from "./Toolbar";
 import { SlashCommandExtension } from "./slash-command";
@@ -21,25 +22,40 @@ interface Attachment {
   created_at: string;
 }
 
-/** 判断是否为图片文件：优先检查 MIME 类型，兜底检查扩展名 */
+const IMAGE_EXTS = [
+  "jpg",
+  "jpeg",
+  "png",
+  "gif",
+  "webp",
+  "bmp",
+  "svg",
+  "ico",
+  "tiff",
+  "tif",
+  "avif",
+  "heic",
+  "heif",
+];
+
+/** 判断 File 是否为图片 */
 const isImageFile = (file: File): boolean => {
   if (file.type.startsWith("image/")) return true;
   const ext = file.name.split(".").pop()?.toLowerCase();
-  return [
-    "jpg",
-    "jpeg",
-    "png",
-    "gif",
-    "webp",
-    "bmp",
-    "svg",
-    "ico",
-    "tiff",
-    "tif",
-    "avif",
-    "heic",
-    "heif",
-  ].includes(ext || "");
+  return IMAGE_EXTS.includes(ext || "");
+};
+
+/** 根据路径判断是否为图片 */
+const isImagePath = (path: string): boolean => {
+  const ext = path.split(".").pop()?.toLowerCase();
+  return IMAGE_EXTS.includes(ext || "");
+};
+
+/** 扩展名 → MIME 类型 */
+const extToMime = (ext: string): string => {
+  if (ext === "svg") return "image/svg+xml";
+  if (ext === "jpg" || ext === "jpeg") return "image/jpeg";
+  return `image/${ext}`;
 };
 
 /** 删除编辑器中「上传中…」占位段落 */
@@ -125,34 +141,14 @@ export default function Editor() {
         return true;
       },
       handleDrop: (_view, event) => {
-        if (!activeDocRef.current) return false;
-
+        // Tauri 原生 onDragDropEvent 已处理文件拖拽；此处仅阻止浏览器默认行为（防止导航到图片文件）
         const dt = event.dataTransfer;
-        if (!dt) return false;
-
-        let files = Array.from(dt.files).filter(isImageFile);
-
-        // 兜底：某些平台 dt.files 为空，尝试从 items 读取
-        if (files.length === 0 && dt.items) {
-          for (let i = 0; i < dt.items.length; i++) {
-            const item = dt.items[i];
-            if (item.kind === "file") {
-              const file = item.getAsFile();
-              if (file && isImageFile(file)) {
-                files.push(file);
-              }
-            }
-          }
+        if (dt && dt.files.length > 0) {
+          event.preventDefault();
+          event.stopPropagation();
+          return true;
         }
-
-        if (files.length === 0) return false;
-
-        event.preventDefault();
-        event.stopPropagation();
-        for (const file of files) {
-          void handleImageUploadRef.current(file, file.name);
-        }
-        return true;
+        return false;
       },
     },
     onUpdate: () => {
@@ -167,6 +163,8 @@ export default function Editor() {
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const uploadingRef = useRef(false);
+  // Tauri Windows 上 drop 事件会重复触发，用 Set 防止同一条路径被并发重复处理
+  const processingPathsRef = useRef<Set<string>>(new Set());
 
   // 切换文档时重置编辑器内容（不触发 dirty）
   useEffect(() => {
@@ -182,9 +180,140 @@ export default function Editor() {
       // content_json 不合法时清空，避免崩溃
       editor.commands.clearContent(false);
     }
+
+    // 若从搜索面板打开，定位到关键词第一个出现位置
+    const keyword = useDocumentStore.getState().pendingSearchKeyword;
+    if (keyword) {
+      setTimeout(() => {
+        const ed = editorRef.current;
+        if (!ed) return;
+
+        let foundPos: number | null = null;
+        ed.state.doc.descendants((node, pos) => {
+          if (foundPos !== null) return false;
+          if (node.isText) {
+            const text = node.text || "";
+            const idx = text.toLowerCase().indexOf(keyword.toLowerCase());
+            if (idx !== -1) {
+              foundPos = pos + idx;
+              return false;
+            }
+          }
+        });
+
+        if (foundPos !== null) {
+          ed.chain()
+            .focus()
+            .setTextSelection({
+              from: foundPos,
+              to: foundPos + keyword.length,
+            })
+            .scrollIntoView()
+            .run();
+        }
+
+        useDocumentStore.getState().setPendingSearchKeyword(null);
+      }, 100);
+    }
     // editor 实例初始化后稳定，只依赖 activeDocument.id 变化
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeDocument?.id, editor]);
+
+  // Tauri 原生窗口级拖拽监听（WebView2 中标准 HTML5 dataTransfer 经常拿不到本地文件）
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+
+    const setup = async () => {
+      try {
+        const wv = getCurrentWebviewWindow();
+        unlisten = await wv.onDragDropEvent((event) => {
+          const ed = editorRef.current;
+          if (!ed) return;
+
+          if (event.payload.type === "enter" || event.payload.type === "over") {
+            setIsDragOver(true);
+          } else if (event.payload.type === "drop") {
+            setIsDragOver(false);
+            const doc = activeDocRef.current;
+            if (!doc) return;
+
+            const { paths, position } = event.payload;
+            const imagePaths = paths.filter(isImagePath);
+            if (imagePaths.length === 0) return;
+
+            for (const path of imagePaths) {
+              if (processingPathsRef.current.has(path)) continue;
+              processingPathsRef.current.add(path);
+
+              const filename = path.split(/[\\/]/).pop() || "image.png";
+              const ext = filename.split(".").pop()?.toLowerCase() || "png";
+              const mime = extToMime(ext);
+
+              // 根据释放坐标确定编辑器插入位置
+              const coords = ed.view.posAtCoords({
+                left: position.x,
+                top: position.y,
+              });
+              const insertPos = coords?.pos ?? ed.state.selection.to;
+
+              void (async () => {
+                try {
+                  const attachment = await invoke<Attachment>(
+                    "cmd_save_attachment_from_path",
+                    {
+                      docId: doc.id,
+                      filePath: path,
+                      filename,
+                      mime,
+                    }
+                  );
+                  const absolutePath = await invoke<string>(
+                    "cmd_get_attachment_path",
+                    {
+                      hash: attachment.hash,
+                      filename: attachment.filename,
+                    }
+                  );
+                  const url = convertFileSrc(absolutePath);
+
+                  ed.chain()
+                    .focus()
+                    .setTextSelection(insertPos)
+                    .insertContent({
+                      type: "image",
+                      attrs: {
+                        src: url,
+                        hash: attachment.hash,
+                        filename: attachment.filename,
+                        mime: attachment.mime_type,
+                      },
+                    })
+                    .run();
+                } catch (err) {
+                  console.error("拖拽图片保存失败:", err);
+                  alert("图片上传失败");
+                } finally {
+                  setTimeout(() => {
+                    processingPathsRef.current.delete(path);
+                  }, 200);
+                }
+              })();
+            }
+          } else {
+            setIsDragOver(false);
+          }
+        });
+      } catch (err) {
+        console.error("注册 Tauri 拖拽监听失败:", err);
+      }
+    };
+
+    setup();
+
+    return () => {
+      if (unlisten) unlisten();
+    };
+  }, []);
 
   if (!editor) return null;
 
@@ -257,16 +386,10 @@ export default function Editor() {
   };
 
   const handleDrop = (e: React.DragEvent) => {
+    // Tauri 原生 onDragDropEvent 已处理文件拖拽；此处仅阻止浏览器默认行为
     e.preventDefault();
+    e.stopPropagation();
     setIsDragOver(false);
-    if (!activeDocRef.current) return;
-
-    let files = Array.from(e.dataTransfer.files).filter(isImageFile);
-    if (files.length === 0) return;
-
-    for (const file of files) {
-      void handleImageUpload(file, file.name);
-    }
   };
 
   const handleDragStart = useCallback(
@@ -299,7 +422,7 @@ export default function Editor() {
   return (
     <div
       className={`flex flex-1 flex-col overflow-hidden bg-white transition-colors ${
-        isDragOver ? "bg-indigo-50" : ""
+        isDragOver ? "ring-2 ring-inset ring-blue-300" : ""
       }`}
       onContextMenu={handleContextMenu}
       onDragOver={handleDragOver}
