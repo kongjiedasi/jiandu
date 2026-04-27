@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { KnowledgeBasePanel, DocumentListPanel, TrashPanel } from "../notebook";
+import ThemeToggle from "./ThemeToggle";
 
 interface LayoutProps {
   children: ReactNode;
@@ -82,10 +83,10 @@ export default function Layout({
   const s2Width = showTrash ? 0 : (sidebar2Collapsed ? 0 : 200);
 
   return (
-    <div className="flex h-screen overflow-hidden">
+    <div className="flex h-screen overflow-hidden bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100">
       {/* 第一栏：知识库栏 */}
       <aside
-        className="flex flex-shrink-0 flex-col bg-gray-100 border-r border-gray-200 transition-[width] duration-200"
+        className="flex flex-shrink-0 flex-col bg-gray-100 dark:bg-neutral-900 border-r border-gray-200 dark:border-neutral-800 transition-[width] duration-200"
         style={{ width: s1Width }}
       >
         <KnowledgeBasePanel
@@ -107,7 +108,7 @@ export default function Layout({
 
       {/* 第二栏：文档列表栏 */}
       <aside
-        className="flex flex-shrink-0 flex-col bg-gray-50 border-r border-gray-200 transition-[width] duration-200 overflow-hidden"
+        className="flex flex-shrink-0 flex-col bg-gray-50 dark:bg-neutral-950 border-r border-gray-200 dark:border-neutral-800 transition-[width] duration-200 overflow-hidden"
         style={{ width: s2Width }}
       >
         <DocumentListPanel
@@ -131,7 +132,11 @@ export default function Layout({
       )}
 
       {/* 第三栏：编辑区域 / 回收站 */}
-      <main className="relative flex flex-1 flex-col overflow-hidden">
+      <main className="relative flex flex-1 flex-col overflow-hidden bg-white dark:bg-neutral-900">
+        {/* 顶部工具栏：主题切换按钮（浮于右上角） */}
+        <div className="absolute top-2 right-3 z-20 flex items-center gap-1">
+          <ThemeToggle />
+        </div>
         {showTrash ? (
           <TrashPanel onBack={() => onToggleTrash?.(false)} />
         ) : (

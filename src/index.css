@@ -1,9 +1,21 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* 全局深色基础：保证根背景与默认文本色 */
+html.dark {
+  background-color: #171717; /* neutral-900 */
+  color: #f5f5f5; /* neutral-100 */
+}
+html.dark body {
+  background-color: #171717;
+  color: #f5f5f5;
 }

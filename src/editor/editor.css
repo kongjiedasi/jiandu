@@ -101,3 +101,93 @@
   border-top: 2px solid #e5e7eb;
   margin: 1.5rem 0;
 }
+
+/* ============================== */
+/* 深色模式：覆盖编辑器内各元素配色 */
+/* ============================== */
+.dark .editor-content {
+  color: #e5e5e5; /* neutral-200 */
+}
+
+/* 占位符 */
+.dark .editor-content .is-editor-empty:first-child::before {
+  color: #6b7280; /* gray-500 */
+}
+
+/* 标题 */
+.dark .editor-content h1,
+.dark .editor-content h2,
+.dark .editor-content h3,
+.dark .editor-content h4,
+.dark .editor-content h5,
+.dark .editor-content h6 {
+  color: #f5f5f5; /* neutral-100 */
+}
+
+/* 引用 */
+.dark .editor-content blockquote {
+  border-left-color: #404040; /* neutral-700 */
+  color: #a3a3a3; /* neutral-400 */
+}
+
+/* 行内代码 */
+.dark .editor-content code,
+.dark .editor-inline-code {
+  background-color: #262626; /* neutral-800 */
+  color: #f4d4a8; /* 暖橙色，深色下更醒目 */
+}
+
+/* 代码块（保持原暗色背景，仅微调边框） */
+.dark .editor-content pre,
+.dark .editor-code-block {
+  background-color: #1a1a24;
+  box-shadow: inset 0 0 0 1px #2a2a3a;
+}
+.dark .editor-content pre code {
+  color: #cdd6f4;
+}
+
+/* 链接 */
+.dark .editor-content a {
+  color: #93c5fd; /* blue-300 */
+}
+.dark .editor-content a:hover {
+  color: #bfdbfe; /* blue-200 */
+}
+
+/* 列表标记 */
+.dark .editor-content ul,
+.dark .editor-content ol {
+  color: #e5e5e5;
+}
+.dark .editor-content ul li::marker,
+.dark .editor-content ol li::marker {
+  color: #a3a3a3;
+}
+
+/* 表格 */
+.dark .editor-content table {
+  border-color: #404040;
+}
+.dark .editor-content th,
+.dark .editor-content td {
+  border-color: #404040;
+  color: #e5e5e5;
+}
+.dark .editor-content thead th {
+  background-color: #262626;
+  color: #f5f5f5;
+}
+.dark .editor-content tbody tr:nth-child(even) {
+  background-color: #1f1f1f;
+}
+
+/* 水平分隔线 */
+.dark .editor-content hr {
+  border-top-color: #404040;
+}
+
+/* 图片轻微边框，避免亮图在深色背景上突兀 */
+.dark .editor-content img {
+  box-shadow: 0 0 0 1px #2a2a2a;
+}
