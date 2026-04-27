@@ -282,6 +282,8 @@ pub fn run() {
             commands::backup::cmd_perform_backup_now,
             commands::backup::cmd_list_backups,
             commands::backup::cmd_pick_backup_dir,
+            // Theme
+            commands::theme::cmd_set_titlebar_theme,
         ])
         .on_window_event(|window, event| {
             match event {

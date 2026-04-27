@@ -430,7 +430,7 @@ export default function Editor() {
       onDrop={handleDrop}
       onDragStart={handleDragStart}
     >
-      <div className="flex items-center justify-between border-b border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-3 py-1.5">
+      <div className="flex items-center justify-between border-b border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-3 py-1.5 pr-20">
         <Toolbar editor={editor} />
         <div className="ml-2 flex-shrink-0">
           <SaveStatus
@@ -441,7 +441,7 @@ export default function Editor() {
         </div>
       </div>
       <div className="flex-1 overflow-y-auto">
-        <div className="px-16 pt-10 pb-4">
+        <div className="px-12 pt-10 pb-4">
           <input
             type="text"
             value={activeDocument?.title ?? ""}

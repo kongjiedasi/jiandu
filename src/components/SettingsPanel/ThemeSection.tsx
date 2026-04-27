@@ -4,7 +4,6 @@ import type { Theme } from "../../utils/theme";
 const options: { value: Theme; label: string; desc: string }[] = [
   { value: "light", label: "浅色", desc: "始终使用浅色界面" },
   { value: "dark", label: "深色", desc: "始终使用深色界面" },
-  { value: "system", label: "跟随系统", desc: "随操作系统主题自动切换" },
 ];
 
 export default function ThemeSection() {

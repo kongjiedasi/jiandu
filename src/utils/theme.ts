@@ -1,4 +1,5 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { invoke } from "@tauri-apps/api/core";
 
 /**
  * 主题工具：根据当前主题设置切换 <html> 上的 .dark 类。
@@ -48,6 +49,11 @@ export async function syncTauriWindowTheme(theme: Theme): Promise<void> {
     await win.setTheme(dark ? "dark" : "light");
   } catch (err) {
     console.warn("[theme] Tauri 窗口主题同步失败:", err);
+  }
+  try {
+    await invoke("cmd_set_titlebar_theme", { dark });
+  } catch (err) {
+    console.warn("[theme] 原生标题栏主题同步失败:", err);
   }
 }
 

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, useRef, type ReactNode } from "react";
 import { KnowledgeBasePanel, DocumentListPanel, TrashPanel } from "../notebook";
 import ThemeToggle from "./ThemeToggle";
 import SettingsPanel from "./SettingsPanel/SettingsPanel";
@@ -52,10 +52,47 @@ interface LayoutProps {
 function SidebarToggle({
   collapsed,
   onToggle,
+  onResize,
 }: {
   collapsed: boolean;
   onToggle: () => void;
+  onResize?: (delta: number) => void;
 }) {
+  const dragStartX = useRef<number | null>(null);
+  const hasDragged = useRef(false);
+
+  const handleMouseDown = (e: React.MouseEvent) => {
+    if (!onResize) return;
+    e.preventDefault();
+    dragStartX.current = e.clientX;
+    hasDragged.current = false;
+
+    const handleMouseMove = (ev: MouseEvent) => {
+      if (dragStartX.current === null) return;
+      const delta = ev.clientX - dragStartX.current;
+      if (Math.abs(delta) > 2) {
+        hasDragged.current = true;
+        onResize(delta);
+        dragStartX.current = ev.clientX;
+      }
+    };
+
+    const handleMouseUp = () => {
+      dragStartX.current = null;
+      window.removeEventListener("mousemove", handleMouseMove);
+      window.removeEventListener("mouseup", handleMouseUp);
+    };
+
+    window.addEventListener("mousemove", handleMouseMove);
+    window.addEventListener("mouseup", handleMouseUp);
+  };
+
+  const handleClick = () => {
+    if (!hasDragged.current) {
+      onToggle();
+    }
+  };
+
   return (
     <div className="relative w-px flex-shrink-0 z-30">
       {/* 视觉分隔线：始终 1px */}
@@ -63,7 +100,8 @@ function SidebarToggle({
       {/* 交互热区：透明但覆盖分隔线两侧，确保 hover 和点击可靠 */}
       <div
         className="absolute top-0 -left-2 w-5 h-full cursor-pointer group"
-        onClick={onToggle}
+        onMouseDown={handleMouseDown}
+        onClick={handleClick}
         title={collapsed ? "展开" : "收起"}
       >
         {/* hover 时浮出的胶囊按钮 */}
@@ -115,7 +153,12 @@ export default function Layout({
   onToggleTrash,
 }: LayoutProps) {
   const s1Width = sidebar1Collapsed ? 56 : 200;
-  const s2Width = showTrash ? 0 : (sidebar2Collapsed ? 0 : 200);
+  const [s2ResizableWidth, setS2ResizableWidth] = useState(240);
+  const s2Width = showTrash ? 0 : (sidebar2Collapsed ? 0 : s2ResizableWidth);
+
+  const handleS2Resize = (delta: number) => {
+    setS2ResizableWidth((prev) => Math.max(200, Math.min(300, prev + delta)));
+  };
 
   return (
     <div className="flex h-screen overflow-hidden bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100">
@@ -163,6 +206,7 @@ export default function Layout({
               ? onSidebar2ExpandRequest ?? (() => {})
               : onSidebar2CollapseRequest ?? (() => {})
           }
+          onResize={handleS2Resize}
         />
       )}
 

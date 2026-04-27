@@ -14,7 +14,7 @@ interface ThemeState {
   cycleTheme: () => void;
 }
 
-const order: Theme[] = ["light", "dark", "system"];
+const order: Theme[] = ["light", "dark"];
 
 export const useThemeStore = create<ThemeState>()(
   persist(
