@@ -59,10 +59,19 @@ export const useNotebookStore = create<NotebookState>((set) => ({
   deleteKnowledgeBase: async (id: string) => {
     try {
       await invoke<void>('cmd_delete_kb', { id });
-      set((state) => ({
-        knowledgeBases: state.knowledgeBases.filter((kb) => kb.id !== id),
-        activeKbId: state.activeKbId === id ? null : state.activeKbId,
-      }));
+      set((state) => {
+        const remaining = state.knowledgeBases.filter((kb) => kb.id !== id);
+        let nextActiveKbId = state.activeKbId;
+        if (state.activeKbId === id) {
+          // 删除当前活跃知识库后，自动定位到默认知识库
+          const defaultKb = remaining.find((kb) => kb.is_default === 1);
+          nextActiveKbId = defaultKb?.id ?? null;
+        }
+        return {
+          knowledgeBases: remaining,
+          activeKbId: nextActiveKbId,
+        };
+      });
     } catch (err) {
       console.error('[notebookStore] deleteKnowledgeBase 失败:', err);
       throw err;
