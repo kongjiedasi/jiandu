@@ -137,7 +137,7 @@ pub async fn cmd_list_trashed(
 pub async fn cmd_purge_old_trashed(
     pool: State<'_, SqlitePool>,
     days: i64,
-) -> Result<u64, String> {
+) -> Result<(u64, u64), String> {
     if days < 0 {
         return Err("天数不能为负数".to_string());
     }

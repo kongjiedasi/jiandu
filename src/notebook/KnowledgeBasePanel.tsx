@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { useNotebookStore } from '../stores/notebookStore';
 import PromptModal from '../components/PromptModal';
+import ConfirmModal from '../components/ConfirmModal';
 import type { KnowledgeBase } from '../types';
 
 interface KnowledgeBasePanelProps {
@@ -33,6 +34,9 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest 
   const [editingName, setEditingName] = useState('');
   const [editingError, setEditingError] = useState(false);
   const [kbPromptOpen, setKbPromptOpen] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [confirmTarget, setConfirmTarget] = useState<KnowledgeBase | null>(null);
+  const [alertOpen, setAlertOpen] = useState(false);
   const editingInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -143,20 +147,27 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest 
   );
 
   const handleDelete = useCallback(
-    async (kb: KnowledgeBase) => {
+    (kb: KnowledgeBase) => {
       if (kb.is_default === 1) {
-        window.alert('默认知识库不能删除');
+        setAlertOpen(true);
         return;
       }
-      if (!window.confirm(`确认删除知识库「${kb.name}」？`)) return;
-      try {
-        await deleteKnowledgeBase(kb.id);
-      } catch (err) {
-        console.error('[KnowledgeBasePanel] 删除知识库失败:', err);
-      }
+      setConfirmTarget(kb);
+      setConfirmOpen(true);
     },
-    [deleteKnowledgeBase]
+    []
   );
+
+  const commitDelete = useCallback(async () => {
+    if (!confirmTarget) return;
+    setConfirmOpen(false);
+    try {
+      await deleteKnowledgeBase(confirmTarget.id);
+    } catch (err) {
+      console.error('[KnowledgeBasePanel] 删除知识库失败:', err);
+    }
+    setConfirmTarget(null);
+  }, [confirmTarget, deleteKnowledgeBase]);
 
   const handleMenuAction = useCallback(
     async (action: string) => {
@@ -349,6 +360,32 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest 
         defaultValue="新建知识库"
         onConfirm={handleConfirmCreate}
         onCancel={() => setKbPromptOpen(false)}
+      />
+
+      {/* 删除确认模态框 */}
+      <ConfirmModal
+        isOpen={confirmOpen}
+        title="删除知识库"
+        message={`确认删除知识库「${confirmTarget?.name ?? ''}」？该知识库将移入回收站，可在回收站中恢复。`}
+        confirmText="删除"
+        cancelText="取消"
+        danger
+        onConfirm={commitDelete}
+        onCancel={() => {
+          setConfirmOpen(false);
+          setConfirmTarget(null);
+        }}
+      />
+
+      {/* 默认知识库不可删除提示 */}
+      <ConfirmModal
+        isOpen={alertOpen}
+        title="无法删除"
+        message="默认知识库不能删除。"
+        confirmText="知道了"
+        alert
+        onConfirm={() => setAlertOpen(false)}
+        onCancel={() => setAlertOpen(false)}
       />
     </div>
   );

@@ -35,6 +35,13 @@ window.addEventListener(
       e.stopPropagation();
       return;
     }
+
+    // Ctrl+P / Cmd+P（打印）
+    if ((e.ctrlKey || e.metaKey) && key === "p") {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
   },
   true
 );

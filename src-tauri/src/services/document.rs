@@ -81,13 +81,16 @@ pub async fn list_documents(
 ) -> Result<Vec<DocumentSummary>, sqlx::Error> {
     let docs = sqlx::query_as::<_, DocumentSummary>(
         r#"
-        SELECT id, kb_id, title,
-               is_starred, sort_order, deleted_at,
-               created_at, updated_at
-        FROM documents
-        WHERE kb_id = ?
-          AND is_deleted = 0
-        ORDER BY sort_order ASC
+        SELECT d.id, d.kb_id, d.title,
+               d.is_starred, d.sort_order, d.deleted_at,
+               d.created_at, d.updated_at,
+               NULL AS kb_name
+        FROM documents d
+        JOIN knowledge_bases k ON d.kb_id = k.id
+        WHERE d.kb_id = ?
+          AND d.is_deleted = 0
+          AND k.is_deleted = 0
+        ORDER BY d.sort_order ASC
         "#,
     )
     .bind(kb_id)
@@ -182,12 +185,14 @@ pub async fn list_trashed_documents(
 ) -> Result<Vec<DocumentSummary>, sqlx::Error> {
     let docs = sqlx::query_as::<_, DocumentSummary>(
         r#"
-        SELECT id, kb_id, title,
-               is_starred, sort_order, deleted_at,
-               created_at, updated_at
-        FROM documents
-        WHERE is_deleted = 1
-        ORDER BY deleted_at DESC
+        SELECT d.id, d.kb_id, d.title,
+               d.is_starred, d.sort_order, d.deleted_at,
+               d.created_at, d.updated_at,
+               k.name AS kb_name
+        FROM documents d
+        JOIN knowledge_bases k ON d.kb_id = k.id
+        WHERE d.is_deleted = 1
+        ORDER BY d.deleted_at DESC
         "#,
     )
     .fetch_all(pool)
@@ -214,12 +219,13 @@ pub async fn reorder_documents(pool: &SqlitePool, items: &[(String, i64)]) -> Re
     Ok(())
 }
 
-/// 清理超过 N 天的软删除文档（硬删除）
-/// 返回清理的文档数量
-pub async fn purge_old_trashed(pool: &SqlitePool, days: i64) -> Result<u64, sqlx::Error> {
+/// 清理超过 N 天的软删除项目（文档 + 知识库）
+/// 返回 (清理文档数量, 清理知识库数量)
+pub async fn purge_old_trashed(pool: &SqlitePool, days: i64) -> Result<(u64, u64), sqlx::Error> {
     let threshold = (chrono::Utc::now() - chrono::TimeDelta::days(days)).to_rfc3339();
 
-    let result = sqlx::query(
+    // 先清理过期文档
+    let doc_result = sqlx::query(
         r#"
         DELETE FROM documents
         WHERE is_deleted = 1
@@ -230,12 +236,29 @@ pub async fn purge_old_trashed(pool: &SqlitePool, days: i64) -> Result<u64, sqlx
     .execute(pool)
     .await?;
 
-    let count = result.rows_affected();
-    if count > 0 {
-        tracing::info!(days = days, count = count, "已清理过期回收站文档");
+    let doc_count = doc_result.rows_affected();
+    if doc_count > 0 {
+        tracing::info!(days = days, count = doc_count, "已清理过期回收站文档");
     }
 
-    Ok(count)
+    // 再清理过期知识库（外键 CASCADE 会自动删除其下所有文档）
+    let kb_result = sqlx::query(
+        r#"
+        DELETE FROM knowledge_bases
+        WHERE is_deleted = 1
+          AND deleted_at < ?
+        "#,
+    )
+    .bind(&threshold)
+    .execute(pool)
+    .await?;
+
+    let kb_count = kb_result.rows_affected();
+    if kb_count > 0 {
+        tracing::info!(days = days, count = kb_count, "已清理过期回收站知识库");
+    }
+
+    Ok((doc_count, kb_count))
 }
 
 /// 硬删除单篇文档（仅限已软删除的文档）

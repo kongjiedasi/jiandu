@@ -40,6 +40,7 @@ function AppContent() {
   const [sidebar1Collapsed, setSidebar1Collapsed] = useState(false);
   const [sidebar2Collapsed, setSidebar2Collapsed] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [showTrash, setShowTrash] = useState(false);
   // 记录联动收起前的状态快照，展开时恢复到之前的状态
   const [syncSnapshot, setSyncSnapshot] = useState<{ s1: boolean; s2: boolean } | null>(null);
   const initializedRef = useRef(false);
@@ -148,6 +149,8 @@ function AppContent() {
       onSidebar2ExpandRequest={handleExpandSidebar2}
       onSidebar1CollapseRequest={handleCollapseSidebar1}
       onSidebar2CollapseRequest={handleCollapseSidebar2}
+      showTrash={showTrash}
+      onToggleTrash={setShowTrash}
     >
       {state.view === "empty" ? (
         <EmptyState onCreateDoc={() => { void handleCreateDoc(); }} />

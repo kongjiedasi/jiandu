@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { KnowledgeBasePanel, DocumentListPanel } from "../notebook";
+import { KnowledgeBasePanel, DocumentListPanel, TrashPanel } from "../notebook";
 
 interface LayoutProps {
   children: ReactNode;
@@ -9,6 +9,8 @@ interface LayoutProps {
   onSidebar2ExpandRequest?: () => void;
   onSidebar1CollapseRequest?: () => void;
   onSidebar2CollapseRequest?: () => void;
+  showTrash?: boolean;
+  onToggleTrash?: (show: boolean) => void;
 }
 
 function SidebarToggle({
@@ -73,9 +75,11 @@ export default function Layout({
   onSidebar2ExpandRequest,
   onSidebar1CollapseRequest,
   onSidebar2CollapseRequest,
+  showTrash = false,
+  onToggleTrash,
 }: LayoutProps) {
   const s1Width = sidebar1Collapsed ? 56 : 200;
-  const s2Width = sidebar2Collapsed ? 0 : 200;
+  const s2Width = showTrash ? 0 : (sidebar2Collapsed ? 0 : 200);
 
   return (
     <div className="flex h-screen overflow-hidden">
@@ -109,22 +113,30 @@ export default function Layout({
         <DocumentListPanel
           collapsed={sidebar2Collapsed}
           onCollapseRequest={onSidebar2CollapseRequest}
+          showTrash={showTrash}
+          onToggleTrash={onToggleTrash}
         />
       </aside>
 
-      {/* 第二栏和编辑区之间的分隔线 + 折叠按钮 */}
-      <SidebarToggle
-        collapsed={sidebar2Collapsed}
-        onToggle={
-          sidebar2Collapsed
-            ? onSidebar2ExpandRequest ?? (() => {})
-            : onSidebar2CollapseRequest ?? (() => {})
-        }
-      />
+      {/* 第二栏和编辑区之间的分隔线 + 折叠按钮（回收站模式下隐藏） */}
+      {!showTrash && (
+        <SidebarToggle
+          collapsed={sidebar2Collapsed}
+          onToggle={
+            sidebar2Collapsed
+              ? onSidebar2ExpandRequest ?? (() => {})
+              : onSidebar2CollapseRequest ?? (() => {})
+          }
+        />
+      )}
 
-      {/* 第三栏：编辑区域 */}
+      {/* 第三栏：编辑区域 / 回收站 */}
       <main className="relative flex flex-1 flex-col overflow-hidden">
-        {children}
+        {showTrash ? (
+          <TrashPanel onBack={() => onToggleTrash?.(false)} />
+        ) : (
+          children
+        )}
       </main>
     </div>
   );

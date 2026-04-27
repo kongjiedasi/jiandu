@@ -72,3 +72,40 @@ pub async fn cmd_delete_kb(
         .await
         .map_err(|e| e.to_string())
 }
+
+#[tauri::command]
+pub async fn cmd_restore_kb(
+    pool: State<'_, SqlitePool>,
+    id: String,
+) -> Result<(), String> {
+    let id = id.trim().to_string();
+    if id.is_empty() {
+        return Err("知识库 ID 不能为空".to_string());
+    }
+    svc::restore_knowledge_base(&pool, &id)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn cmd_list_trashed_kbs(
+    pool: State<'_, SqlitePool>,
+) -> Result<Vec<KnowledgeBase>, String> {
+    svc::list_trashed_knowledge_bases(&pool)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn cmd_permanently_delete_kb(
+    pool: State<'_, SqlitePool>,
+    id: String,
+) -> Result<(), String> {
+    let id = id.trim().to_string();
+    if id.is_empty() {
+        return Err("知识库 ID 不能为空".to_string());
+    }
+    svc::permanently_delete_knowledge_base(&pool, &id)
+        .await
+        .map_err(|e| e.to_string())
+}

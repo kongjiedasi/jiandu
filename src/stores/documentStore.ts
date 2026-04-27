@@ -195,6 +195,12 @@ export const useDocumentStore = create<DocumentState>((set) => ({
       set((state) => ({
         trashedDocuments: state.trashedDocuments.filter((d) => d.id !== id),
       }));
+      // 恢复后刷新当前知识库文档列表，使用户能立即看到恢复的文档
+      const { activeKbId } = await import('./notebookStore').then((m) => m.useNotebookStore.getState());
+      if (activeKbId) {
+        const documents = await invoke<DocumentSummary[]>('cmd_list_documents', { kbId: activeKbId });
+        set({ documents });
+      }
     } catch (err) {
       console.error('[documentStore] restoreDocument 失败:', err);
       throw err;

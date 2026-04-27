@@ -82,11 +82,11 @@ pub fn run() {
                 let state = app_handle.state::<AppState>();
 
                 match services::document::purge_old_trashed(&pool_clone, 7).await {
-                    Ok(count) => {
-                        tracing::info!(count = count, "启动清理：已清理过期回收站文档");
+                    Ok((doc_count, kb_count)) => {
+                        tracing::info!(doc_count, kb_count, "启动清理：已清理过期回收站项目");
                     }
                     Err(e) => {
-                        tracing::warn!(error = %e, "启动清理：回收站文档清理失败");
+                        tracing::warn!(error = %e, "启动清理：回收站项目清理失败");
                     }
                 }
 
@@ -122,6 +122,9 @@ pub fn run() {
             commands::kb::cmd_list_kbs,
             commands::kb::cmd_rename_kb,
             commands::kb::cmd_delete_kb,
+            commands::kb::cmd_restore_kb,
+            commands::kb::cmd_list_trashed_kbs,
+            commands::kb::cmd_permanently_delete_kb,
             // Document
             commands::document::cmd_create_document,
             commands::document::cmd_get_document,

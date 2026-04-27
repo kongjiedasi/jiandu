@@ -9,6 +9,8 @@ pub struct KnowledgeBase {
     pub sort_order: i64,
     pub created_at: String,
     pub updated_at: String,
+    pub is_deleted: i64,
+    pub deleted_at: Option<String>,
 }
 
 /// 文档摘要（列表展示用，不含 content_json）
@@ -24,6 +26,8 @@ pub struct DocumentSummary {
     pub deleted_at: Option<String>,
     pub created_at: String,
     pub updated_at: String,
+    /// 知识库名称（回收站视图使用，通过 JOIN 填充）
+    pub kb_name: Option<String>,
 }
 
 /// 完整文档（含内容）

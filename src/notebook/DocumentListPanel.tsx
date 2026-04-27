@@ -4,12 +4,14 @@ import { open } from '@tauri-apps/plugin-dialog';
 import { useNotebookStore } from '../stores/notebookStore';
 import { useDocumentStore } from '../stores/documentStore';
 import PromptModal from '../components/PromptModal';
-import TrashPanel from './TrashPanel';
+import ConfirmModal from '../components/ConfirmModal';
 import type { DocumentSummary } from '../types';
 
 interface DocumentListPanelProps {
   collapsed?: boolean;
   onCollapseRequest?: () => void;
+  showTrash?: boolean;
+  onToggleTrash?: (show: boolean) => void;
 }
 
 type DocMenuTarget = { kind: 'doc'; doc: DocumentSummary } | { kind: 'blank' };
@@ -20,7 +22,7 @@ interface ContextMenuState {
   target: DocMenuTarget;
 }
 
-export default function DocumentListPanel({ collapsed = false }: DocumentListPanelProps) {
+export default function DocumentListPanel({ collapsed = false, onToggleTrash }: DocumentListPanelProps) {
   const { knowledgeBases, activeKbId } = useNotebookStore();
   const {
     documents,
@@ -38,7 +40,8 @@ export default function DocumentListPanel({ collapsed = false }: DocumentListPan
   const [editingTitle, setEditingTitle] = useState('');
   const [editingError, setEditingError] = useState(false);
   const [docPromptOpen, setDocPromptOpen] = useState(false);
-  const [showTrash, setShowTrash] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [confirmDoc, setConfirmDoc] = useState<DocumentSummary | null>(null);
   const editingInputRef = useRef<HTMLInputElement>(null);
   const plusButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -166,16 +169,23 @@ export default function DocumentListPanel({ collapsed = false }: DocumentListPan
   }, [activeKbId, fetchDocuments]);
 
   const handleDelete = useCallback(
-    async (doc: DocumentSummary) => {
-      if (!window.confirm(`确认删除文档「${doc.title || '无标题'}」？`)) return;
-      try {
-        await deleteDocument(doc.id);
-      } catch (err) {
-        console.error('[DocumentListPanel] 删除文档失败:', err);
-      }
+    (doc: DocumentSummary) => {
+      setConfirmDoc(doc);
+      setConfirmOpen(true);
     },
-    [deleteDocument]
+    []
   );
+
+  const commitDelete = useCallback(async () => {
+    if (!confirmDoc) return;
+    setConfirmOpen(false);
+    try {
+      await deleteDocument(confirmDoc.id);
+    } catch (err) {
+      console.error('[DocumentListPanel] 删除文档失败:', err);
+    }
+    setConfirmDoc(null);
+  }, [confirmDoc, deleteDocument]);
 
   const handleMenuAction = useCallback(
     async (action: string) => {
@@ -199,10 +209,6 @@ export default function DocumentListPanel({ collapsed = false }: DocumentListPan
         <span className="text-xs text-gray-400 rotate-90 whitespace-nowrap mt-2">文档</span>
       </div>
     );
-  }
-
-  if (showTrash) {
-    return <TrashPanel onBack={() => setShowTrash(false)} />;
   }
 
   return (
@@ -312,7 +318,7 @@ export default function DocumentListPanel({ collapsed = false }: DocumentListPan
       {/* 底部回收站入口 */}
       <div className="shrink-0 px-3 py-2 bg-white border-t border-gray-200">
         <button
-          onClick={() => setShowTrash(true)}
+          onClick={() => onToggleTrash?.(true)}
           className="w-full flex items-center justify-center gap-1 text-sm text-gray-500 hover:text-indigo-600 transition-colors"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
@@ -340,6 +346,21 @@ export default function DocumentListPanel({ collapsed = false }: DocumentListPan
         defaultValue="无标题"
         onConfirm={handleConfirmCreateDocument}
         onCancel={() => setDocPromptOpen(false)}
+      />
+
+      {/* 删除确认模态框 */}
+      <ConfirmModal
+        isOpen={confirmOpen}
+        title="删除文档"
+        message={`确认删除文档「${confirmDoc?.title || '无标题'}」？文档将移入回收站，可在回收站中恢复。`}
+        confirmText="删除"
+        cancelText="取消"
+        danger
+        onConfirm={commitDelete}
+        onCancel={() => {
+          setConfirmOpen(false);
+          setConfirmDoc(null);
+        }}
       />
     </div>
   );
