@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import {
   applyTheme,
+  syncTauriWindowTheme,
   subscribeSystemTheme,
   THEME_STORAGE_KEY,
   type Theme,
@@ -22,19 +23,21 @@ export const useThemeStore = create<ThemeState>()(
       setTheme: (theme) => {
         set({ theme });
         applyTheme(theme);
+        void syncTauriWindowTheme(theme);
       },
       cycleTheme: () => {
         const cur = get().theme;
         const next = order[(order.indexOf(cur) + 1) % order.length];
         set({ theme: next });
         applyTheme(next);
+        void syncTauriWindowTheme(next);
       },
     }),
     {
       name: THEME_STORAGE_KEY,
       storage: createJSONStorage(() => localStorage),
       onRehydrateStorage: () => (state) => {
-        // rehydrate 完成后立即应用一次（与启动期同步应用呼应，幂等）
+        // rehydrate 完成后应用一次 DOM 主题（与启动期同步应用呼应，幂等）
         if (state) applyTheme(state.theme);
       },
     },
@@ -47,6 +50,9 @@ export function initThemeSystemSubscription(): void {
   if (systemUnsub) return;
   systemUnsub = subscribeSystemTheme(() => {
     const { theme } = useThemeStore.getState();
-    if (theme === "system") applyTheme("system");
+    if (theme === "system") {
+      applyTheme("system");
+      void syncTauriWindowTheme("system");
+    }
   });
 }

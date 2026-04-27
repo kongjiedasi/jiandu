@@ -1,4 +1,4 @@
-import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 
 /**
  * 主题工具：根据当前主题设置切换 <html> 上的 .dark 类。
@@ -15,25 +15,39 @@ export function isSystemDark(): boolean {
 }
 
 /**
- * 根据 theme 同步 <html> 的 dark 类，并同步 Tauri 窗口标题栏主题。
+ * 计算当前是否应该使用深色模式。
+ */
+export function shouldBeDark(theme: Theme): boolean {
+  return theme === "dark" || (theme === "system" && isSystemDark());
+}
+
+/**
+ * 根据 theme 同步 <html> 的 dark 类与 color-scheme（DOM 操作，不依赖 Tauri）。
+ * 启动期同步调用，避免首屏闪烁。
  */
 export function applyTheme(theme: Theme): void {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
-  const shouldDark = theme === "dark" || (theme === "system" && isSystemDark());
-  if (shouldDark) {
+  const dark = shouldBeDark(theme);
+  if (dark) {
     root.classList.add("dark");
   } else {
     root.classList.remove("dark");
   }
-  // 设置 color-scheme，让原生控件（滚动条等）跟随
-  root.style.colorScheme = shouldDark ? "dark" : "light";
-  // 同步 Tauri 窗口标题栏主题（Windows / macOS）
+  root.style.colorScheme = dark ? "dark" : "light";
+}
+
+/**
+ * 同步 Tauri 原生窗口标题栏主题（Windows / macOS）。
+ * 必须在 Tauri 桥接就绪后调用（如 React 挂载后或用户交互时）。
+ */
+export async function syncTauriWindowTheme(theme: Theme): Promise<void> {
+  const dark = shouldBeDark(theme);
   try {
-    const wv = getCurrentWebviewWindow();
-    void wv.setTheme(shouldDark ? "dark" : "light");
-  } catch {
-    // Tauri API 未就绪时静默忽略
+    const win = getCurrentWindow();
+    await win.setTheme(dark ? "dark" : "light");
+  } catch (err) {
+    console.warn("[theme] Tauri 窗口主题同步失败:", err);
   }
 }
 

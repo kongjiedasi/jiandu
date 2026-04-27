@@ -139,8 +139,8 @@ export default function BackupSection() {
   return (
     <div className="space-y-6">
       <header>
-        <h2 className="text-lg font-semibold text-gray-900">自动备份</h2>
-        <p className="text-sm text-gray-500 mt-1">
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-neutral-100">自动备份</h2>
+        <p className="text-sm text-gray-500 dark:text-neutral-400 mt-1">
           按设定频率将数据库 db.sqlite 复制到指定目录，超出保留份数自动清理。
         </p>
       </header>
@@ -149,8 +149,8 @@ export default function BackupSection() {
         <div
           className={`text-sm rounded px-3 py-2 ${
             message.type === "ok"
-              ? "bg-green-50 text-green-700"
-              : "bg-red-50 text-red-700"
+              ? "bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400"
+              : "bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400"
           }`}
         >
           {message.text}
@@ -160,7 +160,7 @@ export default function BackupSection() {
       <section className="space-y-4">
         {/* 备份目录 */}
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+          <label className="block text-sm font-medium text-gray-700 dark:text-neutral-300 mb-1">
             备份目录
           </label>
           <div className="flex gap-2">
@@ -169,13 +169,13 @@ export default function BackupSection() {
               readOnly
               value={config.backup_dir}
               placeholder="尚未选择"
-              className="flex-1 px-3 py-2 border border-gray-300 rounded text-sm bg-gray-50 text-gray-700"
+              className="flex-1 px-3 py-2 border border-gray-300 dark:border-neutral-600 rounded text-sm bg-gray-50 dark:bg-neutral-800 text-gray-700 dark:text-neutral-200"
             />
             <button
               type="button"
               onClick={handlePickDir}
               disabled={loading}
-              className="px-3 py-2 text-sm bg-white border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50"
+              className="px-3 py-2 text-sm bg-white dark:bg-neutral-800 border border-gray-300 dark:border-neutral-600 rounded hover:bg-gray-50 dark:hover:bg-neutral-700 disabled:opacity-50 text-gray-700 dark:text-neutral-200"
             >
               选择目录
             </button>
@@ -183,7 +183,7 @@ export default function BackupSection() {
               type="button"
               onClick={handleOpenDir}
               disabled={!config.backup_dir.trim()}
-              className="px-3 py-2 text-sm bg-white border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50"
+              className="px-3 py-2 text-sm bg-white dark:bg-neutral-800 border border-gray-300 dark:border-neutral-600 rounded hover:bg-gray-50 dark:hover:bg-neutral-700 disabled:opacity-50 text-gray-700 dark:text-neutral-200"
             >
               打开目录
             </button>
@@ -192,12 +192,12 @@ export default function BackupSection() {
 
         {/* 备份频率 */}
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+          <label className="block text-sm font-medium text-gray-700 dark:text-neutral-300 mb-1">
             备份频率
           </label>
           <div className="flex gap-4 items-center">
             {INTERVAL_OPTIONS.map((opt) => (
-              <label key={opt.value} className="inline-flex items-center gap-1 text-sm">
+              <label key={opt.value} className="inline-flex items-center gap-1 text-sm text-gray-700 dark:text-neutral-300">
                 <input
                   type="radio"
                   name="interval_hours"
@@ -213,7 +213,7 @@ export default function BackupSection() {
 
         {/* 最多保留份数 */}
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+          <label className="block text-sm font-medium text-gray-700 dark:text-neutral-300 mb-1">
             最多保留份数
           </label>
           <input
@@ -228,9 +228,9 @@ export default function BackupSection() {
                 updateConfig({ max_keep: clamped });
               }
             }}
-            className="w-32 px-3 py-2 border border-gray-300 rounded text-sm"
+            className="w-32 px-3 py-2 border border-gray-300 dark:border-neutral-600 rounded text-sm bg-white dark:bg-neutral-800 text-gray-900 dark:text-neutral-100"
           />
-          <p className="text-xs text-gray-500 mt-1">超出后自动删除最旧备份（1-100）</p>
+          <p className="text-xs text-gray-500 dark:text-neutral-500 mt-1">超出后自动删除最旧备份（1-100）</p>
         </div>
 
         {/* 启用开关 */}
@@ -241,7 +241,7 @@ export default function BackupSection() {
               checked={config.enabled}
               onChange={(e) => updateConfig({ enabled: e.target.checked })}
             />
-            <span className="font-medium text-gray-700">启用自动备份</span>
+            <span className="font-medium text-gray-700 dark:text-neutral-300">启用自动备份</span>
           </label>
         </div>
 
@@ -260,22 +260,22 @@ export default function BackupSection() {
 
       {/* 备份历史 */}
       <section>
-        <h3 className="text-sm font-semibold text-gray-900 mb-2">备份历史</h3>
+        <h3 className="text-sm font-semibold text-gray-900 dark:text-neutral-100 mb-2">备份历史</h3>
         {records.length === 0 ? (
-          <p className="text-sm text-gray-500">暂无备份记录</p>
+          <p className="text-sm text-gray-500 dark:text-neutral-500">暂无备份记录</p>
         ) : (
-          <ul className="border border-gray-200 rounded divide-y divide-gray-100 max-h-64 overflow-auto">
+          <ul className="border border-gray-200 dark:border-neutral-700 rounded divide-y divide-gray-100 dark:divide-neutral-700 max-h-64 overflow-auto">
             {records.map((r) => (
               <li
                 key={r.file_name}
-                className="flex justify-between items-center px-3 py-2 text-sm hover:bg-gray-50"
+                className="flex justify-between items-center px-3 py-2 text-sm hover:bg-gray-50 dark:hover:bg-neutral-800"
                 onDoubleClick={handleOpenDir}
                 title="双击打开所在目录"
               >
-                <span className="font-mono text-gray-800 truncate mr-2">
+                <span className="font-mono text-gray-800 dark:text-neutral-200 truncate mr-2">
                   {r.file_name}
                 </span>
-                <span className="flex gap-3 text-xs text-gray-500 flex-shrink-0">
+                <span className="flex gap-3 text-xs text-gray-500 dark:text-neutral-500 flex-shrink-0">
                   <span>{formatBytes(r.size_bytes)}</span>
                   <span>{r.created_at}</span>
                 </span>
