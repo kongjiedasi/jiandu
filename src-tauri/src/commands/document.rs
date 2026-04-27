@@ -4,6 +4,7 @@ use tauri::State;
 use crate::models::{Document, DocumentSummary};
 use crate::services::document as svc;
 use crate::services::search as search_svc;
+use crate::services::snapshot as snapshot_svc;
 use crate::commands::kb::ReorderItem;
 
 #[tauri::command]
@@ -84,6 +85,11 @@ pub async fn cmd_save_document(
     // 同步 FTS5 索引
     if let Err(e) = search_svc::sync_document_to_fts(&pool, &id, &title, &content_json).await {
         tracing::warn!(error = %e, "保存文档后同步 FTS5 失败");
+    }
+
+    // 若距上次快照超过 5 分钟，自动创建快照
+    if let Err(e) = snapshot_svc::create_snapshot_if_needed(&pool, &id, &content_json).await {
+        tracing::warn!(error = %e, "保存文档后自动创建快照失败");
     }
 
     Ok(())

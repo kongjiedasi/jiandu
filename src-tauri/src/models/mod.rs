@@ -67,3 +67,12 @@ pub struct SearchResult {
     pub content_text: String,
     pub snippet: Option<String>,
 }
+
+/// 文档历史快照
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+pub struct Snapshot {
+    pub id: i64,
+    pub document_id: String,
+    pub content_json: String,
+    pub snapshot_at: String,
+}

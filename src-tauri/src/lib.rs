@@ -282,6 +282,10 @@ pub fn run() {
             commands::backup::cmd_perform_backup_now,
             commands::backup::cmd_list_backups,
             commands::backup::cmd_pick_backup_dir,
+            // Snapshot
+            commands::snapshot::cmd_list_snapshots,
+            commands::snapshot::cmd_restore_snapshot,
+            commands::snapshot::cmd_create_snapshot,
             // Theme
             commands::theme::cmd_set_titlebar_theme,
         ])

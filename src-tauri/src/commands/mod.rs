@@ -6,5 +6,6 @@ pub mod exporter;
 pub mod import;
 pub mod kb;
 pub mod search;
+pub mod snapshot;
 pub mod theme;
 pub mod window;
