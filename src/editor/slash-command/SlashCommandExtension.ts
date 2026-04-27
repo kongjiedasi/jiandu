@@ -51,7 +51,10 @@ export const SlashCommandExtension = Extension.create({
         // 默认 allowedPrefixes: [' '] 已排除 URL 中的斜杠，无需额外 allow 函数
 
         items({ query }) {
-          return filterCommands(query);
+          console.time("[perf] slash filter");
+          const result = filterCommands(query);
+          console.timeEnd("[perf] slash filter");
+          return result;
         },
 
         command({ editor, range, props }) {
@@ -73,6 +76,8 @@ export const SlashCommandExtension = Extension.create({
 
           return {
             onStart(props: SuggestionProps<SlashCommand>) {
+              console.time("[perf] slash onStart");
+
               // 监听 IME 组合事件
               const editorDom = props.editor.view.dom;
               editorDom.addEventListener("compositionstart", onCompositionStart);
@@ -94,11 +99,18 @@ export const SlashCommandExtension = Extension.create({
 
               container.appendChild(renderer.element);
               positionContainer(container, props);
+
+              console.timeEnd("[perf] slash onStart");
             },
 
             onUpdate(props: SuggestionProps<SlashCommand>) {
+              console.time("[perf] slash onUpdate");
+
               // IME 输入中不刷新，避免候选词干扰搜索词
-              if (isComposing) return;
+              if (isComposing) {
+                console.timeEnd("[perf] slash onUpdate");
+                return;
+              }
 
               renderer?.updateProps({
                 items: props.items,
@@ -114,6 +126,8 @@ export const SlashCommandExtension = Extension.create({
                   if (container) positionContainer(container, props);
                 });
               }
+
+              console.timeEnd("[perf] slash onUpdate");
             },
 
             onKeyDown(props: SuggestionKeyDownProps): boolean {
