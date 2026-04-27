@@ -9,7 +9,38 @@ mod utils;
 
 use commands::data_dir::AppState;
 use services::data_dir::DataDirService;
+use std::sync::OnceLock;
+use tauri::async_runtime::JoinHandle;
 use tauri_plugin_dialog::DialogExt;
+use tokio::time::{sleep, Duration};
+
+/// 全局窗口保存任务句柄：用于 Resized/Moved 事件的 1s debounce
+static WINDOW_SAVE_TASK: OnceLock<Mutex<Option<JoinHandle<()>>>> = OnceLock::new();
+
+/// 安排一次延迟 1 秒的窗口状态保存；若已有 pending 任务先取消
+fn schedule_save_window_state(
+    app: tauri::AppHandle,
+    state: services::window_state::WindowState,
+) {
+    let slot = WINDOW_SAVE_TASK.get_or_init(|| Mutex::new(None));
+
+    if let Ok(mut guard) = slot.lock() {
+        if let Some(prev) = guard.take() {
+            prev.abort();
+        }
+    }
+
+    let handle = tauri::async_runtime::spawn(async move {
+        sleep(Duration::from_millis(1000)).await;
+        if let Err(e) = services::window_state::save_window_state(&app, state).await {
+            tracing::warn!(error = %e, "debounce 保存窗口状态失败");
+        }
+    });
+
+    if let Ok(mut guard) = slot.lock() {
+        *guard = Some(handle);
+    }
+}
 
 #[tauri::command]
 fn greet(name: &str) -> String {
@@ -55,6 +86,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_store::Builder::default().build())
         .manage(AppState {
             data_dir_service: Mutex::new(data_dir_service),
         })
@@ -104,6 +136,97 @@ pub fn run() {
 
             app.manage(pool);
 
+            // 窗口状态恢复（基于 tauri-plugin-store 持久化）
+            {
+                use tauri::{LogicalPosition, LogicalSize};
+                let app_handle_ws = app.handle().clone();
+
+                let loaded = tauri::async_runtime::block_on(
+                    services::window_state::load_window_state(&app_handle_ws),
+                );
+
+                if let Some(window) = app.get_webview_window("main") {
+                    let monitors = window.available_monitors().unwrap_or_default();
+                    let primary = window.primary_monitor().ok().flatten();
+
+                    let target = match loaded {
+                        Ok(Some(state))
+                            if services::window_state::is_within_screen_bounds(
+                                &state, &monitors,
+                            ) =>
+                        {
+                            state
+                        }
+                        Ok(Some(state)) => {
+                            tracing::warn!(
+                                x = state.x,
+                                y = state.y,
+                                "窗口位置越界，回退默认 1200x800 居中"
+                            );
+                            services::window_state::default_state(primary.as_ref())
+                        }
+                        Ok(None) => services::window_state::default_state(primary.as_ref()),
+                        Err(e) => {
+                            tracing::warn!(error = %e, "读取窗口状态失败，使用默认值");
+                            services::window_state::default_state(primary.as_ref())
+                        }
+                    };
+
+                    if let Err(e) =
+                        window.set_size(LogicalSize::new(target.width, target.height))
+                    {
+                        tracing::warn!(error = %e, "设置窗口尺寸失败");
+                    }
+                    if let Err(e) =
+                        window.set_position(LogicalPosition::new(target.x, target.y))
+                    {
+                        tracing::warn!(error = %e, "设置窗口位置失败");
+                    }
+                }
+            }
+
+            // 自动定时备份：循环 sleep -> 重新读 cfg -> 启用则执行
+            let data_dir_for_backup = data_dir_for_db.clone();
+            tauri::async_runtime::spawn(async move {
+                loop {
+                    let cfg = match services::backup::load_config(&data_dir_for_backup).await {
+                        Ok(c) => c,
+                        Err(e) => {
+                            tracing::warn!(error = %e, "读取备份配置失败，1 小时后重试");
+                            tokio::time::sleep(std::time::Duration::from_secs(3600)).await;
+                            continue;
+                        }
+                    };
+                    let interval_secs = (cfg.interval_hours.max(1) as u64) * 3600;
+                    tokio::time::sleep(std::time::Duration::from_secs(interval_secs)).await;
+
+                    let latest = match services::backup::load_config(&data_dir_for_backup).await
+                    {
+                        Ok(c) => c,
+                        Err(e) => {
+                            tracing::warn!(error = %e, "重新读取备份配置失败");
+                            continue;
+                        }
+                    };
+                    if !latest.enabled {
+                        tracing::debug!("自动备份未启用，跳过本轮");
+                        continue;
+                    }
+                    match services::backup::perform_backup(&data_dir_for_backup, &latest).await {
+                        Ok(rec) => {
+                            tracing::info!(
+                                file = %rec.file_name,
+                                size = rec.size_bytes,
+                                "自动备份完成"
+                            );
+                        }
+                        Err(e) => {
+                            tracing::warn!(error = %e, "自动备份失败");
+                        }
+                    }
+                }
+            });
+
             // 禁用开发者工具（防止 Ctrl+Shift+I 打开 DevTools）
             #[cfg(not(debug_assertions))]
             if let Some(window) = app.get_webview_window("main") {
@@ -136,6 +259,8 @@ pub fn run() {
             commands::document::cmd_purge_old_trashed,
             commands::document::cmd_reorder_documents,
             commands::document::cmd_permanently_delete_document,
+            commands::document::cmd_toggle_star,
+            commands::document::cmd_list_starred,
             // Attachment
             commands::attachment::cmd_save_attachment,
             commands::attachment::cmd_save_attachment_from_path,
@@ -145,10 +270,53 @@ pub fn run() {
             commands::search::cmd_search_documents,
             // Import
             commands::import::cmd_import_markdown_folder,
+            // Export
+            commands::exporter::cmd_export_document_md,
+            // Window state
+            commands::window::cmd_save_window_state,
+            commands::window::cmd_load_window_state,
+            // Backup
+            commands::backup::cmd_get_backup_config,
+            commands::backup::cmd_set_backup_config,
+            commands::backup::cmd_perform_backup_now,
+            commands::backup::cmd_list_backups,
+            commands::backup::cmd_pick_backup_dir,
         ])
         .on_window_event(|window, event| {
-            if let tauri::WindowEvent::CloseRequested { .. } = event {
-                window.app_handle().exit(0);
+            match event {
+                tauri::WindowEvent::CloseRequested { .. } => {
+                    if let (Ok(size), Ok(position)) =
+                        (window.outer_size(), window.outer_position())
+                    {
+                        let scale = window.scale_factor().unwrap_or(1.0);
+                        let state = services::window_state::WindowState {
+                            width: size.width as f64 / scale,
+                            height: size.height as f64 / scale,
+                            x: position.x as f64 / scale,
+                            y: position.y as f64 / scale,
+                        };
+                        let app = window.app_handle().clone();
+                        let _ = tauri::async_runtime::block_on(
+                            services::window_state::save_window_state(&app, state),
+                        );
+                    }
+                    window.app_handle().exit(0);
+                }
+                tauri::WindowEvent::Resized(_) | tauri::WindowEvent::Moved(_) => {
+                    if let (Ok(size), Ok(position)) =
+                        (window.outer_size(), window.outer_position())
+                    {
+                        let scale = window.scale_factor().unwrap_or(1.0);
+                        let state = services::window_state::WindowState {
+                            width: size.width as f64 / scale,
+                            height: size.height as f64 / scale,
+                            x: position.x as f64 / scale,
+                            y: position.y as f64 / scale,
+                        };
+                        schedule_save_window_state(window.app_handle().clone(), state);
+                    }
+                }
+                _ => {}
             }
         })
         .run(tauri::generate_context!())

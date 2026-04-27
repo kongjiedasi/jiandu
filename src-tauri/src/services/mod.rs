@@ -1,6 +1,9 @@
 pub mod attachment;
+pub mod backup;
 pub mod data_dir;
 pub mod document;
+pub mod exporter;
 pub mod kb_service;
 pub mod importer;
 pub mod search;
+pub mod window_state;
