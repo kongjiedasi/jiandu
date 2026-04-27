@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { useNotebookStore } from '../stores/notebookStore';
 import PromptModal from '../components/PromptModal';
 import ConfirmModal from '../components/ConfirmModal';
+import { exportNotebookInteractive } from '../utils/exportHelpers';
 import type { KnowledgeBase } from '../types';
 
 interface KnowledgeBasePanelProps {
@@ -184,6 +185,8 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest 
         } else if (action === 'delete') {
           const kb = knowledgeBases.find((k) => k.id === target.id);
           if (kb) await handleDelete(kb);
+        } else if (action === 'export-md') {
+          await exportNotebookInteractive(target.id, target.name);
         }
       }
     },
@@ -406,6 +409,7 @@ function ContextMenu({ x, y, target, onAction }: ContextMenuProps) {
       case 'kb':
         return [
           { label: '重命名', action: 'rename' },
+          { label: '导出整本为 Markdown', action: 'export-md' },
           { label: '删除', action: 'delete', danger: true },
         ];
       case 'blank':

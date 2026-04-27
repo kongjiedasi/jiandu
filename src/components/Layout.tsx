@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { KnowledgeBasePanel, DocumentListPanel, TrashPanel } from "../notebook";
 import ThemeToggle from "./ThemeToggle";
 import SettingsPanel from "./SettingsPanel/SettingsPanel";
+import { ToastContainer } from "./Toast";
 import { useSettingsPanelStore } from "../stores/settingsPanelStore";
 
 function SettingsButton() {
@@ -180,6 +181,7 @@ export default function Layout({
       </main>
 
       <SettingsPanel />
+      <ToastContainer />
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { useDocumentStore } from '../stores/documentStore';
 import PromptModal from '../components/PromptModal';
 import ConfirmModal from '../components/ConfirmModal';
 import StarredSection from '../components/StarredSection';
+import { exportDocumentInteractive } from '../utils/exportHelpers';
 import type { DocumentSummary } from '../types';
 
 interface DocumentListPanelProps {
@@ -208,6 +209,8 @@ export default function DocumentListPanel({ collapsed = false, onToggleTrash }: 
           } catch (err) {
             console.error('[DocumentListPanel] 切换收藏失败:', err);
           }
+        } else if (action === 'export-md') {
+          await exportDocumentInteractive(target.doc.id, target.doc.title || '无标题');
         }
       }
     },
@@ -438,6 +441,7 @@ function ContextMenu({ x, y, target, onAction }: ContextMenuProps) {
         return [
           { label: starred ? '取消收藏' : '加入收藏', action: 'toggle-star' },
           { label: '重命名', action: 'rename' },
+          { label: '导出为 Markdown', action: 'export-md' },
           { label: '删除', action: 'delete', danger: true },
         ];
       }
