@@ -4,11 +4,11 @@ interface EmptyStateProps {
 
 export default function EmptyState({ onCreateDoc }: EmptyStateProps) {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center bg-white p-8">
+    <div className="flex flex-1 flex-col items-center justify-center bg-white dark:bg-neutral-900 p-8">
       {/* 插图占位 */}
-      <div className="mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-indigo-50">
+      <div className="mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-indigo-50 dark:bg-indigo-900/20">
         <svg
-          className="h-12 w-12 text-indigo-300"
+          className="h-12 w-12 text-indigo-300 dark:text-indigo-400"
           fill="none"
           stroke="currentColor"
           viewBox="0 0 24 24"
@@ -24,10 +24,10 @@ export default function EmptyState({ onCreateDoc }: EmptyStateProps) {
       </div>
 
       {/* 引导文案 */}
-      <h2 className="mb-2 text-xl font-semibold text-gray-700">
+      <h2 className="mb-2 text-xl font-semibold text-gray-700 dark:text-neutral-200">
         还没有文档
       </h2>
-      <p className="mb-8 text-center text-gray-400">
+      <p className="mb-8 text-center text-gray-400 dark:text-neutral-500">
         从左侧选择知识库，或点击下方按钮新建一篇
       </p>
 

@@ -21,15 +21,15 @@ export default function SaveStatus({ status, savedAt, errorMessage }: SaveStatus
   return (
     <span className="flex items-center gap-1 text-xs select-none">
       {status === 'saving' && (
-        <span className="text-gray-400">保存中…</span>
+        <span className="text-gray-400 dark:text-neutral-500">保存中…</span>
       )}
       {status === 'saved' && savedAt && (
-        <span className="text-green-600">
+        <span className="text-green-600 dark:text-green-400">
           已保存 {formatTime(savedAt)}
         </span>
       )}
       {status === 'error' && (
-        <span className="text-red-500" title={errorMessage ?? undefined}>
+        <span className="text-red-500 dark:text-red-400" title={errorMessage ?? undefined}>
           保存失败
         </span>
       )}

@@ -232,19 +232,19 @@ export default function DocumentListPanel({ collapsed = false, onToggleTrash }: 
   if (collapsed) {
     return (
       <div className="flex h-full flex-col items-center py-3 gap-3 select-none">
-        <span className="text-xs text-gray-400 rotate-90 whitespace-nowrap mt-2">文档</span>
+        <span className="text-xs text-gray-400 dark:text-neutral-500 rotate-90 whitespace-nowrap mt-2">文档</span>
       </div>
     );
   }
 
   return (
     <div
-      className="flex h-full flex-col select-none bg-gray-50"
+      className="flex h-full flex-col select-none bg-gray-50 dark:bg-neutral-950"
       onContextMenu={(e) => handleContextMenu(e, { kind: 'blank' })}
     >
       {/* 顶部标题 + 新建按钮 */}
-      <div className="flex items-center justify-between px-3 py-2 border-b border-gray-200 shrink-0 bg-white">
-        <span className="font-semibold text-gray-700 text-sm truncate">
+      <div className="flex items-center justify-between px-3 py-2 border-b border-gray-200 dark:border-neutral-800 shrink-0 bg-white dark:bg-neutral-900">
+        <span className="font-semibold text-gray-700 dark:text-neutral-200 text-sm truncate">
           {currentKb?.name ?? '知识库'}
         </span>
         <div className="flex items-center gap-1">
@@ -252,7 +252,7 @@ export default function DocumentListPanel({ collapsed = false, onToggleTrash }: 
           <button
             ref={plusButtonRef}
             onClick={() => setPlusMenuOpen((v) => !v)}
-            className="w-6 h-6 flex items-center justify-center rounded text-gray-500 hover:bg-gray-100 hover:text-indigo-600 transition-colors text-lg leading-none"
+            className="w-6 h-6 flex items-center justify-center rounded text-gray-500 hover:bg-gray-100 hover:text-indigo-600 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-indigo-400 transition-colors text-lg leading-none"
             title="新建"
           >
             +
@@ -263,15 +263,15 @@ export default function DocumentListPanel({ collapsed = false, onToggleTrash }: 
                 className="fixed inset-0 z-40"
                 onClick={() => setPlusMenuOpen(false)}
               />
-              <div className="absolute right-0 top-full mt-1 z-50 bg-white border border-gray-200 rounded-md shadow-lg py-1 min-w-[140px]">
+              <div className="absolute right-0 top-full mt-1 z-50 bg-white dark:bg-neutral-800 border border-gray-200 dark:border-neutral-700 rounded-md shadow-lg py-1 min-w-[140px]">
                 <button
-                  className="w-full text-left px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100"
+                  className="w-full text-left px-3 py-1.5 text-sm text-gray-700 dark:text-neutral-200 hover:bg-gray-100 dark:hover:bg-neutral-700"
                   onClick={handleCreateDocument}
                 >
                   新建文档
                 </button>
                 <button
-                  className="w-full text-left px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100"
+                  className="w-full text-left px-3 py-1.5 text-sm text-gray-700 dark:text-neutral-200 hover:bg-gray-100 dark:hover:bg-neutral-700"
                   onClick={handleImportMarkdown}
                 >
                   导入 Markdown
@@ -289,12 +289,12 @@ export default function DocumentListPanel({ collapsed = false, onToggleTrash }: 
       {/* 文档列表 */}
       <div className="flex-1 overflow-y-auto py-1">
         {!activeKbId && (
-          <div className="px-3 py-4 text-xs text-gray-400 text-center">
+          <div className="px-3 py-4 text-xs text-gray-400 dark:text-neutral-500 text-center">
             请先选择一个知识库
           </div>
         )}
         {activeKbId && documents.length === 0 && (
-          <div className="px-3 py-4 text-xs text-gray-400 text-center">
+          <div className="px-3 py-4 text-xs text-gray-400 dark:text-neutral-500 text-center">
             暂无文档，点击 + 新建
           </div>
         )}
@@ -307,7 +307,7 @@ export default function DocumentListPanel({ collapsed = false, onToggleTrash }: 
               key={doc.id}
               className={[
                 'group flex items-center px-3 py-1.5 mx-2 rounded cursor-pointer gap-2',
-                isActive ? 'bg-indigo-100 text-indigo-800' : 'text-gray-700 hover:bg-gray-200',
+                isActive ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300' : 'text-gray-700 hover:bg-gray-200 dark:text-neutral-300 dark:hover:bg-neutral-800',
               ].join(' ')}
               onClick={() => void openDocument(doc.id)}
               onContextMenu={(e) => handleContextMenu(e, { kind: 'doc', doc })}
@@ -323,8 +323,8 @@ export default function DocumentListPanel({ collapsed = false, onToggleTrash }: 
                 <input
                   ref={editingInputRef}
                   className={[
-                    'flex-1 text-sm leading-5 px-1 rounded outline-none bg-white border min-w-0',
-                    editingError ? 'border-red-500' : 'border-indigo-400',
+                    'flex-1 text-sm leading-5 px-1 rounded outline-none bg-white dark:bg-neutral-800 border min-w-0',
+                    editingError ? 'border-red-500' : 'border-indigo-400 dark:border-indigo-500',
                   ].join(' ')}
                   value={editingTitle}
                   onChange={(e) => {
@@ -347,7 +347,7 @@ export default function DocumentListPanel({ collapsed = false, onToggleTrash }: 
                       'shrink-0 transition-opacity',
                       isStarred
                         ? 'opacity-100 text-amber-400 hover:text-amber-600'
-                        : 'opacity-0 group-hover:opacity-100 text-gray-300 hover:text-amber-500',
+                        : 'opacity-0 group-hover:opacity-100 text-gray-300 dark:text-neutral-600 hover:text-amber-500',
                     ].join(' ')}
                     title={isStarred ? '取消收藏' : '加入收藏'}
                   >
@@ -374,10 +374,10 @@ export default function DocumentListPanel({ collapsed = false, onToggleTrash }: 
       </div>
 
       {/* 底部回收站入口 */}
-      <div className="shrink-0 px-3 py-2 bg-white border-t border-gray-200">
+      <div className="shrink-0 px-3 py-2 bg-white dark:bg-neutral-900 border-t border-gray-200 dark:border-neutral-800">
         <button
           onClick={() => onToggleTrash?.(true)}
-          className="w-full flex items-center justify-center gap-1 text-sm text-gray-500 hover:text-indigo-600 transition-colors"
+          className="w-full flex items-center justify-center gap-1 text-sm text-gray-500 dark:text-neutral-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
@@ -456,7 +456,7 @@ function ContextMenu({ x, y, target, onAction }: ContextMenuProps) {
 
   return (
     <div
-      className="fixed z-50 bg-white border border-gray-200 rounded-md shadow-lg py-1 min-w-[120px]"
+      className="fixed z-50 bg-white dark:bg-neutral-800 border border-gray-200 dark:border-neutral-700 rounded-md shadow-lg py-1 min-w-[120px]"
       style={{ left: x, top: y }}
       onClick={(e) => e.stopPropagation()}
       onContextMenu={(e) => e.preventDefault()}
@@ -465,8 +465,8 @@ function ContextMenu({ x, y, target, onAction }: ContextMenuProps) {
         <button
           key={item.action}
           className={[
-            'w-full text-left px-3 py-1.5 text-sm hover:bg-gray-100',
-            item.danger ? 'text-red-600 hover:bg-red-50' : 'text-gray-700',
+            'w-full text-left px-3 py-1.5 text-sm hover:bg-gray-100 dark:hover:bg-neutral-700',
+            item.danger ? 'text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20' : 'text-gray-700 dark:text-neutral-200',
           ].join(' ')}
           onClick={() => onAction(item.action)}
         >

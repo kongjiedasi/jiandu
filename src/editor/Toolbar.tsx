@@ -25,10 +25,10 @@ function ToolbarButton({ onClick, isActive, disabled, title, children }: Toolbar
       className={[
         "rounded px-2 py-1 text-sm font-medium transition-colors",
         disabled
-          ? "opacity-50 cursor-not-allowed text-gray-400"
+          ? "opacity-50 cursor-not-allowed text-gray-400 dark:text-neutral-500"
           : isActive
-            ? "bg-gray-200 text-gray-900"
-            : "text-gray-600 hover:bg-gray-100 hover:text-gray-900",
+            ? "bg-gray-200 text-gray-900 dark:bg-neutral-700 dark:text-neutral-100"
+            : "text-gray-600 dark:text-neutral-300 hover:bg-gray-100 dark:hover:bg-neutral-700 hover:text-gray-900 dark:hover:text-neutral-100",
       ].join(" ")}
     >
       {children}
@@ -37,7 +37,7 @@ function ToolbarButton({ onClick, isActive, disabled, title, children }: Toolbar
 }
 
 function Divider() {
-  return <div className="mx-1 h-5 w-px bg-gray-200" />;
+  return <div className="mx-1 h-5 w-px bg-gray-200 dark:bg-neutral-700" />;
 }
 
 export default function Toolbar({ editor, endSlot }: ToolbarProps) {

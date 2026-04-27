@@ -25,20 +25,20 @@ export default function ConfirmModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/30"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 dark:bg-black/50"
       onClick={alert ? onConfirm : onCancel}
     >
       <div
-        className="w-96 rounded-lg bg-white p-5 shadow-lg"
+        className="w-96 rounded-lg bg-white dark:bg-neutral-800 p-5 shadow-lg"
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 className="mb-2 text-base font-semibold text-gray-800">{title}</h3>
-        <p className="mb-5 text-sm text-gray-600 leading-relaxed">{message}</p>
+        <h3 className="mb-2 text-base font-semibold text-gray-800 dark:text-neutral-100">{title}</h3>
+        <p className="mb-5 text-sm text-gray-600 dark:text-neutral-400 leading-relaxed">{message}</p>
         <div className={['flex gap-2', alert ? 'justify-center' : 'justify-end'].join(' ')}>
           {!alert && (
             <button
               onClick={onCancel}
-              className="rounded px-4 py-1.5 text-sm text-gray-600 hover:bg-gray-100 transition-colors"
+              className="rounded px-4 py-1.5 text-sm text-gray-600 dark:text-neutral-300 hover:bg-gray-100 dark:hover:bg-neutral-700 transition-colors"
             >
               {cancelText}
             </button>

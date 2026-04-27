@@ -44,22 +44,22 @@ function TrashItemRow({
   const label = isKb ? '知识库' : '文档';
 
   return (
-    <div className="flex items-center px-4 py-3 mx-3 rounded-lg gap-3 hover:bg-gray-100 border border-transparent hover:border-gray-200 transition-colors">
+    <div className="flex items-center px-4 py-3 mx-3 rounded-lg gap-3 hover:bg-gray-100 dark:hover:bg-neutral-800 border border-transparent hover:border-gray-200 dark:hover:border-neutral-700 transition-colors">
       <span className="text-lg leading-none shrink-0 opacity-50" role="img" aria-label={label}>
         {icon}
       </span>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
-          <span className="truncate text-sm leading-5 text-gray-700 font-medium">
+          <span className="truncate text-sm leading-5 text-gray-700 dark:text-neutral-200 font-medium">
             {title}
           </span>
           {isExpiring && (
-            <span className="shrink-0 text-xs px-1.5 py-0.5 rounded bg-red-100 text-red-600 font-medium">
+            <span className="shrink-0 text-xs px-1.5 py-0.5 rounded bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 font-medium">
               即将清除
             </span>
           )}
         </div>
-        <div className="flex items-center gap-3 text-xs text-gray-400 mt-1">
+        <div className="flex items-center gap-3 text-xs text-gray-400 dark:text-neutral-500 mt-1">
           {!isKb && (item as { kb_name?: string }).kb_name && (
             <span className="shrink-0 flex items-center gap-1">
               <span role="img" aria-label="知识库">📚</span>
@@ -77,14 +77,14 @@ function TrashItemRow({
       <div className="flex items-center gap-2 shrink-0">
         <button
           onClick={() => onRestore(item)}
-          className="px-3 py-1.5 text-xs rounded-md text-indigo-600 hover:bg-indigo-50 font-medium transition-colors border border-indigo-200 hover:border-indigo-300"
+          className="px-3 py-1.5 text-xs rounded-md text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 font-medium transition-colors border border-indigo-200 dark:border-indigo-800 hover:border-indigo-300 dark:hover:border-indigo-700"
           title="恢复"
         >
           恢复
         </button>
         <button
           onClick={() => onDelete(item)}
-          className="px-3 py-1.5 text-xs rounded-md text-red-600 hover:bg-red-50 font-medium transition-colors border border-red-200 hover:border-red-300"
+          className="px-3 py-1.5 text-xs rounded-md text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 font-medium transition-colors border border-red-200 dark:border-red-800 hover:border-red-300 dark:hover:border-red-700"
           title="永久删除"
         >
           删除
@@ -192,23 +192,23 @@ export default function TrashPanel({ onBack }: TrashPanelProps) {
 
   return (
     <div
-      className="flex h-full flex-col select-none bg-gray-50"
+      className="flex h-full flex-col select-none bg-gray-50 dark:bg-neutral-950"
       onContextMenu={(e) => e.preventDefault()}
     >
       {/* 顶部标题 + 返回 */}
-      <div className="flex items-center justify-between px-5 py-3 border-b border-gray-200 shrink-0 bg-white">
+      <div className="flex items-center justify-between px-5 py-3 border-b border-gray-200 dark:border-neutral-800 shrink-0 bg-white dark:bg-neutral-900">
         <div className="flex items-center gap-2">
-          <svg className="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+          <svg className="w-5 h-5 text-gray-500 dark:text-neutral-400" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
           </svg>
-          <span className="font-semibold text-gray-700 text-base">回收站</span>
-          <span className="text-xs text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">
+          <span className="font-semibold text-gray-700 dark:text-neutral-100 text-base">回收站</span>
+          <span className="text-xs text-gray-400 dark:text-neutral-500 bg-gray-100 dark:bg-neutral-800 px-2 py-0.5 rounded-full">
             {totalCount} 项
           </span>
         </div>
         <button
           onClick={onBack}
-          className="text-sm text-gray-500 hover:text-indigo-600 transition-colors flex items-center gap-1"
+          className="text-sm text-gray-500 dark:text-neutral-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors flex items-center gap-1"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
@@ -220,7 +220,7 @@ export default function TrashPanel({ onBack }: TrashPanelProps) {
       {/* 回收站列表 */}
       <div className="flex-1 overflow-y-auto py-2">
         {totalCount === 0 && (
-          <div className="px-5 py-8 text-sm text-gray-400 text-center">回收站为空</div>
+          <div className="px-5 py-8 text-sm text-gray-400 dark:text-neutral-500 text-center">回收站为空</div>
         )}
         <div className="max-w-4xl mx-auto w-full">
           {trashedItems.map((item) => (

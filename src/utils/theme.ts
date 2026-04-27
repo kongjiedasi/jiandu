@@ -1,3 +1,5 @@
+import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
+
 /**
  * 主题工具：根据当前主题设置切换 <html> 上的 .dark 类。
  * 支持 light / dark / system 三种模式，system 模式下读取 prefers-color-scheme。
@@ -13,7 +15,7 @@ export function isSystemDark(): boolean {
 }
 
 /**
- * 根据 theme 同步 <html> 的 dark 类。
+ * 根据 theme 同步 <html> 的 dark 类，并同步 Tauri 窗口标题栏主题。
  */
 export function applyTheme(theme: Theme): void {
   if (typeof document === "undefined") return;
@@ -24,8 +26,15 @@ export function applyTheme(theme: Theme): void {
   } else {
     root.classList.remove("dark");
   }
-  // 顺便设置 color-scheme，让原生控件（滚动条等）跟随
+  // 设置 color-scheme，让原生控件（滚动条等）跟随
   root.style.colorScheme = shouldDark ? "dark" : "light";
+  // 同步 Tauri 窗口标题栏主题（Windows / macOS）
+  try {
+    const wv = getCurrentWebviewWindow();
+    void wv.setTheme(shouldDark ? "dark" : "light");
+  } catch {
+    // Tauri API 未就绪时静默忽略
+  }
 }
 
 /**

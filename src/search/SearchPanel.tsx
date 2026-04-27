@@ -152,15 +152,15 @@ export default function SearchPanel({ onClose }: SearchPanelProps) {
   }, []);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-24 bg-black/20">
+    <div className="fixed inset-0 z-50 flex items-start justify-center pt-24 bg-black/20 dark:bg-black/40">
       <div
         ref={panelRef}
-        className="w-[480px] max-w-[90vw] bg-white rounded-xl shadow-2xl border border-gray-200 flex flex-col overflow-hidden"
+        className="w-[480px] max-w-[90vw] bg-white dark:bg-neutral-800 rounded-xl shadow-2xl border border-gray-200 dark:border-neutral-700 flex flex-col overflow-hidden"
       >
         {/* 搜索输入框 */}
-        <div className="flex items-center gap-2 px-4 py-3 border-b border-gray-100">
+        <div className="flex items-center gap-2 px-4 py-3 border-b border-gray-100 dark:border-neutral-700">
           <svg
-            className="w-5 h-5 text-gray-400 shrink-0"
+            className="w-5 h-5 text-gray-400 dark:text-neutral-500 shrink-0"
             fill="none"
             stroke="currentColor"
             strokeWidth={2}
@@ -180,11 +180,11 @@ export default function SearchPanel({ onClose }: SearchPanelProps) {
             onChange={handleQueryChange}
             onKeyDown={handleKeyDown}
             placeholder="搜索文档..."
-            className="flex-1 text-sm outline-none text-gray-800 placeholder:text-gray-400"
+            className="flex-1 text-sm outline-none bg-transparent text-gray-800 dark:text-neutral-100 placeholder:text-gray-400 dark:placeholder:text-neutral-500"
           />
           {loading && (
             <svg
-              className="w-4 h-4 text-gray-400 animate-spin shrink-0"
+              className="w-4 h-4 text-gray-400 dark:text-neutral-500 animate-spin shrink-0"
               fill="none"
               viewBox="0 0 24 24"
               aria-hidden="true"
@@ -206,7 +206,7 @@ export default function SearchPanel({ onClose }: SearchPanelProps) {
           )}
           <button
             onClick={onClose}
-            className="text-gray-400 hover:text-gray-600 transition-colors shrink-0"
+            className="text-gray-400 dark:text-neutral-500 hover:text-gray-600 dark:hover:text-neutral-300 transition-colors shrink-0"
             title="关闭 (Esc)"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
@@ -218,7 +218,7 @@ export default function SearchPanel({ onClose }: SearchPanelProps) {
         {/* 结果列表 */}
         <div className="max-h-[360px] overflow-y-auto">
           {searched && !loading && results.length === 0 && (
-            <div className="px-4 py-8 text-sm text-gray-400 text-center">
+            <div className="px-4 py-8 text-sm text-gray-400 dark:text-neutral-500 text-center">
               未找到匹配文档
             </div>
           )}
@@ -229,12 +229,12 @@ export default function SearchPanel({ onClose }: SearchPanelProps) {
                 <li key={result.id}>
                   <button
                     onClick={() => { void handleResultClick(result); }}
-                    className="w-full text-left px-4 py-2.5 hover:bg-gray-50 transition-colors"
+                    className="w-full text-left px-4 py-2.5 hover:bg-gray-50 dark:hover:bg-neutral-700 transition-colors"
                   >
-                    <div className="text-sm font-medium text-gray-800 truncate">
+                    <div className="text-sm font-medium text-gray-800 dark:text-neutral-100 truncate">
                       <HighlightText text={result.title} keyword={query} />
                     </div>
-                    <div className="text-xs text-gray-500 mt-0.5 truncate">
+                    <div className="text-xs text-gray-500 dark:text-neutral-400 mt-0.5 truncate">
                       <HighlightText text={snippetText(result)} keyword={query} />
                     </div>
                   </button>
@@ -245,7 +245,7 @@ export default function SearchPanel({ onClose }: SearchPanelProps) {
         </div>
 
         {/* 底部提示 */}
-        <div className="px-4 py-2 border-t border-gray-100 bg-gray-50 text-[11px] text-gray-400 flex items-center justify-between">
+        <div className="px-4 py-2 border-t border-gray-100 dark:border-neutral-700 bg-gray-50 dark:bg-neutral-900 text-[11px] text-gray-400 dark:text-neutral-500 flex items-center justify-between">
           <span>Enter 搜索 · Esc 关闭</span>
           <span>
             {results.length > 0 ? `${results.length} 条结果` : searched && !loading ? '0 条结果' : ''}

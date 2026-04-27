@@ -59,7 +59,7 @@ function SidebarToggle({
   return (
     <div className="relative w-px flex-shrink-0 z-30">
       {/* 视觉分隔线：始终 1px */}
-      <div className="absolute inset-0 bg-gray-200" />
+      <div className="absolute inset-0 bg-gray-200 dark:bg-neutral-700" />
       {/* 交互热区：透明但覆盖分隔线两侧，确保 hover 和点击可靠 */}
       <div
         className="absolute top-0 -left-2 w-5 h-full cursor-pointer group"
@@ -72,9 +72,9 @@ function SidebarToggle({
             "absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2",
             "flex items-center justify-center",
             "w-5 h-7 rounded-full",
-            "bg-white border border-gray-200",
+            "bg-white dark:bg-neutral-800 border border-gray-200 dark:border-neutral-700",
             "shadow-sm",
-            "text-gray-400 group-hover:text-indigo-600",
+            "text-gray-400 dark:text-neutral-500 group-hover:text-indigo-600 dark:group-hover:text-indigo-400",
             "transition-all duration-200 ease-out",
             "opacity-0 group-hover:opacity-100",
             "scale-75 group-hover:scale-100",
@@ -168,11 +168,13 @@ export default function Layout({
 
       {/* 第三栏：编辑区域 / 回收站 */}
       <main className="relative flex flex-1 flex-col overflow-hidden bg-white dark:bg-neutral-900">
-        {/* 顶部工具栏：主题切换 + 设置按钮（浮于右上角） */}
-        <div className="absolute top-2 right-3 z-20 flex items-center gap-1">
-          <ThemeToggle />
-          <SettingsButton />
-        </div>
+        {/* 顶部工具栏：主题切换 + 设置按钮（浮于右上角，回收站模式下隐藏） */}
+        {!showTrash && (
+          <div className="absolute top-2 right-3 z-20 flex items-center gap-1">
+            <ThemeToggle />
+            <SettingsButton />
+          </div>
+        )}
         {showTrash ? (
           <TrashPanel onBack={() => onToggleTrash?.(false)} />
         ) : (

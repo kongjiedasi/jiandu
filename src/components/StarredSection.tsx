@@ -53,11 +53,11 @@ export default function StarredSection({ collapsed = false }: StarredSectionProp
   if (collapsed) return null;
 
   return (
-    <div className="shrink-0 border-b border-gray-200 bg-white">
+    <div className="shrink-0 border-b border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900">
       <button
         type="button"
         onClick={() => setExpanded((v) => !v)}
-        className="w-full flex items-center justify-between px-3 py-2 text-xs font-semibold tracking-wide uppercase text-gray-500 hover:text-indigo-600 transition-colors"
+        className="w-full flex items-center justify-between px-3 py-2 text-xs font-semibold tracking-wide uppercase text-gray-500 dark:text-neutral-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
       >
         <span className="flex items-center gap-1.5">
           <svg
@@ -69,13 +69,13 @@ export default function StarredSection({ collapsed = false }: StarredSectionProp
             <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.286 3.957a1 1 0 0 0 .95.69h4.162c.969 0 1.371 1.24.588 1.81l-3.367 2.446a1 1 0 0 0-.364 1.118l1.286 3.957c.3.922-.755 1.688-1.54 1.118l-3.366-2.446a1 1 0 0 0-1.176 0l-3.367 2.446c-.784.57-1.838-.196-1.539-1.118l1.286-3.957a1 1 0 0 0-.364-1.118L2.06 9.384c-.783-.57-.38-1.81.588-1.81h4.163a1 1 0 0 0 .95-.69l1.286-3.957Z" />
           </svg>
           收藏
-          <span className="text-gray-400 font-normal normal-case">
+          <span className="text-gray-400 dark:text-neutral-500 font-normal normal-case">
             ({starredDocuments.length})
           </span>
         </span>
         <svg
           className={[
-            'w-3 h-3 text-gray-400 transition-transform',
+            'w-3 h-3 text-gray-400 dark:text-neutral-500 transition-transform',
             expanded ? 'rotate-90' : '',
           ].join(' ')}
           fill="none"
@@ -90,7 +90,7 @@ export default function StarredSection({ collapsed = false }: StarredSectionProp
       {expanded && (
         <div className="pb-2 max-h-48 overflow-y-auto">
           {starredDocuments.length === 0 ? (
-            <div className="px-3 py-2 text-xs text-gray-400 text-center">未收藏文档</div>
+            <div className="px-3 py-2 text-xs text-gray-400 dark:text-neutral-500 text-center">未收藏文档</div>
           ) : (
             starredDocuments.map((doc) => {
               const isActive = activeDocument?.id === doc.id;
@@ -100,7 +100,7 @@ export default function StarredSection({ collapsed = false }: StarredSectionProp
                   onClick={() => void handleOpen(doc)}
                   className={[
                     'group flex items-center mx-2 px-2 py-1 rounded cursor-pointer gap-2',
-                    isActive ? 'bg-indigo-100 text-indigo-800' : 'text-gray-700 hover:bg-gray-100',
+                    isActive ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300' : 'text-gray-700 dark:text-neutral-300 hover:bg-gray-100 dark:hover:bg-neutral-800',
                   ].join(' ')}
                   title={doc.kb_name ? `${doc.kb_name} / ${doc.title}` : doc.title}
                 >

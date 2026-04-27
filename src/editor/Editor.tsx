@@ -421,8 +421,8 @@ export default function Editor() {
 
   return (
     <div
-      className={`flex flex-1 flex-col overflow-hidden bg-white transition-colors ${
-        isDragOver ? "ring-2 ring-inset ring-blue-300" : ""
+      className={`flex flex-1 flex-col overflow-hidden bg-white dark:bg-neutral-900 transition-colors ${
+        isDragOver ? "ring-2 ring-inset ring-blue-300 dark:ring-blue-700" : ""
       }`}
       onContextMenu={handleContextMenu}
       onDragOver={handleDragOver}
@@ -430,7 +430,7 @@ export default function Editor() {
       onDrop={handleDrop}
       onDragStart={handleDragStart}
     >
-      <div className="flex items-center justify-between border-b border-gray-200 bg-white px-3 py-1.5">
+      <div className="flex items-center justify-between border-b border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-3 py-1.5">
         <Toolbar editor={editor} />
         <div className="ml-2 flex-shrink-0">
           <SaveStatus
@@ -447,7 +447,7 @@ export default function Editor() {
             value={activeDocument?.title ?? ""}
             onChange={(e) => updateTitle(e.target.value)}
             placeholder="无标题"
-            className="w-full border-none bg-transparent text-3xl font-bold text-gray-900 outline-none placeholder:text-gray-300"
+            className="w-full border-none bg-transparent text-3xl font-bold text-gray-900 dark:text-neutral-100 outline-none placeholder:text-gray-300 dark:placeholder:text-neutral-600"
           />
         </div>
         <EditorContent editor={editor} className="h-full" />

@@ -164,22 +164,22 @@ export default function EditorContextMenu({
   return (
     <div
       ref={menuRef}
-      className="fixed z-50 bg-white border border-gray-200 rounded-md shadow-lg py-1 min-w-[140px]"
+      className="fixed z-50 bg-white dark:bg-neutral-800 border border-gray-200 dark:border-neutral-700 rounded-md shadow-lg py-1 min-w-[140px]"
       style={{ left: x, top: y }}
       onClick={(e) => e.stopPropagation()}
       onContextMenu={(e) => e.preventDefault()}
     >
       {items.map((item, index) =>
         item.separator ? (
-          <div key={`sep-${index}`} className="my-1 border-t border-gray-200" />
+          <div key={`sep-${index}`} className="my-1 border-t border-gray-200 dark:border-neutral-700" />
         ) : (
           <button
             key={item.label}
             className={[
               "w-full text-left px-3 py-1.5 text-sm",
               item.disabled
-                ? "text-gray-300 cursor-not-allowed"
-                : "text-gray-700 hover:bg-gray-100",
+                ? "text-gray-300 dark:text-neutral-600 cursor-not-allowed"
+                : "text-gray-700 dark:text-neutral-200 hover:bg-gray-100 dark:hover:bg-neutral-700",
             ].join(" ")}
             onClick={async () => {
               if (!item.disabled) {

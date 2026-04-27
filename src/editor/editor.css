@@ -107,6 +107,7 @@
 /* ============================== */
 .dark .editor-content {
   color: #e5e5e5; /* neutral-200 */
+  background-color: transparent;
 }
 
 /* 占位符 */
