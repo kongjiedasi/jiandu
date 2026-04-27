@@ -261,6 +261,84 @@ pub async fn purge_old_trashed(pool: &SqlitePool, days: i64) -> Result<(u64, u64
     Ok((doc_count, kb_count))
 }
 
+/// 切换文档收藏状态（仅限未软删除的文档）
+/// 返回切换后的新状态：true = 已收藏，false = 未收藏
+pub async fn toggle_star(pool: &SqlitePool, doc_id: &str) -> Result<bool, sqlx::Error> {
+    let result = sqlx::query(
+        r#"
+        UPDATE documents
+        SET is_starred = 1 - is_starred
+        WHERE id = ? AND deleted_at IS NULL
+        "#,
+    )
+    .bind(doc_id)
+    .execute(pool)
+    .await?;
+
+    if result.rows_affected() == 0 {
+        warn!(id = %doc_id, "toggle_star: 未找到目标文档或已删除");
+        return Err(sqlx::Error::RowNotFound);
+    }
+
+    let new_state: i64 = sqlx::query_scalar(
+        "SELECT is_starred FROM documents WHERE id = ?",
+    )
+    .bind(doc_id)
+    .fetch_one(pool)
+    .await?;
+
+    info!(id = %doc_id, starred = new_state != 0, "文档收藏状态已切换");
+    Ok(new_state != 0)
+}
+
+/// 列出已收藏文档摘要；如传 kb_id 则按知识库过滤，否则跨所有知识库
+pub async fn list_starred(
+    pool: &SqlitePool,
+    kb_id: Option<&str>,
+) -> Result<Vec<DocumentSummary>, sqlx::Error> {
+    let docs = if let Some(kb) = kb_id {
+        sqlx::query_as::<_, DocumentSummary>(
+            r#"
+            SELECT d.id, d.kb_id, d.title,
+                   d.is_starred, d.sort_order, d.deleted_at,
+                   d.created_at, d.updated_at,
+                   k.name AS kb_name
+            FROM documents d
+            JOIN knowledge_bases k ON d.kb_id = k.id
+            WHERE d.is_starred = 1
+              AND d.is_deleted = 0
+              AND d.deleted_at IS NULL
+              AND k.is_deleted = 0
+              AND d.kb_id = ?
+            ORDER BY d.updated_at DESC
+            "#,
+        )
+        .bind(kb)
+        .fetch_all(pool)
+        .await?
+    } else {
+        sqlx::query_as::<_, DocumentSummary>(
+            r#"
+            SELECT d.id, d.kb_id, d.title,
+                   d.is_starred, d.sort_order, d.deleted_at,
+                   d.created_at, d.updated_at,
+                   k.name AS kb_name
+            FROM documents d
+            JOIN knowledge_bases k ON d.kb_id = k.id
+            WHERE d.is_starred = 1
+              AND d.is_deleted = 0
+              AND d.deleted_at IS NULL
+              AND k.is_deleted = 0
+            ORDER BY d.updated_at DESC
+            "#,
+        )
+        .fetch_all(pool)
+        .await?
+    };
+
+    Ok(docs)
+}
+
 /// 硬删除单篇文档（仅限已软删除的文档）
 pub async fn permanently_delete_document(pool: &SqlitePool, id: &str) -> Result<(), sqlx::Error> {
     let result = sqlx::query(

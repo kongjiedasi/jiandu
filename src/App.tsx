@@ -35,7 +35,7 @@ function loadLayoutState(): Partial<LayoutState> | null {
 
 function AppContent() {
   const { state, dispatch } = useUIStore();
-  const { activeDocument, createDocument, openDocument } = useDocumentStore();
+  const { activeDocument, createDocument, openDocument, refreshStarred } = useDocumentStore();
   const { activeKbId, fetchKnowledgeBases, setActiveKb } = useNotebookStore();
   const [sidebar1Collapsed, setSidebar1Collapsed] = useState(false);
   const [sidebar2Collapsed, setSidebar2Collapsed] = useState(false);
@@ -81,6 +81,11 @@ function AppContent() {
 
     void restore();
   }, [fetchKnowledgeBases, setActiveKb, openDocument]);
+
+  // 启动后立即拉取一次收藏列表（跨知识库），后续切换知识库时由 DocumentListPanel 再刷新
+  useEffect(() => {
+    void refreshStarred();
+  }, [refreshStarred]);
 
   // 持久化布局状态
   useEffect(() => {

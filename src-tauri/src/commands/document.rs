@@ -173,3 +173,28 @@ pub async fn cmd_permanently_delete_document(
         .await
         .map_err(|e| e.to_string())
 }
+
+#[tauri::command]
+pub async fn cmd_toggle_star(
+    pool: State<'_, SqlitePool>,
+    doc_id: String,
+) -> Result<bool, String> {
+    let doc_id = doc_id.trim().to_string();
+    if doc_id.is_empty() {
+        return Err("文档 ID 不能为空".to_string());
+    }
+    svc::toggle_star(&pool, &doc_id)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn cmd_list_starred(
+    pool: State<'_, SqlitePool>,
+    kb_id: Option<String>,
+) -> Result<Vec<DocumentSummary>, String> {
+    let kb_id = kb_id.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+    svc::list_starred(&pool, kb_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())
+}

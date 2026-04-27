@@ -5,6 +5,7 @@ import { useNotebookStore } from '../stores/notebookStore';
 import { useDocumentStore } from '../stores/documentStore';
 import PromptModal from '../components/PromptModal';
 import ConfirmModal from '../components/ConfirmModal';
+import StarredSection from '../components/StarredSection';
 import type { DocumentSummary } from '../types';
 
 interface DocumentListPanelProps {
@@ -32,6 +33,8 @@ export default function DocumentListPanel({ collapsed = false, onToggleTrash }: 
     createDocument,
     deleteDocument,
     renameDocument,
+    refreshStarred,
+    toggleStar,
   } = useDocumentStore();
 
   const [plusMenuOpen, setPlusMenuOpen] = useState(false);
@@ -62,8 +65,10 @@ export default function DocumentListPanel({ collapsed = false, onToggleTrash }: 
           void state.openDocument(state.documents[0].id);
         }
       });
+      // 切换知识库时刷新「收藏」列表（跨知识库展示，便于快速访问）
+      void refreshStarred();
     }
-  }, [activeKbId, fetchDocuments]);
+  }, [activeKbId, fetchDocuments, refreshStarred]);
 
   useEffect(() => {
     if (!contextMenu) return;
@@ -197,10 +202,28 @@ export default function DocumentListPanel({ collapsed = false, onToggleTrash }: 
           startEditing(target.doc);
         } else if (action === 'delete') {
           await handleDelete(target.doc);
+        } else if (action === 'toggle-star') {
+          try {
+            await toggleStar(target.doc.id);
+          } catch (err) {
+            console.error('[DocumentListPanel] 切换收藏失败:', err);
+          }
         }
       }
     },
-    [contextMenu, startEditing, handleDelete]
+    [contextMenu, startEditing, handleDelete, toggleStar]
+  );
+
+  const handleToggleStar = useCallback(
+    async (e: React.MouseEvent, docId: string) => {
+      e.stopPropagation();
+      try {
+        await toggleStar(docId);
+      } catch (err) {
+        console.error('[DocumentListPanel] 切换收藏失败:', err);
+      }
+    },
+    [toggleStar]
   );
 
   if (collapsed) {
@@ -257,6 +280,9 @@ export default function DocumentListPanel({ collapsed = false, onToggleTrash }: 
         </div>
       </div>
 
+      {/* 收藏区（顶部快速访问） */}
+      <StarredSection collapsed={collapsed} />
+
       {/* 文档列表 */}
       <div className="flex-1 overflow-y-auto py-1">
         {!activeKbId && (
@@ -272,11 +298,12 @@ export default function DocumentListPanel({ collapsed = false, onToggleTrash }: 
         {documents.map((doc) => {
           const isActive = activeDocument?.id === doc.id;
           const isEditing = editingId === doc.id;
+          const isStarred = doc.is_starred !== 0;
           return (
             <div
               key={doc.id}
               className={[
-                'flex items-center px-3 py-1.5 mx-2 rounded cursor-pointer gap-2',
+                'group flex items-center px-3 py-1.5 mx-2 rounded cursor-pointer gap-2',
                 isActive ? 'bg-indigo-100 text-indigo-800' : 'text-gray-700 hover:bg-gray-200',
               ].join(' ')}
               onClick={() => void openDocument(doc.id)}
@@ -306,9 +333,37 @@ export default function DocumentListPanel({ collapsed = false, onToggleTrash }: 
                   onClick={(e) => e.stopPropagation()}
                 />
               ) : (
-                <span className="flex-1 truncate text-sm leading-5">
-                  {doc.title || '无标题'}
-                </span>
+                <>
+                  <span className="flex-1 truncate text-sm leading-5">
+                    {doc.title || '无标题'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={(e) => void handleToggleStar(e, doc.id)}
+                    className={[
+                      'shrink-0 transition-opacity',
+                      isStarred
+                        ? 'opacity-100 text-amber-400 hover:text-amber-600'
+                        : 'opacity-0 group-hover:opacity-100 text-gray-300 hover:text-amber-500',
+                    ].join(' ')}
+                    title={isStarred ? '取消收藏' : '加入收藏'}
+                  >
+                    <svg
+                      className="w-3.5 h-3.5"
+                      fill={isStarred ? 'currentColor' : 'none'}
+                      stroke="currentColor"
+                      strokeWidth={1.8}
+                      viewBox="0 0 20 20"
+                      aria-hidden="true"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.286 3.957a1 1 0 0 0 .95.69h4.162c.969 0 1.371 1.24.588 1.81l-3.367 2.446a1 1 0 0 0-.364 1.118l1.286 3.957c.3.922-.755 1.688-1.54 1.118l-3.366-2.446a1 1 0 0 0-1.176 0l-3.367 2.446c-.784.57-1.838-.196-1.539-1.118l1.286-3.957a1 1 0 0 0-.364-1.118L2.06 9.384c-.783-.57-.38-1.81.588-1.81h4.163a1 1 0 0 0 .95-.69l1.286-3.957Z"
+                      />
+                    </svg>
+                  </button>
+                </>
               )}
             </div>
           );
@@ -378,11 +433,14 @@ function ContextMenu({ x, y, target, onAction }: ContextMenuProps) {
 
   const items: MenuItem[] = (() => {
     switch (target.kind) {
-      case 'doc':
+      case 'doc': {
+        const starred = target.doc.is_starred !== 0;
         return [
+          { label: starred ? '取消收藏' : '加入收藏', action: 'toggle-star' },
           { label: '重命名', action: 'rename' },
           { label: '删除', action: 'delete', danger: true },
         ];
+      }
       case 'blank':
         return [];
       default:
