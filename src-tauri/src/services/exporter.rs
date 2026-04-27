@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
@@ -27,6 +28,24 @@ pub async fn export_document_to_md(
     doc_id: &str,
     output_path: &Path,
 ) -> Result<ExportSingleReport, String> {
+    let output_parent = output_path
+        .parent()
+        .ok_or_else(|| "output_path 没有父目录".to_string())?;
+    let target_attachments_dir = output_parent.join("attachments");
+    export_document_internal(pool, data_dir, doc_id, output_path, &target_attachments_dir).await
+}
+
+/// 内部共享：把单篇文档导出到 `output_md_path`，附件复制到 `attachments_dir`。
+///
+/// 与 `export_document_to_md` 的区别在于：调用方可以指定一个共享的 attachments 目录，
+/// 用于整本知识库导出场景下多篇文档共用同一附件目录。
+pub(crate) async fn export_document_internal(
+    pool: &SqlitePool,
+    data_dir: &Path,
+    doc_id: &str,
+    output_md_path: &Path,
+    attachments_dir: &Path,
+) -> Result<ExportSingleReport, String> {
     // 1. 取出未软删除的文档
     let row: Option<(String, String)> = sqlx::query_as(
         r#"
@@ -51,32 +70,29 @@ pub async fn export_document_to_md(
     let mut image_srcs: Vec<String> = Vec::new();
     collect_image_srcs(&tiptap, &mut image_srcs);
 
-    // 4. 准备目标 attachments 目录
-    let output_parent = output_path
-        .parent()
-        .ok_or_else(|| "output_path 没有父目录".to_string())?;
-    let target_attachments_dir = output_parent.join("attachments");
-
-    // 5. 把每个 image src 解析为：(源文件绝对路径, 文件名)
+    // 4. 把每个 image src 解析为：(源文件绝对路径, 文件名)
     //    然后复制文件并把 Tiptap JSON 中的 src 改写为 "attachments/{filename}"
     let mut copied: usize = 0;
     let mut filename_map: std::collections::HashMap<String, String> =
         std::collections::HashMap::new();
 
     for src in &image_srcs {
+        // 同一文档内同一 src 出现多次时，复用上一次的目标文件名
+        if filename_map.contains_key(src) {
+            continue;
+        }
         if let Some((abs_path, filename)) = resolve_image_src(src, data_dir) {
             // 准备目录
-            if let Err(e) = std::fs::create_dir_all(&target_attachments_dir) {
+            if let Err(e) = std::fs::create_dir_all(attachments_dir) {
                 warn!(
-                    path = %target_attachments_dir.display(),
+                    path = %attachments_dir.display(),
                     error = %e,
                     "创建目标 attachments 目录失败"
                 );
                 continue;
             }
-            // 处理文件名冲突：如果已经映射过同一 src，则复用；否则若同名文件已存在但内容不同，则加哈希前缀
-            let unique_filename = pick_unique_filename(&target_attachments_dir, &filename);
-            let dest = target_attachments_dir.join(&unique_filename);
+            let unique_filename = pick_unique_filename(attachments_dir, &filename);
+            let dest = attachments_dir.join(&unique_filename);
 
             match std::fs::copy(&abs_path, &dest) {
                 Ok(_) => {
@@ -102,11 +118,10 @@ pub async fn export_document_to_md(
         }
     }
 
-    // 6. 改写 Tiptap JSON 中所有 image 节点的 src
+    // 5. 改写 Tiptap JSON 中所有 image 节点的 src
     rewrite_image_srcs(&mut tiptap, &filename_map);
 
-    // 7. 转 Markdown
-    //    在最前面加上一级标题，便于查看
+    // 6. 转 Markdown
     let mut md = String::new();
     md.push_str(&format!("# {}\n\n", title));
     md.push_str(&tiptap_json_to_md(&tiptap));
@@ -114,24 +129,24 @@ pub async fn export_document_to_md(
         md.push('\n');
     }
 
-    // 8. 写出 .md 文件
-    if let Some(parent) = output_path.parent() {
+    // 7. 写出 .md 文件
+    if let Some(parent) = output_md_path.parent() {
         std::fs::create_dir_all(parent)
             .map_err(|e| format!("创建输出目录失败: {}", e))?;
     }
-    std::fs::write(output_path, md.as_bytes())
+    std::fs::write(output_md_path, md.as_bytes())
         .map_err(|e| format!("写入 Markdown 文件失败: {}", e))?;
 
     info!(
         doc_id = %doc_id,
         title = %title,
-        out = %output_path.display(),
+        out = %output_md_path.display(),
         attachments = copied,
         "单篇 Markdown 导出完成"
     );
 
     Ok(ExportSingleReport {
-        md_path: output_path.to_string_lossy().to_string(),
+        md_path: output_md_path.to_string_lossy().to_string(),
         attachment_count: copied,
     })
 }
@@ -719,4 +734,203 @@ fn collect_plain_text(node: &Value) -> String {
         }
     }
     out
+}
+
+// ============================================================
+// 整本知识库导出
+// ============================================================
+
+/// 整本知识库导出报告
+#[derive(Debug, Clone, Serialize)]
+pub struct ExportNotebookReport {
+    pub kb_id: String,
+    pub kb_name: String,
+    pub output_dir: PathBuf,
+    pub document_count: usize,
+    pub attachment_count: usize,
+    pub failures: Vec<ExportFailure>,
+}
+
+/// 单篇文档导出失败信息
+#[derive(Debug, Clone, Serialize)]
+pub struct ExportFailure {
+    pub document_id: String,
+    pub title: String,
+    pub error: String,
+}
+
+/// 把 title 转成可用作 Windows 文件名的安全字符串
+fn sanitize_filename(title: &str) -> String {
+    let trimmed = title.trim();
+    if trimmed.is_empty() {
+        return "untitled".to_string();
+    }
+    let mut buf = String::with_capacity(trimmed.len());
+    for ch in trimmed.chars() {
+        match ch {
+            '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*' => buf.push('_'),
+            c if (c as u32) < 0x20 => buf.push('_'),
+            c => buf.push(c),
+        }
+    }
+    // Windows 保留名（CON、PRN、AUX、NUL、COM1..COM9、LPT1..LPT9）：兜底加下划线
+    let upper = buf.to_uppercase();
+    let reserved = [
+        "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7",
+        "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+    ];
+    if reserved.contains(&upper.as_str()) {
+        buf.push('_');
+    }
+    // 末尾不允许是 '.' 或空格
+    while matches!(buf.chars().last(), Some('.') | Some(' ')) {
+        buf.pop();
+    }
+    if buf.is_empty() {
+        return "untitled".to_string();
+    }
+    // 限制长度，避免过长路径
+    if buf.chars().count() > 80 {
+        buf = buf.chars().take(80).collect();
+    }
+    buf
+}
+
+/// 整本知识库导出为 Markdown
+///
+/// - 在 `output_dir` 下平铺输出每篇文档的 .md 文件（同名冲突自动加序号）
+/// - 所有附件统一放在 `output_dir/attachments/`
+/// - 单篇失败不会中断整体流程，错误聚合到 `failures` 字段
+pub async fn export_notebook_to_md(
+    pool: &SqlitePool,
+    kb_id: &str,
+    output_dir: &Path,
+    data_dir: &Path,
+) -> Result<ExportNotebookReport, String> {
+    // 1. 校验知识库存在且未软删除
+    let kb_row: Option<(String,)> = sqlx::query_as(
+        r#"
+        SELECT name
+        FROM knowledge_bases
+        WHERE id = ? AND is_deleted = 0 AND deleted_at IS NULL
+        "#,
+    )
+    .bind(kb_id)
+    .fetch_optional(pool)
+    .await
+    .map_err(|e| format!("查询知识库失败: {}", e))?;
+
+    let kb_name = kb_row
+        .ok_or_else(|| format!("知识库不存在或已被移入回收站: {}", kb_id))?
+        .0;
+
+    // 2. 创建输出目录
+    std::fs::create_dir_all(output_dir)
+        .map_err(|e| format!("创建输出目录失败: {}", e))?;
+
+    let attachments_dir = output_dir.join("attachments");
+
+    info!(
+        kb_id = %kb_id,
+        kb_name = %kb_name,
+        output_dir = %output_dir.display(),
+        "开始整本知识库导出"
+    );
+
+    // 3. 取出该知识库下所有未软删除文档
+    let docs: Vec<(String, String)> = sqlx::query_as(
+        r#"
+        SELECT id, title
+        FROM documents
+        WHERE kb_id = ? AND is_deleted = 0 AND deleted_at IS NULL
+        ORDER BY sort_order ASC, created_at ASC
+        "#,
+    )
+    .bind(kb_id)
+    .fetch_all(pool)
+    .await
+    .map_err(|e| format!("查询文档列表失败: {}", e))?;
+
+    let mut document_count: usize = 0;
+    let mut failures: Vec<ExportFailure> = Vec::new();
+    let mut used_md_names: HashSet<String> = HashSet::new();
+    let mut total_attachments: usize = 0;
+
+    for (doc_id, title) in &docs {
+        // 选一个不冲突的 .md 文件名
+        let base = sanitize_filename(title);
+        let mut candidate = format!("{}.md", base);
+        if used_md_names.contains(&candidate) || output_dir.join(&candidate).exists() {
+            let mut i = 2u32;
+            loop {
+                let next = format!("{}_{}.md", base, i);
+                if !used_md_names.contains(&next) && !output_dir.join(&next).exists() {
+                    candidate = next;
+                    break;
+                }
+                i += 1;
+                if i > 9999 {
+                    candidate = format!("{}_{}.md", base, uuid::Uuid::new_v4());
+                    break;
+                }
+            }
+        }
+        used_md_names.insert(candidate.clone());
+
+        let md_path = output_dir.join(&candidate);
+
+        match export_document_internal(pool, data_dir, doc_id, &md_path, &attachments_dir).await {
+            Ok(rep) => {
+                document_count += 1;
+                total_attachments += rep.attachment_count;
+            }
+            Err(e) => {
+                warn!(
+                    doc_id = %doc_id,
+                    title = %title,
+                    error = %e,
+                    "整本导出：单篇失败，已记录到 failures"
+                );
+                failures.push(ExportFailure {
+                    document_id: doc_id.clone(),
+                    title: title.clone(),
+                    error: e,
+                });
+            }
+        }
+    }
+
+    // 4. 统计实际写入 attachments 目录的不同文件数（去重以文件名为准）
+    let attachment_count = if attachments_dir.exists() {
+        match std::fs::read_dir(&attachments_dir) {
+            Ok(rd) => rd.filter_map(|e| e.ok()).count(),
+            Err(e) => {
+                warn!(
+                    path = %attachments_dir.display(),
+                    error = %e,
+                    "读取 attachments 目录失败，使用累计值兜底"
+                );
+                total_attachments
+            }
+        }
+    } else {
+        0
+    };
+
+    info!(
+        kb_id = %kb_id,
+        document_count,
+        attachment_count,
+        failures = failures.len(),
+        "整本知识库导出完成"
+    );
+
+    Ok(ExportNotebookReport {
+        kb_id: kb_id.to_string(),
+        kb_name,
+        output_dir: output_dir.to_path_buf(),
+        document_count,
+        attachment_count,
+        failures,
+    })
 }

@@ -272,6 +272,7 @@ pub fn run() {
             commands::import::cmd_import_markdown_folder,
             // Export
             commands::exporter::cmd_export_document_md,
+            commands::exporter::cmd_export_notebook_md,
             // Window state
             commands::window::cmd_save_window_state,
             commands::window::cmd_load_window_state,
