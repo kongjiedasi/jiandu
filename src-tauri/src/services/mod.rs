@@ -1,1 +1,10 @@
+pub mod attachment;
+pub mod backup;
 pub mod data_dir;
+pub mod document;
+pub mod exporter;
+pub mod importer;
+pub mod kb_service;
+pub mod logging;
+pub mod search;
+pub mod snapshot;

@@ -14,11 +14,16 @@
       {
         "title": "鸟雀",
         "width": 1200,
-        "height": 800
+        "height": 800,
+        "devtools": false
       }
     ],
     "security": {
-      "csp": null
+      "csp": null,
+      "assetProtocol": {
+        "enable": true,
+        "scope": ["**"]
+      }
     }
   },
   "bundle": {

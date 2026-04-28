@@ -1,0 +1,5 @@
+feat: 合并 T5-01+T5-02 全局异常捕获与统一日志系统
+
+- ErrorBoundary 前端错误捕获
+- Rust panic hook + tracing 日志文件输出
+- 日志按天滚动，保留 30 天

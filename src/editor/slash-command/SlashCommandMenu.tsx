@@ -4,6 +4,8 @@ import {
   useEffect,
   useRef,
   useState,
+  useCallback,
+  memo,
 } from "react";
 import type { SuggestionKeyDownProps } from "@tiptap/suggestion";
 import type { SlashCommand } from "./commands";
@@ -36,39 +38,60 @@ const SlashCommandMenu = forwardRef<SlashCommandMenuHandle, SlashCommandMenuProp
       el?.scrollIntoView({ block: "nearest" });
     }, [selectedIndex]);
 
-    function selectItem(index: number) {
-      const item = items[index];
-      if (item) command(item);
-    }
-
-    useImperativeHandle(ref, () => ({
-      onKeyDown({ event }: SuggestionKeyDownProps): boolean {
-        if (event.key === "ArrowUp") {
-          setSelectedIndex((i) => (i - 1 + items.length) % Math.max(items.length, 1));
-          return true;
-        }
-        if (event.key === "ArrowDown") {
-          setSelectedIndex((i) => (i + 1) % Math.max(items.length, 1));
-          return true;
-        }
-        if (event.key === "Enter") {
-          selectItem(selectedIndex);
-          return true;
-        }
-        return false;
+    const selectItem = useCallback(
+      (index: number) => {
+        const item = items[index];
+        if (item) command(item);
       },
-    }));
+      [items, command]
+    );
+
+    useImperativeHandle(
+      ref,
+      () => ({
+        onKeyDown({ event }: SuggestionKeyDownProps): boolean {
+          if (event.key === "ArrowUp") {
+            setSelectedIndex((i) => (i - 1 + items.length) % Math.max(items.length, 1));
+            return true;
+          }
+          if (event.key === "ArrowDown") {
+            setSelectedIndex((i) => (i + 1) % Math.max(items.length, 1));
+            return true;
+          }
+          if (event.key === "Enter") {
+            const item = items[selectedIndex];
+            if (item) command(item);
+            return true;
+          }
+          return false;
+        },
+      }),
+      [items, command, selectedIndex]
+    );
+
+    const handleMouseEnter = useCallback((index: number) => {
+      setSelectedIndex(index);
+    }, []);
+
+    const handleMouseDown = useCallback(
+      (e: React.MouseEvent, index: number) => {
+        // 用 mousedown 而非 click，防止 blur 导致菜单先消失
+        e.preventDefault();
+        selectItem(index);
+      },
+      [selectItem]
+    );
 
     if (items.length === 0) {
       return (
-        <div className="w-56 rounded-lg border border-gray-200 bg-white px-3 py-2 shadow-lg">
-          <p className="text-sm text-gray-400">没有匹配的命令</p>
+        <div className="w-56 rounded-lg border border-gray-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 px-3 py-2 shadow-lg">
+          <p className="text-sm text-gray-400 dark:text-neutral-500">没有匹配的命令</p>
         </div>
       );
     }
 
     return (
-      <div className="w-56 rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
+      <div className="w-56 rounded-lg border border-gray-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 py-1 shadow-lg">
         <ul ref={listRef} className="max-h-72 overflow-y-auto">
           {items.map((item, index) => (
             <li key={item.id}>
@@ -77,18 +100,14 @@ const SlashCommandMenu = forwardRef<SlashCommandMenuHandle, SlashCommandMenuProp
                 className={[
                   "flex w-full flex-col px-3 py-2 text-left transition-colors",
                   index === selectedIndex
-                    ? "bg-indigo-50 text-indigo-700"
-                    : "text-gray-700 hover:bg-gray-50",
+                    ? "bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300"
+                    : "text-gray-700 dark:text-neutral-200 hover:bg-gray-50 dark:hover:bg-neutral-700",
                 ].join(" ")}
-                onMouseDown={(e) => {
-                  // 用 mousedown 而非 click，防止 blur 导致菜单先消失
-                  e.preventDefault();
-                  selectItem(index);
-                }}
-                onMouseEnter={() => setSelectedIndex(index)}
+                onMouseDown={(e) => handleMouseDown(e, index)}
+                onMouseEnter={() => handleMouseEnter(index)}
               >
                 <span className="text-sm font-medium">{item.label}</span>
-                <span className="text-xs text-gray-400">{item.description}</span>
+                <span className="text-xs text-gray-400 dark:text-neutral-500">{item.description}</span>
               </button>
             </li>
           ))}
@@ -99,4 +118,12 @@ const SlashCommandMenu = forwardRef<SlashCommandMenuHandle, SlashCommandMenuProp
 );
 
 SlashCommandMenu.displayName = "SlashCommandMenu";
-export default SlashCommandMenu;
+
+export default memo(SlashCommandMenu, (prev, next) => {
+  // 忽略 command 函数引用变化，仅比较数据和查询条件
+  return (
+    prev.query === next.query &&
+    prev.items.length === next.items.length &&
+    prev.items.every((item, i) => item.id === next.items[i]?.id)
+  );
+});
