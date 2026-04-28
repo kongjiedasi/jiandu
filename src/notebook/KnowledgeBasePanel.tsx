@@ -272,7 +272,7 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest 
       onContextMenu={(e) => handleContextMenu(e, { kind: 'blank' })}
     >
       {/* 顶部标题 + 搜索 */}
-      <div className="flex flex-col gap-2 px-3 py-2 border-b border-gray-200 shrink-0">
+      <div className="flex flex-col gap-2 px-3 py-2 border-b border-gray-200 dark:border-neutral-800 shrink-0">
         <div className="flex items-center justify-between">
           <span className="font-semibold text-gray-600 dark:text-neutral-400 text-xs tracking-wide uppercase">文档库</span>
         </div>
