@@ -934,3 +934,138 @@ pub async fn export_notebook_to_md(
         failures,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn test_tiptap_json_to_md_paragraph() {
+        let node = json!({
+            "type": "doc",
+            "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Hello world"}]}]
+        });
+        let md = tiptap_json_to_md(&node);
+        assert_eq!(md.trim(), "Hello world");
+    }
+
+    #[test]
+    fn test_tiptap_json_to_md_heading() {
+        let node = json!({
+            "type": "doc",
+            "content": [
+                {"type": "heading", "attrs": {"level": 1}, "content": [{"type": "text", "text": "Title"}]},
+                {"type": "heading", "attrs": {"level": 2}, "content": [{"type": "text", "text": "Subtitle"}]}
+            ]
+        });
+        let md = tiptap_json_to_md(&node);
+        assert!(md.contains("# Title"));
+        assert!(md.contains("## Subtitle"));
+    }
+
+    #[test]
+    fn test_tiptap_json_to_md_bold_italic() {
+        let node = json!({
+            "type": "doc",
+            "content": [{
+                "type": "paragraph",
+                "content": [
+                    {"type": "text", "text": "Bold", "marks": [{"type": "bold"}]},
+                    {"type": "text", "text": " and "},
+                    {"type": "text", "text": "italic", "marks": [{"type": "italic"}]}
+                ]
+            }]
+        });
+        let md = tiptap_json_to_md(&node);
+        assert!(md.contains("**Bold**"));
+        assert!(md.contains("*italic*"));
+    }
+
+    #[test]
+    fn test_tiptap_json_to_md_code_block() {
+        let node = json!({
+            "type": "doc",
+            "content": [{
+                "type": "codeBlock",
+                "content": [{"type": "text", "text": "console.log(1);"}]
+            }]
+        });
+        let md = tiptap_json_to_md(&node);
+        assert!(md.contains("```"));
+        assert!(md.contains("console.log(1);"));
+    }
+
+    #[test]
+    fn test_tiptap_json_to_md_blockquote() {
+        let node = json!({
+            "type": "doc",
+            "content": [{
+                "type": "blockquote",
+                "content": [{
+                    "type": "paragraph",
+                    "content": [{"type": "text", "text": "Quote"}]
+                }]
+            }]
+        });
+        let md = tiptap_json_to_md(&node);
+        assert!(md.contains("> Quote"));
+    }
+
+    #[test]
+    fn test_tiptap_json_to_md_bullet_list() {
+        let node = json!({
+            "type": "doc",
+            "content": [{
+                "type": "bulletList",
+                "content": [
+                    {"type": "listItem", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Item 1"}]}]},
+                    {"type": "listItem", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Item 2"}]}]}
+                ]
+            }]
+        });
+        let md = tiptap_json_to_md(&node);
+        assert!(md.contains("- Item 1"));
+        assert!(md.contains("- Item 2"));
+    }
+
+    #[test]
+    fn test_tiptap_json_to_md_ordered_list() {
+        let node = json!({
+            "type": "doc",
+            "content": [{
+                "type": "orderedList",
+                "content": [
+                    {"type": "listItem", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "First"}]}]},
+                    {"type": "listItem", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Second"}]}]}
+                ]
+            }]
+        });
+        let md = tiptap_json_to_md(&node);
+        assert!(md.contains("1. First"));
+        assert!(md.contains("2. Second"));
+    }
+
+    #[test]
+    fn test_tiptap_json_to_md_empty_doc() {
+        let node = json!({"type": "doc", "content": []});
+        let md = tiptap_json_to_md(&node);
+        assert_eq!(md.trim(), "");
+    }
+
+    #[test]
+    fn test_tiptap_json_to_md_inline_code() {
+        let node = json!({
+            "type": "doc",
+            "content": [{
+                "type": "paragraph",
+                "content": [
+                    {"type": "text", "text": "Use ", "marks": []},
+                    {"type": "text", "text": "fn main()", "marks": [{"type": "code"}]}
+                ]
+            }]
+        });
+        let md = tiptap_json_to_md(&node);
+        assert!(md.contains("`fn main()`"));
+    }
+}

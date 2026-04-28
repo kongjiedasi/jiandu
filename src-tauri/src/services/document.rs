@@ -356,3 +356,173 @@ pub async fn permanently_delete_document(pool: &SqlitePool, id: &str) -> Result<
     info!(id = %id, "文档已从回收站永久删除");
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sqlx::SqlitePool;
+    use crate::services::kb_service;
+
+    async fn create_test_pool() -> SqlitePool {
+        let pool = SqlitePool::connect("sqlite::memory:")
+            .await
+            .expect("内存数据库连接失败");
+        sqlx::migrate!("./migrations")
+            .run(&pool)
+            .await
+            .expect("数据库迁移失败");
+        pool
+    }
+
+    #[tokio::test]
+    async fn test_create_and_get_document() {
+        let pool = create_test_pool().await;
+        let kb = kb_service::create_knowledge_base(&pool, "测试库")
+            .await
+            .expect("创建知识库失败");
+
+        let doc = create_document(&pool, &kb.id, "测试文档")
+            .await
+            .expect("创建文档失败");
+        assert_eq!(doc.title, "测试文档");
+        assert_eq!(doc.kb_id, kb.id);
+        assert_eq!(doc.is_deleted, 0);
+
+        let fetched = get_document(&pool, &doc.id)
+            .await
+            .expect("获取文档失败")
+            .expect("文档不存在");
+        assert_eq!(fetched.title, "测试文档");
+    }
+
+    #[tokio::test]
+    async fn test_list_documents() {
+        let pool = create_test_pool().await;
+        let kb = kb_service::create_knowledge_base(&pool, "测试库")
+            .await
+            .expect("创建知识库失败");
+
+        create_document(&pool, &kb.id, "文档1")
+            .await
+            .expect("创建失败");
+        create_document(&pool, &kb.id, "文档2")
+            .await
+            .expect("创建失败");
+
+        let list = list_documents(&pool, &kb.id)
+            .await
+            .expect("列表查询失败");
+        assert_eq!(list.len(), 2);
+    }
+
+    #[tokio::test]
+    async fn test_save_document() {
+        let pool = create_test_pool().await;
+        let kb = kb_service::create_knowledge_base(&pool, "测试库")
+            .await
+            .expect("创建知识库失败");
+        let doc = create_document(&pool, &kb.id, "原文档")
+            .await
+            .expect("创建失败");
+
+        let new_content = r#"{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Hello"}]}]}"#;
+        save_document(&pool, &doc.id, "新标题", new_content)
+            .await
+            .expect("保存失败");
+
+        let fetched = get_document(&pool, &doc.id)
+            .await
+            .expect("获取失败")
+            .expect("文档不存在");
+        assert_eq!(fetched.title, "新标题");
+        assert_eq!(fetched.content_json, new_content);
+    }
+
+    #[tokio::test]
+    async fn test_soft_delete_and_restore_document() {
+        let pool = create_test_pool().await;
+        let kb = kb_service::create_knowledge_base(&pool, "测试库")
+            .await
+            .expect("创建知识库失败");
+        let doc = create_document(&pool, &kb.id, "待删除")
+            .await
+            .expect("创建失败");
+
+        soft_delete_document(&pool, &doc.id)
+            .await
+            .expect("删除失败");
+
+        let list = list_documents(&pool, &kb.id)
+            .await
+            .expect("列表查询失败");
+        assert!(list.is_empty());
+
+        let trashed = list_trashed_documents(&pool)
+            .await
+            .expect("回收站查询失败");
+        assert_eq!(trashed.len(), 1);
+
+        restore_document(&pool, &doc.id)
+            .await
+            .expect("恢复失败");
+
+        let list = list_documents(&pool, &kb.id)
+            .await
+            .expect("列表查询失败");
+        assert_eq!(list.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn test_permanently_delete_document() {
+        let pool = create_test_pool().await;
+        let kb = kb_service::create_knowledge_base(&pool, "测试库")
+            .await
+            .expect("创建知识库失败");
+        let doc = create_document(&pool, &kb.id, "永久删除")
+            .await
+            .expect("创建失败");
+
+        soft_delete_document(&pool, &doc.id)
+            .await
+            .expect("删除失败");
+
+        permanently_delete_document(&pool, &doc.id)
+            .await
+            .expect("永久删除失败");
+
+        let trashed = list_trashed_documents(&pool)
+            .await
+            .expect("回收站查询失败");
+        assert!(trashed.is_empty());
+    }
+
+    #[tokio::test]
+    async fn test_toggle_star() {
+        let pool = create_test_pool().await;
+        let kb = kb_service::create_knowledge_base(&pool, "测试库")
+            .await
+            .expect("创建知识库失败");
+        let doc = create_document(&pool, &kb.id, "收藏测试")
+            .await
+            .expect("创建失败");
+
+        let starred = toggle_star(&pool, &doc.id)
+            .await
+            .expect("收藏失败");
+        assert!(starred);
+
+        let starred = toggle_star(&pool, &doc.id)
+            .await
+            .expect("取消收藏失败");
+        assert!(!starred);
+    }
+
+    #[tokio::test]
+    async fn test_get_nonexistent_document() {
+        let pool = create_test_pool().await;
+        let result = get_document(&pool, "nonexistent-id")
+            .await
+            .expect("查询失败");
+        assert!(result.is_none());
+    }
+}

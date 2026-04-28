@@ -95,7 +95,7 @@ fn pop_and_append(stack: &mut Vec<Value>) {
 }
 
 /// Markdown 转 Tiptap JSON
-fn markdown_to_tiptap(md: &str) -> Value {
+pub(crate) fn markdown_to_tiptap(md: &str) -> Value {
     let opts = Options::all();
     let parser = Parser::new_ext(md, opts);
 
@@ -408,4 +408,100 @@ pub async fn import_markdown_folder(
     );
 
     Ok(report)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_markdown_to_tiptap_paragraph() {
+        let md = "Hello world";
+        let val = markdown_to_tiptap(md);
+        assert_eq!(val["type"], "doc");
+        let content = val["content"].as_array().unwrap();
+        assert_eq!(content[0]["type"], "paragraph");
+        let text = content[0]["content"][0]["text"].as_str().unwrap();
+        assert_eq!(text, "Hello world");
+    }
+
+    #[test]
+    fn test_markdown_to_tiptap_heading() {
+        let md = "# Title\n\n## Subtitle";
+        let val = markdown_to_tiptap(md);
+        let content = val["content"].as_array().unwrap();
+        assert_eq!(content[0]["type"], "heading");
+        assert_eq!(content[0]["attrs"]["level"], 1);
+        assert_eq!(content[1]["type"], "heading");
+        assert_eq!(content[1]["attrs"]["level"], 2);
+    }
+
+    #[test]
+    fn test_markdown_to_tiptap_bold() {
+        let md = "**bold text**";
+        let val = markdown_to_tiptap(md);
+        let content = val["content"].as_array().unwrap();
+        let marks = content[0]["content"][0]["marks"].as_array().unwrap();
+        assert_eq!(marks[0]["type"], "bold");
+    }
+
+    #[test]
+    fn test_markdown_to_tiptap_italic() {
+        let md = "*italic text*";
+        let val = markdown_to_tiptap(md);
+        let content = val["content"].as_array().unwrap();
+        let marks = content[0]["content"][0]["marks"].as_array().unwrap();
+        assert_eq!(marks[0]["type"], "italic");
+    }
+
+    #[test]
+    fn test_markdown_to_tiptap_code_block() {
+        let md = "```\ncode here\n```";
+        let val = markdown_to_tiptap(md);
+        let content = val["content"].as_array().unwrap();
+        assert_eq!(content[0]["type"], "codeBlock");
+    }
+
+    #[test]
+    fn test_markdown_to_tiptap_blockquote() {
+        let md = "> quote";
+        let val = markdown_to_tiptap(md);
+        let content = val["content"].as_array().unwrap();
+        assert_eq!(content[0]["type"], "blockquote");
+    }
+
+    #[test]
+    fn test_markdown_to_tiptap_bullet_list() {
+        let md = "- Item 1\n- Item 2";
+        let val = markdown_to_tiptap(md);
+        let content = val["content"].as_array().unwrap();
+        assert_eq!(content[0]["type"], "bulletList");
+        let items = content[0]["content"].as_array().unwrap();
+        assert_eq!(items.len(), 2);
+    }
+
+    #[test]
+    fn test_markdown_to_tiptap_ordered_list() {
+        let md = "1. First\n2. Second";
+        let val = markdown_to_tiptap(md);
+        let content = val["content"].as_array().unwrap();
+        assert_eq!(content[0]["type"], "orderedList");
+    }
+
+    #[test]
+    fn test_markdown_to_tiptap_inline_code() {
+        let md = "Use `fn main()`";
+        let val = markdown_to_tiptap(md);
+        let content = val["content"].as_array().unwrap();
+        let marks = content[0]["content"][1]["marks"].as_array().unwrap();
+        assert_eq!(marks[0]["type"], "code");
+    }
+
+    #[test]
+    fn test_markdown_to_tiptap_empty() {
+        let md = "";
+        let val = markdown_to_tiptap(md);
+        let content = val["content"].as_array().unwrap();
+        assert!(content.is_empty());
+    }
 }
