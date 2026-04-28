@@ -162,7 +162,7 @@ export default function Layout({
 
   return (
     <div className="flex h-screen overflow-hidden bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100">
-      {/* 第一栏：知识库栏 */}
+      {/* 第一栏：文档库栏 */}
       <aside
         className="flex flex-shrink-0 flex-col bg-gray-100 dark:bg-neutral-900 border-r border-gray-200 dark:border-neutral-800 transition-[width] duration-200"
         style={{ width: s1Width }}

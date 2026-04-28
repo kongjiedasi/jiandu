@@ -15,7 +15,7 @@ pub async fn cmd_create_document(
 ) -> Result<Document, String> {
     let kb_id = kb_id.trim().to_string();
     if kb_id.is_empty() {
-        return Err("知识库 ID 不能为空".to_string());
+        return Err("文档库 ID 不能为空".to_string());
     }
     let title = title.trim().to_string();
     if title.is_empty() {
@@ -50,7 +50,7 @@ pub async fn cmd_list_documents(
 ) -> Result<Vec<DocumentSummary>, String> {
     let kb_id = kb_id.trim().to_string();
     if kb_id.is_empty() {
-        return Err("知识库 ID 不能为空".to_string());
+        return Err("文档库 ID 不能为空".to_string());
     }
     svc::list_documents(&pool, &kb_id)
         .await

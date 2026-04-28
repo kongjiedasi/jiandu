@@ -66,7 +66,7 @@
 鸟雀/
 ├── src/                      # 前端代码（按功能模块）
 │   ├── editor/               # Tiptap 配置、Slash 命令、工具栏、自定义扩展
-│   ├── notebook/             # 三栏布局组件（知识库列表、文档列表、面板展开/收起交互）
+│   ├── notebook/             # 三栏布局组件（文档库列表、文档列表、面板展开/收起交互）
 │   ├── search/               # 全文搜索 UI、搜索状态、结果高亮
 │   ├── components/           # 通用 UI 组件（Button、Modal、Layout、Toast 等）
 │   ├── hooks/                # 通用 React Hooks
@@ -111,7 +111,7 @@
   documents (id, kb_id, title, content_json, content_text, is_deleted, deleted_at, created_at, updated_at)
   attachments (id, hash, filename, mime, size, created_at)
   ```
-- 使用外键约束维护文档-知识库的层级关系。
+- 使用外键约束维护文档-文档库的层级关系。
 - 全文搜索通过 SQLite FTS5 扩展实现（`documents_fts` 虚拟表）。
 
 ### 4.4 导出 Markdown 规范

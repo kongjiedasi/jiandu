@@ -18,10 +18,10 @@ pub async fn cmd_create_kb(
 ) -> Result<KnowledgeBase, String> {
     let name = name.trim().to_string();
     if name.is_empty() {
-        return Err("知识库名称不能为空".to_string());
+        return Err("文档库名称不能为空".to_string());
     }
     if name.len() > 100 {
-        return Err("知识库名称不能超过 100 个字符".to_string());
+        return Err("文档库名称不能超过 100 个字符".to_string());
     }
     svc::create_knowledge_base(&pool, &name)
         .await
@@ -45,14 +45,14 @@ pub async fn cmd_rename_kb(
 ) -> Result<(), String> {
     let id = id.trim().to_string();
     if id.is_empty() {
-        return Err("知识库 ID 不能为空".to_string());
+        return Err("文档库 ID 不能为空".to_string());
     }
     let name = name.trim().to_string();
     if name.is_empty() {
-        return Err("知识库名称不能为空".to_string());
+        return Err("文档库名称不能为空".to_string());
     }
     if name.len() > 100 {
-        return Err("知识库名称不能超过 100 个字符".to_string());
+        return Err("文档库名称不能超过 100 个字符".to_string());
     }
     svc::rename_knowledge_base(&pool, &id, &name)
         .await
@@ -66,7 +66,7 @@ pub async fn cmd_delete_kb(
 ) -> Result<(), String> {
     let id = id.trim().to_string();
     if id.is_empty() {
-        return Err("知识库 ID 不能为空".to_string());
+        return Err("文档库 ID 不能为空".to_string());
     }
     svc::delete_knowledge_base(&pool, &id)
         .await
@@ -80,7 +80,7 @@ pub async fn cmd_restore_kb(
 ) -> Result<(), String> {
     let id = id.trim().to_string();
     if id.is_empty() {
-        return Err("知识库 ID 不能为空".to_string());
+        return Err("文档库 ID 不能为空".to_string());
     }
     svc::restore_knowledge_base(&pool, &id)
         .await
@@ -103,7 +103,7 @@ pub async fn cmd_permanently_delete_kb(
 ) -> Result<(), String> {
     let id = id.trim().to_string();
     if id.is_empty() {
-        return Err("知识库 ID 不能为空".to_string());
+        return Err("文档库 ID 不能为空".to_string());
     }
     svc::permanently_delete_knowledge_base(&pool, &id)
         .await

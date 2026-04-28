@@ -17,7 +17,7 @@ export default function EmptyState({ onCreateDoc }: EmptyStateProps) {
         还没有文档
       </h2>
       <p className="mb-8 text-center text-gray-400 dark:text-neutral-500">
-        从左侧选择知识库，或点击下方按钮新建一篇
+        从左侧选择文档库，或点击下方按钮新建一篇
       </p>
 
       {/* 新建文档按钮 */}

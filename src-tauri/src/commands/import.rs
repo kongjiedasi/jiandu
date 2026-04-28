@@ -20,7 +20,7 @@ pub async fn cmd_import_markdown_folder(
 
     let kb_id = kb_id.trim().to_string();
     if kb_id.is_empty() {
-        return Err("知识库 ID 不能为空".to_string());
+        return Err("文档库 ID 不能为空".to_string());
     }
 
     let folder = Path::new(&folder_path);

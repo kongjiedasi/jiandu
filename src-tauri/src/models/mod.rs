@@ -26,7 +26,7 @@ pub struct DocumentSummary {
     pub deleted_at: Option<String>,
     pub created_at: String,
     pub updated_at: String,
-    /// 知识库名称（回收站视图使用，通过 JOIN 填充）
+    /// 文档库名称（回收站视图使用，通过 JOIN 填充）
     pub kb_name: Option<String>,
 }
 

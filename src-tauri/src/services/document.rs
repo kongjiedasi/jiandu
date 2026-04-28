@@ -74,7 +74,7 @@ pub async fn get_document(
     Ok(doc)
 }
 
-/// 列出指定知识库下的文档摘要（不含 content_json）
+/// 列出指定文档库下的文档摘要（不含 content_json）
 pub async fn list_documents(
     pool: &SqlitePool,
     kb_id: &str,
@@ -219,8 +219,8 @@ pub async fn reorder_documents(pool: &SqlitePool, items: &[(String, i64)]) -> Re
     Ok(())
 }
 
-/// 清理超过 N 天的软删除项目（文档 + 知识库）
-/// 返回 (清理文档数量, 清理知识库数量)
+/// 清理超过 N 天的软删除项目（文档 + 文档库）
+/// 返回 (清理文档数量, 清理文档库数量)
 pub async fn purge_old_trashed(pool: &SqlitePool, days: i64) -> Result<(u64, u64), sqlx::Error> {
     let threshold = (chrono::Utc::now() - chrono::TimeDelta::days(days)).to_rfc3339();
 
@@ -241,7 +241,7 @@ pub async fn purge_old_trashed(pool: &SqlitePool, days: i64) -> Result<(u64, u64
         tracing::info!(days = days, count = doc_count, "已清理过期回收站文档");
     }
 
-    // 再清理过期知识库（外键 CASCADE 会自动删除其下所有文档）
+    // 再清理过期文档库（外键 CASCADE 会自动删除其下所有文档）
     let kb_result = sqlx::query(
         r#"
         DELETE FROM knowledge_bases
@@ -255,7 +255,7 @@ pub async fn purge_old_trashed(pool: &SqlitePool, days: i64) -> Result<(u64, u64
 
     let kb_count = kb_result.rows_affected();
     if kb_count > 0 {
-        tracing::info!(days = days, count = kb_count, "已清理过期回收站知识库");
+        tracing::info!(days = days, count = kb_count, "已清理过期回收站文档库");
     }
 
     Ok((doc_count, kb_count))
@@ -291,7 +291,7 @@ pub async fn toggle_star(pool: &SqlitePool, doc_id: &str) -> Result<bool, sqlx::
     Ok(new_state != 0)
 }
 
-/// 列出已收藏文档摘要；如传 kb_id 则按知识库过滤，否则跨所有知识库
+/// 列出已收藏文档摘要；如传 kb_id 则按文档库过滤，否则跨所有文档库
 pub async fn list_starred(
     pool: &SqlitePool,
     kb_id: Option<&str>,
@@ -379,7 +379,7 @@ mod tests {
         let pool = create_test_pool().await;
         let kb = kb_service::create_knowledge_base(&pool, "测试库")
             .await
-            .expect("创建知识库失败");
+            .expect("创建文档库失败");
 
         let doc = create_document(&pool, &kb.id, "测试文档")
             .await
@@ -400,7 +400,7 @@ mod tests {
         let pool = create_test_pool().await;
         let kb = kb_service::create_knowledge_base(&pool, "测试库")
             .await
-            .expect("创建知识库失败");
+            .expect("创建文档库失败");
 
         create_document(&pool, &kb.id, "文档1")
             .await
@@ -420,7 +420,7 @@ mod tests {
         let pool = create_test_pool().await;
         let kb = kb_service::create_knowledge_base(&pool, "测试库")
             .await
-            .expect("创建知识库失败");
+            .expect("创建文档库失败");
         let doc = create_document(&pool, &kb.id, "原文档")
             .await
             .expect("创建失败");
@@ -443,7 +443,7 @@ mod tests {
         let pool = create_test_pool().await;
         let kb = kb_service::create_knowledge_base(&pool, "测试库")
             .await
-            .expect("创建知识库失败");
+            .expect("创建文档库失败");
         let doc = create_document(&pool, &kb.id, "待删除")
             .await
             .expect("创建失败");
@@ -477,7 +477,7 @@ mod tests {
         let pool = create_test_pool().await;
         let kb = kb_service::create_knowledge_base(&pool, "测试库")
             .await
-            .expect("创建知识库失败");
+            .expect("创建文档库失败");
         let doc = create_document(&pool, &kb.id, "永久删除")
             .await
             .expect("创建失败");
@@ -501,7 +501,7 @@ mod tests {
         let pool = create_test_pool().await;
         let kb = kb_service::create_knowledge_base(&pool, "测试库")
             .await
-            .expect("创建知识库失败");
+            .expect("创建文档库失败");
         let doc = create_document(&pool, &kb.id, "收藏测试")
             .await
             .expect("创建失败");

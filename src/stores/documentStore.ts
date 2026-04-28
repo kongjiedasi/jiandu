@@ -10,7 +10,7 @@ interface DocumentState {
   isDirty: boolean;
   /** 回收站中的文档列表 */
   trashedDocuments: DocumentSummary[];
-  /** 已收藏文档（可跨知识库或限定 kbId，由 refreshStarred 决定） */
+  /** 已收藏文档（可跨文档库或限定 kbId，由 refreshStarred 决定） */
   starredDocuments: DocumentSummary[];
   /** 从搜索面板点击打开文档时，携带的待定位关键词 */
   pendingSearchKeyword: string | null;
@@ -31,7 +31,7 @@ interface DocumentState {
   fetchTrashedDocuments: () => Promise<void>;
   restoreDocument: (id: string) => Promise<void>;
   permanentlyDeleteDocument: (id: string) => Promise<void>;
-  /** 刷新已收藏文档列表；不传 kbId 则跨所有知识库 */
+  /** 刷新已收藏文档列表；不传 kbId 则跨所有文档库 */
   refreshStarred: (kbId?: string) => Promise<void>;
   /** 切换文档收藏状态（乐观更新 documents / activeDocument / starredDocuments） */
   toggleStar: (docId: string) => Promise<void>;
@@ -203,7 +203,7 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
       set((state) => ({
         trashedDocuments: state.trashedDocuments.filter((d) => d.id !== id),
       }));
-      // 恢复后刷新当前知识库文档列表，使用户能立即看到恢复的文档
+      // 恢复后刷新当前文档库文档列表，使用户能立即看到恢复的文档
       const { activeKbId } = await import('./notebookStore').then((m) => m.useNotebookStore.getState());
       if (activeKbId) {
         const documents = await invoke<DocumentSummary[]>('cmd_list_documents', { kbId: activeKbId });

@@ -58,16 +58,16 @@ export default function DocumentListPanel({ collapsed = false, onToggleTrash }: 
         const state = useDocumentStore.getState();
         const currentDoc = state.activeDocument;
         if (state.documents.length === 0) {
-          // 新知识库没有文档，清空编辑区域显示空态
+          // 新文档库没有文档，清空编辑区域显示空态
           state.clearActiveDocument();
           return;
         }
-        // 切换知识库后，若当前无打开文档或文档不属于该知识库，自动打开第一个
+        // 切换文档库后，若当前无打开文档或文档不属于该文档库，自动打开第一个
         if (!currentDoc || currentDoc.kb_id !== activeKbId) {
           void state.openDocument(state.documents[0].id);
         }
       });
-      // 切换知识库时刷新「收藏」列表（跨知识库展示，便于快速访问）
+      // 切换文档库时刷新「收藏」列表（跨文档库展示，便于快速访问）
       void refreshStarred();
     }
   }, [activeKbId, fetchDocuments, refreshStarred]);
@@ -246,7 +246,7 @@ export default function DocumentListPanel({ collapsed = false, onToggleTrash }: 
       {/* 顶部标题 + 新建按钮 */}
       <div className="flex items-center justify-between px-3 py-2 border-b border-gray-200 dark:border-neutral-800 shrink-0 bg-white dark:bg-neutral-900">
         <span className="font-semibold text-gray-700 dark:text-neutral-200 text-sm truncate">
-          {currentKb?.name ?? '知识库'}
+          {currentKb?.name ?? '文档库'}
         </span>
         <div className="flex items-center gap-1">
           <div className="relative">
@@ -291,7 +291,7 @@ export default function DocumentListPanel({ collapsed = false, onToggleTrash }: 
       <div className="flex-1 overflow-y-auto py-1">
         {!activeKbId && (
           <div className="px-3 py-4 text-xs text-gray-400 dark:text-neutral-500 text-center">
-            请先选择一个知识库
+            请先选择一个文档库
           </div>
         )}
         {activeKbId && documents.length === 0 && (

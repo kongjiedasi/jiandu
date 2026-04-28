@@ -71,7 +71,7 @@ function AppContent() {
           setActiveKb(saved.lastKbId);
         }
       }
-      // 延迟 150ms 恢复文档，避免与知识库列表加载并发争抢主线程
+      // 延迟 150ms 恢复文档，避免与文档库列表加载并发争抢主线程
       if (saved.lastDocId) {
         setTimeout(() => {
           void openDocument(saved.lastDocId!).catch(() => {
@@ -84,7 +84,7 @@ function AppContent() {
     void restore();
   }, [fetchKnowledgeBases, setActiveKb, openDocument]);
 
-  // 启动后立即拉取一次收藏列表（跨知识库），后续切换知识库时由 DocumentListPanel 再刷新
+  // 启动后立即拉取一次收藏列表（跨文档库），后续切换文档库时由 DocumentListPanel 再刷新
   useEffect(() => {
     void refreshStarred();
   }, [refreshStarred]);

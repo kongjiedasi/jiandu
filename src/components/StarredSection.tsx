@@ -11,7 +11,7 @@ interface StarredSectionProps {
 /**
  * 顶部「收藏」折叠区域：
  * - 列出 starredDocuments
- * - 点击文档 → 切换至所属知识库并打开
+ * - 点击文档 → 切换至所属文档库并打开
  * - 星标按钮 → 取消收藏
  */
 export default function StarredSection({ collapsed = false }: StarredSectionProps) {
@@ -25,7 +25,7 @@ export default function StarredSection({ collapsed = false }: StarredSectionProp
 
   const handleOpen = useCallback(
     async (doc: DocumentSummary) => {
-      // 若文档不属于当前知识库，先切换知识库（DocumentListPanel 的 effect 会自动 fetch）
+      // 若文档不属于当前文档库，先切换文档库（DocumentListPanel 的 effect 会自动 fetch）
       if (doc.kb_id !== activeKbId) {
         setActiveKb(doc.kb_id);
       }

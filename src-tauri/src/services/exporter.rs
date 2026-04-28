@@ -38,7 +38,7 @@ pub async fn export_document_to_md(
 /// 内部共享：把单篇文档导出到 `output_md_path`，附件复制到 `attachments_dir`。
 ///
 /// 与 `export_document_to_md` 的区别在于：调用方可以指定一个共享的 attachments 目录，
-/// 用于整本知识库导出场景下多篇文档共用同一附件目录。
+/// 用于整本文档库导出场景下多篇文档共用同一附件目录。
 pub(crate) async fn export_document_internal(
     pool: &SqlitePool,
     data_dir: &Path,
@@ -737,10 +737,10 @@ fn collect_plain_text(node: &Value) -> String {
 }
 
 // ============================================================
-// 整本知识库导出
+// 整本文档库导出
 // ============================================================
 
-/// 整本知识库导出报告
+/// 整本文档库导出报告
 #[derive(Debug, Clone, Serialize)]
 pub struct ExportNotebookReport {
     pub kb_id: String,
@@ -796,7 +796,7 @@ fn sanitize_filename(title: &str) -> String {
     buf
 }
 
-/// 整本知识库导出为 Markdown
+/// 整本文档库导出为 Markdown
 ///
 /// - 在 `output_dir` 下平铺输出每篇文档的 .md 文件（同名冲突自动加序号）
 /// - 所有附件统一放在 `output_dir/attachments/`
@@ -807,7 +807,7 @@ pub async fn export_notebook_to_md(
     output_dir: &Path,
     data_dir: &Path,
 ) -> Result<ExportNotebookReport, String> {
-    // 1. 校验知识库存在且未软删除
+    // 1. 校验文档库存在且未软删除
     let kb_row: Option<(String,)> = sqlx::query_as(
         r#"
         SELECT name
@@ -818,10 +818,10 @@ pub async fn export_notebook_to_md(
     .bind(kb_id)
     .fetch_optional(pool)
     .await
-    .map_err(|e| format!("查询知识库失败: {}", e))?;
+    .map_err(|e| format!("查询文档库失败: {}", e))?;
 
     let kb_name = kb_row
-        .ok_or_else(|| format!("知识库不存在或已被移入回收站: {}", kb_id))?
+        .ok_or_else(|| format!("文档库不存在或已被移入回收站: {}", kb_id))?
         .0;
 
     // 2. 创建输出目录
@@ -834,10 +834,10 @@ pub async fn export_notebook_to_md(
         kb_id = %kb_id,
         kb_name = %kb_name,
         output_dir = %output_dir.display(),
-        "开始整本知识库导出"
+        "开始整本文档库导出"
     );
 
-    // 3. 取出该知识库下所有未软删除文档
+    // 3. 取出该文档库下所有未软删除文档
     let docs: Vec<(String, String)> = sqlx::query_as(
         r#"
         SELECT id, title
@@ -922,7 +922,7 @@ pub async fn export_notebook_to_md(
         document_count,
         attachment_count,
         failures = failures.len(),
-        "整本知识库导出完成"
+        "整本文档库导出完成"
     );
 
     Ok(ExportNotebookReport {

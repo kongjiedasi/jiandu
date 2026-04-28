@@ -142,7 +142,7 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest 
         await createKnowledgeBase(name.trim());
         await fetchKnowledgeBases();
       } catch (err) {
-        console.error('[KnowledgeBasePanel] 新建知识库失败:', err);
+        console.error('[KnowledgeBasePanel] 新建文档库失败:', err);
       }
     },
     [createKnowledgeBase, fetchKnowledgeBases]
@@ -166,7 +166,7 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest 
     try {
       await deleteKnowledgeBase(confirmTarget.id);
     } catch (err) {
-      console.error('[KnowledgeBasePanel] 删除知识库失败:', err);
+      console.error('[KnowledgeBasePanel] 删除文档库失败:', err);
     }
     setConfirmTarget(null);
   }, [confirmTarget, deleteKnowledgeBase]);
@@ -239,7 +239,7 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest 
           <button
             onClick={handleCreate}
             className="w-10 h-10 rounded-lg flex items-center justify-center cursor-pointer text-gray-400 hover:bg-gray-200 hover:text-indigo-600 dark:text-neutral-500 dark:hover:bg-neutral-700 dark:hover:text-indigo-400 transition-colors text-xl"
-            title="新建知识库"
+            title="新建文档库"
           >
             +
           </button>
@@ -256,9 +256,9 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest 
 
         <PromptModal
           isOpen={kbPromptOpen}
-          title="新建知识库"
-          placeholder="知识库名称"
-          defaultValue="新建知识库"
+          title="新建文档库"
+          placeholder="文档库名称"
+          defaultValue="新建文档库"
           onConfirm={handleConfirmCreate}
           onCancel={() => setKbPromptOpen(false)}
         />
@@ -274,7 +274,7 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest 
       {/* 顶部标题 + 搜索 */}
       <div className="flex flex-col gap-2 px-3 py-2 border-b border-gray-200 shrink-0">
         <div className="flex items-center justify-between">
-          <span className="font-semibold text-gray-600 dark:text-neutral-400 text-xs tracking-wide uppercase">知识库</span>
+          <span className="font-semibold text-gray-600 dark:text-neutral-400 text-xs tracking-wide uppercase">文档库</span>
         </div>
         <button
           onClick={handleSearchClick}
@@ -288,11 +288,11 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest 
         </button>
       </div>
 
-      {/* 知识库列表 */}
+      {/* 文档库列表 */}
       <div className="flex-1 overflow-y-auto py-1">
         {knowledgeBases.length === 0 && (
           <div className="px-3 py-4 text-xs text-gray-400 dark:text-neutral-500 text-center">
-            暂无知识库，右键或点击下方按钮新建
+            暂无文档库，右键或点击下方按钮新建
           </div>
         )}
         {knowledgeBases.map((kb) => {
@@ -341,7 +341,7 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest 
             onClick={handleCreate}
             className="w-full text-left text-sm text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 font-medium"
           >
-            + 新建知识库
+            + 新建文档库
           </button>
         </div>
       </div>
@@ -356,12 +356,12 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest 
         />
       )}
 
-      {/* 新建知识库模态框 */}
+      {/* 新建文档库模态框 */}
       <PromptModal
         isOpen={kbPromptOpen}
-        title="新建知识库"
-        placeholder="知识库名称"
-        defaultValue="新建知识库"
+        title="新建文档库"
+        placeholder="文档库名称"
+        defaultValue="新建文档库"
         onConfirm={handleConfirmCreate}
         onCancel={() => setKbPromptOpen(false)}
       />
@@ -369,8 +369,8 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest 
       {/* 删除确认模态框 */}
       <ConfirmModal
         isOpen={confirmOpen}
-        title="删除知识库"
-        message={`确认删除知识库「${confirmTarget?.name ?? ''}」？该知识库将移入回收站，可在回收站中恢复。`}
+        title="删除文档库"
+        message={`确认删除文档库「${confirmTarget?.name ?? ''}」？该文档库将移入回收站，可在回收站中恢复。`}
         confirmText="删除"
         cancelText="取消"
         danger
@@ -381,11 +381,11 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest 
         }}
       />
 
-      {/* 默认知识库不可删除提示 */}
+      {/* 默认文档库不可删除提示 */}
       <ConfirmModal
         isOpen={alertOpen}
         title="无法删除"
-        message="默认知识库不能删除。"
+        message="默认文档库不能删除。"
         confirmText="知道了"
         alert
         onConfirm={() => setAlertOpen(false)}
@@ -414,7 +414,7 @@ function ContextMenu({ x, y, target, onAction }: ContextMenuProps) {
           { label: '删除', action: 'delete', danger: true },
         ];
       case 'blank':
-        return [{ label: '新建知识库', action: 'new-kb' }];
+        return [{ label: '新建文档库', action: 'new-kb' }];
       default:
         return [];
     }

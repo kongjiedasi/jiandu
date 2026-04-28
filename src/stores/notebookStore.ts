@@ -63,7 +63,7 @@ export const useNotebookStore = create<NotebookState>((set) => ({
         const remaining = state.knowledgeBases.filter((kb) => kb.id !== id);
         let nextActiveKbId = state.activeKbId;
         if (state.activeKbId === id) {
-          // 删除当前活跃知识库后，自动定位到默认知识库
+          // 删除当前活跃文档库后，自动定位到默认文档库
           const defaultKb = remaining.find((kb) => kb.is_default === 1);
           nextActiveKbId = defaultKb?.id ?? null;
         }

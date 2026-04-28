@@ -50,7 +50,7 @@ CREATE TABLE IF NOT EXISTS document_attachments (
 CREATE INDEX IF NOT EXISTS idx_documents_kb_id ON documents(kb_id);
 CREATE INDEX IF NOT EXISTS idx_documents_is_deleted ON documents(is_deleted);
 
--- 8. 确保存在默认知识库（如果没有 kb 或没有 is_default=1 的 kb，则插入）
+-- 8. 确保存在默认文档库（如果没有 kb 或没有 is_default=1 的 kb，则插入）
 INSERT INTO knowledge_bases (id, name, is_default, sort_order, created_at, updated_at)
-SELECT 'default-kb', '默认知识库', 1, 0, datetime('now'), datetime('now')
+SELECT 'default-kb', '默认文档库', 1, 0, datetime('now'), datetime('now')
 WHERE NOT EXISTS (SELECT 1 FROM knowledge_bases WHERE is_default = 1);

@@ -11,7 +11,7 @@ export interface KnowledgeBase {
   deleted_at: string | null;
 }
 
-/** 回收站条目（文档或知识库） */
+/** 回收站条目（文档或文档库） */
 export type TrashedItem =
   | (KnowledgeBase & { kind: 'knowledge_base' })
   | (DocumentSummary & { kind: 'document' });
@@ -28,7 +28,7 @@ export interface DocumentSummary {
   deleted_at: string | null;
   created_at: string;
   updated_at: string;
-  /** 知识库名称（回收站视图通过 JOIN 填充） */
+  /** 文档库名称（回收站视图通过 JOIN 填充） */
   kb_name?: string;
 }
 

@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 用统一风格的极简线框 SVG 图标替换现有 Logo、知识库图标（📚）、文档图标（📝）。
+**Goal:** 用统一风格的极简线框 SVG 图标替换现有 Logo、文档库图标（📚）、文档图标（📝）。
 
-**Architecture:** 所有图标以独立 React SVG 组件实现，存入 `src/components/icons/`。知识库和文档图标通过 `currentColor` 继承父级颜色，自动适配深色/浅色模式与选中态。Logo 生成多尺寸 PNG/ICO 替换 Tauri 应用图标。
+**Architecture:** 所有图标以独立 React SVG 组件实现，存入 `src/components/icons/`。文档库和文档图标通过 `currentColor` 继承父级颜色，自动适配深色/浅色模式与选中态。Logo 生成多尺寸 PNG/ICO 替换 Tauri 应用图标。
 
 **Tech Stack:** React + TypeScript + TailwindCSS + SVG + Tauri
 
@@ -16,7 +16,7 @@
 |------|------|------|
 | `src/components/icons/NiaoqueLogo.tsx` | 创建 | 组合版 Logo（28×28 图标 + "鸟雀"文字），用于关于页面/空状态 |
 | `src/components/icons/NiaoqueLogoIcon.tsx` | 创建 | 纯图标版（20×20 / 16×16），用于侧边栏顶部/小尺寸场景 |
-| `src/components/icons/KnowledgeBaseIcon.tsx` | 创建 | 知识库图标：两本书叠放，20×20 |
+| `src/components/icons/KnowledgeBaseIcon.tsx` | 创建 | 文档库图标：两本书叠放，20×20 |
 | `src/components/icons/DocumentIcon.tsx` | 创建 | 文档图标：纸张+折角+横线，16×16（列表用） |
 | `src/components/icons/index.ts` | 创建 | 图标组件统一导出 |
 | `src/notebook/KnowledgeBasePanel.tsx` | 修改 | 替换两处 📚 emoji 为 `<KnowledgeBaseIcon />` |
@@ -50,7 +50,7 @@ git commit -m "chore: 创建图标组件目录和统一导出"
 
 ---
 
-### Task 2: 实现知识库图标 KnowledgeBaseIcon
+### Task 2: 实现文档库图标 KnowledgeBaseIcon
 
 **Files:**
 - Create: `src/components/icons/KnowledgeBaseIcon.tsx`
@@ -107,7 +107,7 @@ export default function KnowledgeBaseIcon(props: SVGProps<SVGSVGElement>) {
 
 ```bash
 git add src/components/icons/KnowledgeBaseIcon.tsx
-git commit -m "feat: 知识库图标组件（两本书叠放）"
+git commit -m "feat: 文档库图标组件（两本书叠放）"
 ```
 
 ---
@@ -301,15 +301,15 @@ git commit -m "feat: Logo 组合版组件（图标+鸟雀文字）"
 
 ---
 
-### Task 6: 替换知识库面板中的 emoji
+### Task 6: 替换文档库面板中的 emoji
 
 **Files:**
 - Modify: `src/notebook/KnowledgeBasePanel.tsx:230`
 - Modify: `src/notebook/KnowledgeBasePanel.tsx:314`
 
 **变更点：**
-- 第 230 行：折叠态知识库列表中的 `📚` → `<KnowledgeBaseIcon className="w-5 h-5" />`
-- 第 314 行：展开态知识库列表中的 `📚` → `<KnowledgeBaseIcon className="w-[1.1rem] h-[1.1rem]" />`
+- 第 230 行：折叠态文档库列表中的 `📚` → `<KnowledgeBaseIcon className="w-5 h-5" />`
+- 第 314 行：展开态文档库列表中的 `📚` → `<KnowledgeBaseIcon className="w-[1.1rem] h-[1.1rem]" />`
 - 导入 `KnowledgeBaseIcon` 组件
 
 - [ ] **Step 1: 添加导入**
@@ -326,7 +326,7 @@ import { KnowledgeBaseIcon } from '../components/icons';
 
 ```tsx
 // 替换前
-<span role="img" aria-label="知识库">📚</span>
+<span role="img" aria-label="文档库">📚</span>
 
 // 替换后
 <KnowledgeBaseIcon className="w-5 h-5" />
@@ -338,7 +338,7 @@ import { KnowledgeBaseIcon } from '../components/icons';
 
 ```tsx
 // 替换前
-<span className="text-base leading-none shrink-0" role="img" aria-label="知识库">📚</span>
+<span className="text-base leading-none shrink-0" role="img" aria-label="文档库">📚</span>
 
 // 替换后
 <KnowledgeBaseIcon className="w-[1.1rem] h-[1.1rem] shrink-0" />
@@ -348,7 +348,7 @@ import { KnowledgeBaseIcon } from '../components/icons';
 
 ```bash
 git add src/notebook/KnowledgeBasePanel.tsx
-git commit -m "refactor: 知识库面板使用新图标组件替换 emoji"
+git commit -m "refactor: 文档库面板使用新图标组件替换 emoji"
 ```
 
 ---
@@ -520,7 +520,7 @@ pnpm tauri dev
 |--------|---------|
 | 应用图标 | Windows 任务栏显示新 Logo |
 | 侧边栏顶部 | 显示 Logo 纯图标（如已放置） |
-| 知识库列表 | 显示两本书图标，无 emoji |
+| 文档库列表 | 显示两本书图标，无 emoji |
 | 文档列表 | 显示纸张图标，无 emoji |
 | 深色模式 | 所有图标颜色自动适配 |
 | 空状态 | 显示 Logo 图标而非通用文件 SVG |
@@ -534,7 +534,7 @@ pnpm tauri dev
 **1. Spec coverage：**
 - ✅ Logo 组合方案（图标 + 文字）→ Task 4, 5
 - ✅ Logo 纯图标版 → Task 4
-- ✅ 知识库图标（两本书叠放）→ Task 2, 6
+- ✅ 文档库图标（两本书叠放）→ Task 2, 6
 - ✅ 文档图标（纸张 + 折角 + 横线）→ Task 3, 7
 - ✅ indigo 单色，currentColor 适配 → 所有图标组件
 - ✅ Tauri 应用图标替换 → Task 9

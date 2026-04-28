@@ -326,7 +326,7 @@ async fn process_images(
     process_images_node(tiptap, md_dir, data_dir, pool).await;
 }
 
-/// 导入指定目录下所有 Markdown 文件到指定知识库
+/// 导入指定目录下所有 Markdown 文件到指定文档库
 pub async fn import_markdown_folder(
     pool: &SqlitePool,
     folder_path: &Path,

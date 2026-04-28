@@ -35,10 +35,10 @@ pub async fn cmd_export_document_md(
     exporter::export_document_to_md(pool.inner(), &data_dir, &doc_id, &out_path).await
 }
 
-/// 导出整本知识库为 Markdown
+/// 导出整本文档库为 Markdown
 ///
-/// - `kb_id`: 知识库 ID
-/// - `output_dir`: 目标输出目录的绝对路径，知识库下所有 .md 平铺其中，
+/// - `kb_id`: 文档库 ID
+/// - `output_dir`: 目标输出目录的绝对路径，文档库下所有 .md 平铺其中，
 ///   附件统一放在 `output_dir/attachments/`
 #[tauri::command]
 pub async fn cmd_export_notebook_md(

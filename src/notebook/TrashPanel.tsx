@@ -41,7 +41,7 @@ function TrashItemRow({
   const isKb = item.kind === 'knowledge_base';
   const title = isKb ? item.name : (item.title || '无标题');
   const icon = isKb ? '📚' : '📝';
-  const label = isKb ? '知识库' : '文档';
+  const label = isKb ? '文档库' : '文档';
 
   return (
     <div className="flex items-center px-4 py-3 mx-3 rounded-lg gap-3 hover:bg-gray-100 dark:hover:bg-neutral-800 border border-transparent hover:border-gray-200 dark:hover:border-neutral-700 transition-colors">
@@ -62,7 +62,7 @@ function TrashItemRow({
         <div className="flex items-center gap-3 text-xs text-gray-400 dark:text-neutral-500 mt-1">
           {!isKb && (item as { kb_name?: string }).kb_name && (
             <span className="shrink-0 flex items-center gap-1">
-              <span role="img" aria-label="知识库">📚</span>
+              <span role="img" aria-label="文档库">📚</span>
               {(item as { kb_name?: string }).kb_name}
             </span>
           )}
@@ -140,10 +140,10 @@ export default function TrashPanel({ onBack }: TrashPanelProps) {
         setActiveKb(item.id);
         onBack();
       } else {
-        // 检查所属知识库是否已被删除
+        // 检查所属文档库是否已被删除
         const kbDeleted = trashedKnowledgeBases.some((kb) => kb.id === item.kb_id);
         if (kbDeleted) {
-          setAlertMessage(`无法恢复文档「${(item as { title?: string }).title || '无标题'}」，其所属知识库已被删除。请先恢复知识库。`);
+          setAlertMessage(`无法恢复文档「${(item as { title?: string }).title || '无标题'}」，其所属文档库已被删除。请先恢复文档库。`);
           setAlertOpen(true);
           return;
         }
@@ -176,14 +176,14 @@ export default function TrashPanel({ onBack }: TrashPanelProps) {
     setConfirmItem(null);
   };
 
-  const confirmTitle = confirmItem?.kind === 'knowledge_base' ? '永久删除知识库' : '永久删除';
+  const confirmTitle = confirmItem?.kind === 'knowledge_base' ? '永久删除文档库' : '永久删除';
   const confirmMessage = (() => {
     if (!confirmItem) return '';
     const name = confirmItem.kind === 'knowledge_base'
       ? confirmItem.name
       : ((confirmItem as { title?: string }).title || '无标题');
     if (confirmItem.kind === 'knowledge_base') {
-      return `确认永久删除知识库「${name}」？其下的所有文档也将被删除，此操作不可撤销。`;
+      return `确认永久删除文档库「${name}」？其下的所有文档也将被删除，此操作不可撤销。`;
     }
     return `确认永久删除文档「${name}」？此操作不可撤销。`;
   })();
