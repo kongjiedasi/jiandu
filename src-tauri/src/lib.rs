@@ -70,10 +70,59 @@ async fn pick_data_dir(
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tracing_subscriber::fmt::init();
-
     let data_dir_service = DataDirService::new()
         .expect("启动失败：无法初始化数据目录服务（便携目录和 fallback 目录均不可写）");
+
+    // 初始化日志系统（文件+stdout），必须在 tracing_subscriber 之前调用
+    if let Err(e) = services::logging::init_logging(&data_dir_service.active_path) {
+        eprintln!("日志系统初始化失败（降级到仅 stdout）：{}", e);
+        tracing_subscriber::fmt::init();
+    }
+
+    // 设置 panic hook：捕获 panic 并写入 crash 日志
+    {
+        let crash_dir = data_dir_service.active_path.join("logs");
+        std::panic::set_hook(Box::new(move |info| {
+            let payload = if let Some(s) = info.payload().downcast_ref::<&str>() {
+                s.to_string()
+            } else if let Some(s) = info.payload().downcast_ref::<String>() {
+                s.clone()
+            } else {
+                "未知 panic 负载".to_string()
+            };
+
+            let location = info.location().map(|loc| {
+                format!("{}:{}:{}", loc.file(), loc.line(), loc.column())
+            }).unwrap_or_else(|| "未知位置".to_string());
+
+            let now = chrono::Local::now();
+            let timestamp = now.format("%Y-%m-%d %H:%M:%S%.3f").to_string();
+            let file_name = format!("crash_{}.log", now.format("%Y%m%d"));
+            let file_path = crash_dir.join(&file_name);
+
+            let content = format!(
+                "[{timestamp}] PANIC\n  位置: {location}\n  信息: {payload}\n  堆栈:\n{backtrace}\n\n",
+                timestamp = timestamp,
+                location = location,
+                payload = payload,
+                backtrace = std::backtrace::Backtrace::capture()
+            );
+
+            if let Err(e) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(&file_path)
+                .and_then(|mut f| {
+                    use std::io::Write;
+                    f.write_all(content.as_bytes())
+                }) {
+                eprintln!("写入 crash 日志失败 [{}]: {}", file_path.display(), e);
+            }
+
+            // 同时通过 tracing 输出，确保 stdout / 普通日志也能看到
+            tracing::error!(%location, %payload, "PANIC 发生");
+        }));
+    }
 
     tracing::info!(
         active_path = %data_dir_service.active_path.display(),
@@ -227,6 +276,21 @@ pub fn run() {
                 }
             });
 
+            // 启动时清理超过 30 天的旧日志
+            let data_dir_for_logs = data_dir_for_db.clone();
+            tauri::async_runtime::spawn(async move {
+                match services::logging::prune_old_logs(&data_dir_for_logs).await {
+                    Ok(n) => {
+                        if n > 0 {
+                            tracing::info!(deleted = n, "已清理过期日志文件");
+                        }
+                    }
+                    Err(e) => {
+                        tracing::warn!(error = %e, "清理过期日志失败");
+                    }
+                }
+            });
+
             // 禁用开发者工具（防止 Ctrl+Shift+I 打开 DevTools）
             #[cfg(not(debug_assertions))]
             if let Some(window) = app.get_webview_window("main") {
@@ -288,6 +352,9 @@ pub fn run() {
             commands::snapshot::cmd_create_snapshot,
             // Theme
             commands::theme::cmd_set_titlebar_theme,
+            // Logging
+            commands::logging::cmd_open_log_dir,
+            commands::logging::cmd_log_frontend_error,
         ])
         .on_window_event(|window, event| {
             match event {
