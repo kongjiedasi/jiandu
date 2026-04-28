@@ -209,6 +209,8 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
         const documents = await invoke<DocumentSummary[]>('cmd_list_documents', { kbId: activeKbId });
         set({ documents });
       }
+      // 恢复后刷新收藏区（文档可能之前是收藏状态）
+      await get().refreshStarred();
     } catch (err) {
       console.error('[documentStore] restoreDocument 失败:', err);
       throw err;
