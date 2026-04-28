@@ -8,6 +8,7 @@ import ConfirmModal from '../components/ConfirmModal';
 import StarredSection from '../components/StarredSection';
 import { exportDocumentInteractive } from '../utils/exportHelpers';
 import type { DocumentSummary } from '../types';
+import { DocumentIcon } from '../components/icons';
 
 interface DocumentListPanelProps {
   collapsed?: boolean;
@@ -316,9 +317,7 @@ export default function DocumentListPanel({ collapsed = false, onToggleTrash }: 
                 startEditing(doc);
               }}
             >
-              <span className="text-base leading-none shrink-0" role="img" aria-label="文档">
-                📝
-              </span>
+              <DocumentIcon className="shrink-0" />
               {isEditing ? (
                 <input
                   ref={editingInputRef}
