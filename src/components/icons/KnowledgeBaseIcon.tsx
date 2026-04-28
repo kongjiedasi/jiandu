@@ -12,23 +12,20 @@ export default function KnowledgeBaseIcon(props: SVGProps<SVGSVGElement>) {
       strokeLinejoin="round"
       {...props}
     >
-      {/* 后面的书（直立） */}
-      <rect x="2" y="1" width="9" height="15" rx="1.5" strokeWidth="1.6" />
-      <line x1="5" y1="4" x2="10" y2="4" strokeWidth="1.2" />
-      <line x1="5" y1="7" x2="10" y2="7" strokeWidth="1.2" />
-      <line x1="5" y1="10" x2="8" y2="10" strokeWidth="1.2" />
-      {/* 前面的书（倾斜 -6°） */}
-      <rect
-        x="6"
-        y="3"
-        width="8"
-        height="12"
-        rx="1.2"
-        strokeWidth="1.6"
-        transform="rotate(-6 10 9)"
-      />
-      <line x1="8" y1="6" x2="11.5" y2="6" strokeWidth="1.2" transform="rotate(-6 10 9)" />
-      <line x1="8" y1="9" x2="11.5" y2="9" strokeWidth="1.2" transform="rotate(-6 10 9)" />
+      {/* 左侧竹简 */}
+      <rect x="3" y="3" width="4" height="14" rx="1" strokeWidth="1.6" />
+      {/* 中间竹简（略高） */}
+      <rect x="8" y="2" width="4" height="16" rx="1" strokeWidth="1.6" />
+      {/* 右侧竹简 */}
+      <rect x="13" y="3" width="4" height="14" rx="1" strokeWidth="1.6" />
+      {/* 上绳编 */}
+      <line x1="2" y1="7" x2="18" y2="7" strokeWidth="1.4" />
+      <line x1="7" y1="6" x2="7" y2="8" strokeWidth="1.2" />
+      <line x1="12" y1="6" x2="12" y2="8" strokeWidth="1.2" />
+      {/* 下绳编 */}
+      <line x1="2" y1="13" x2="18" y2="13" strokeWidth="1.4" />
+      <line x1="7" y1="12" x2="7" y2="14" strokeWidth="1.2" />
+      <line x1="12" y1="12" x2="12" y2="14" strokeWidth="1.2" />
     </svg>
   );
 }

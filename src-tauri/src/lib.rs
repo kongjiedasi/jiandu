@@ -232,6 +232,25 @@ pub fn run() {
                 let _ = window.set_devtools_enabled(false);
             }
 
+            // 显式设置 Windows 窗口标题栏图标为 32x32，避免系统选择过大尺寸
+            #[cfg(target_os = "windows")]
+            if let Some(window) = app.get_webview_window("main") {
+                let icon_bytes = include_bytes!("../icons/32x32.png");
+                match image::load_from_memory(icon_bytes) {
+                    Ok(img) => {
+                        let rgba = img.to_rgba8();
+                        let (w, h) = rgba.dimensions();
+                        let icon = tauri::image::Image::new_owned(rgba.into_raw(), w, h);
+                        if let Err(e) = window.set_icon(icon) {
+                            tracing::warn!("设置窗口图标失败: {}", e);
+                        }
+                    }
+                    Err(e) => {
+                        tracing::warn!("加载窗口图标失败: {}", e);
+                    }
+                }
+            }
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

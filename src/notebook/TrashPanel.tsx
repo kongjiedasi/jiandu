@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useDocumentStore } from '../stores/documentStore';
 import { useNotebookStore } from '../stores/notebookStore';
 import ConfirmModal from '../components/ConfirmModal';
+import { TrashIcon, KnowledgeBaseIcon, DocumentIcon } from '../components/icons';
 import type { TrashedItem } from '../types';
 
 interface TrashPanelProps {
@@ -40,14 +41,11 @@ function TrashItemRow({
   const isExpiring = remaining !== null && remaining <= 0;
   const isKb = item.kind === 'knowledge_base';
   const title = isKb ? item.name : (item.title || '无标题');
-  const icon = isKb ? '📚' : '📝';
-  const label = isKb ? '文档库' : '文档';
+  const Icon = isKb ? KnowledgeBaseIcon : DocumentIcon;
 
   return (
     <div className="flex items-center px-4 py-3 mx-3 rounded-lg gap-3 hover:bg-gray-100 dark:hover:bg-neutral-800 border border-transparent hover:border-gray-200 dark:hover:border-neutral-700 transition-colors">
-      <span className="text-lg leading-none shrink-0 opacity-50" role="img" aria-label={label}>
-        {icon}
-      </span>
+      <Icon className="w-5 h-5 shrink-0 opacity-50" />
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
           <span className="truncate text-sm leading-5 text-gray-700 dark:text-neutral-200 font-medium">
@@ -62,7 +60,7 @@ function TrashItemRow({
         <div className="flex items-center gap-3 text-xs text-gray-400 dark:text-neutral-500 mt-1">
           {!isKb && (item as { kb_name?: string }).kb_name && (
             <span className="shrink-0 flex items-center gap-1">
-              <span role="img" aria-label="文档库">📚</span>
+              <KnowledgeBaseIcon className="w-3.5 h-3.5 opacity-60" />
               {(item as { kb_name?: string }).kb_name}
             </span>
           )}
@@ -198,9 +196,7 @@ export default function TrashPanel({ onBack }: TrashPanelProps) {
       {/* 顶部标题 + 返回 */}
       <div className="flex items-center justify-between px-5 py-3 border-b border-gray-200 dark:border-neutral-800 shrink-0 bg-white dark:bg-neutral-900">
         <div className="flex items-center gap-2">
-          <svg className="w-5 h-5 text-gray-500 dark:text-neutral-400" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
-          </svg>
+          <TrashIcon className="w-5 h-5 text-gray-500 dark:text-neutral-400" />
           <span className="font-semibold text-gray-700 dark:text-neutral-100 text-base">回收站</span>
           <span className="text-xs text-gray-400 dark:text-neutral-500 bg-gray-100 dark:bg-neutral-800 px-2 py-0.5 rounded-full">
             {totalCount} 项

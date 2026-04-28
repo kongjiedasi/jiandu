@@ -4615,6 +4615,7 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "hex",
+ "image",
  "pulldown-cmark",
  "serde",
  "serde_json",

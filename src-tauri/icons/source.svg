@@ -1,11 +1,37 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#ffffff" rx="96"/>
-  <g transform="translate(0, 36)" fill="none" stroke="#6366f1" stroke-linecap="round" stroke-linejoin="round">
-    <circle cx="256" cy="220" r="200" stroke-width="32"/>
-    <circle cx="200" cy="185" r="24" fill="#6366f1" stroke="none"/>
-    <path d="M145 220 L50 190 L145 290" stroke-width="29"/>
-    <path d="M290 145 Q384 145 402 242 Q421 336 338 378" stroke-width="32"/>
-    <path d="M256 270 Q278 384 338 378" stroke-width="32"/>
-    <path d="M290 270 Q362 240 384 310" stroke-width="29"/>
+  <rect width="512" height="512" fill="#fafaf9" rx="96"/>
+  <g transform="translate(-16.5, 0)">
+  <!-- 竹简主体 -->
+  <g fill="#3d352e">
+    <rect x="146" y="136" width="52" height="240" rx="14"/>
+    <rect x="213" y="116" width="52" height="280" rx="14"/>
+    <rect x="280" y="116" width="52" height="280" rx="14"/>
+    <rect x="347" y="136" width="52" height="240" rx="14"/>
+  </g>
+  <!-- 上绳编（浅色线条，模拟绑带） -->
+  <g stroke="#d4cfc7" stroke-width="14" stroke-linecap="round">
+    <line x1="130" y1="216" x2="415" y2="216"/>
+  </g>
+  <!-- 上绳编间隙（恢复竹简颜色） -->
+  <g stroke="#3d352e" stroke-width="14" stroke-linecap="round">
+    <line x1="199" y1="216" x2="199" y2="216"/>
+    <line x1="266" y1="216" x2="266" y2="216"/>
+    <line x1="333" y1="216" x2="333" y2="216"/>
+  </g>
+  <!-- 下绳编 -->
+  <g stroke="#d4cfc7" stroke-width="14" stroke-linecap="round">
+    <line x1="130" y1="296" x2="415" y2="296"/>
+  </g>
+  <!-- 下绳编间隙 -->
+  <g stroke="#3d352e" stroke-width="14" stroke-linecap="round">
+    <line x1="199" y1="296" x2="199" y2="296"/>
+    <line x1="266" y1="296" x2="266" y2="296"/>
+    <line x1="333" y1="296" x2="333" y2="296"/>
+  </g>
+  <!-- 中间文字暗示 -->
+  <g stroke="#8a8178" stroke-width="10" stroke-linecap="round">
+    <line x1="236" y1="246" x2="316" y2="246"/>
+    <line x1="236" y1="266" x2="296" y2="266"/>
+  </g>
   </g>
 </svg>
