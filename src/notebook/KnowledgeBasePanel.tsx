@@ -4,6 +4,7 @@ import PromptModal from '../components/PromptModal';
 import ConfirmModal from '../components/ConfirmModal';
 import { exportNotebookInteractive } from '../utils/exportHelpers';
 import type { KnowledgeBase } from '../types';
+import { KnowledgeBaseIcon } from '../components/icons';
 
 interface KnowledgeBasePanelProps {
   collapsed?: boolean;
@@ -227,7 +228,7 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest 
                   ].join(' ')}
                   title={kb.name}
                 >
-                  <span role="img" aria-label="知识库">📚</span>
+                  <KnowledgeBaseIcon className="w-5 h-5" />
                 </div>
                 <div className="absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 bg-gray-800 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-50">
                   {kb.name}
@@ -311,7 +312,7 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest 
                 startEditing(kb.id, kb.name);
               }}
             >
-              <span className="text-base leading-none shrink-0" role="img" aria-label="知识库">📚</span>
+              <KnowledgeBaseIcon className="w-[1.1rem] h-[1.1rem] shrink-0" />
               {isEditing ? (
                 <input
                   ref={editingInputRef}
