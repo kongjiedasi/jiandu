@@ -85,6 +85,10 @@ export const SLASH_COMMANDS: SlashCommand[] = [
   },
 ];
 
+/** 缓存最近 8 次查询结果，避免高频输入时重复计算 */
+const filterCache = new Map<string, SlashCommand[]>();
+const MAX_CACHE_SIZE = 8;
+
 /**
  * 根据查询字符串过滤命令列表。
  * 支持中文直接匹配（路径 1）和拼音/英文前缀匹配（路径 2）。
@@ -95,8 +99,10 @@ export function filterCommands(query: string): SlashCommand[] {
   if (!query) return SLASH_COMMANDS;
 
   const q = query.toLowerCase().trim();
+  const cached = filterCache.get(q);
+  if (cached) return cached;
 
-  return SLASH_COMMANDS.filter((cmd) => {
+  const result = SLASH_COMMANDS.filter((cmd) => {
     // 路径 1：label/description 直接包含（中文输入，如 "代码" 同时匹配「代码块」和「行内代码」）
     if (cmd.label.includes(q) || cmd.description.includes(q)) return true;
     // 路径 2：keywords 前缀匹配（拼音/英文，如 "daimakuai"、"h1"、"dmk"）
@@ -105,4 +111,13 @@ export function filterCommands(query: string): SlashCommand[] {
     if (q.length >= 2 && cmd.keywords.some((kw) => kw.includes(q))) return true;
     return false;
   });
+
+  if (filterCache.size >= MAX_CACHE_SIZE) {
+    const firstKey = filterCache.keys().next().value;
+    if (firstKey !== undefined) {
+      filterCache.delete(firstKey);
+    }
+  }
+  filterCache.set(q, result);
+  return result;
 }
