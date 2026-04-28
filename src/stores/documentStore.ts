@@ -158,6 +158,7 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
           state.activeDocument?.id === id ? null : state.activeDocument,
         isDirty:
           state.activeDocument?.id === id ? false : state.isDirty,
+        starredDocuments: state.starredDocuments.filter((d) => d.id !== id),
       }));
     } catch (err) {
       console.error('[documentStore] deleteDocument 失败:', err);

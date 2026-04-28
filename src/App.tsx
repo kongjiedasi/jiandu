@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { UIProvider, useUIStore } from "./stores/uiStore";
 import { useDocumentStore } from "./stores";
 import { useNotebookStore } from "./stores";
 import Layout from "./components/Layout";
 import EmptyState from "./notebook/EmptyState";
 import { Editor } from "./editor";
-import { SearchPanel } from "./search";
+
+const SearchPanel = lazy(() => import("./search/SearchPanel"));
 
 const LAYOUT_KEY = "niaoque_layout_state";
 
@@ -70,12 +71,13 @@ function AppContent() {
           setActiveKb(saved.lastKbId);
         }
       }
+      // 延迟 150ms 恢复文档，避免与知识库列表加载并发争抢主线程
       if (saved.lastDocId) {
-        try {
-          await openDocument(saved.lastDocId);
-        } catch {
-          // 文档不存在或已删除，静默忽略
-        }
+        setTimeout(() => {
+          void openDocument(saved.lastDocId!).catch(() => {
+            // 文档不存在或已删除，静默忽略
+          });
+        }, 150);
       }
     };
 
@@ -162,7 +164,11 @@ function AppContent() {
       ) : (
         <Editor />
       )}
-      {searchOpen && <SearchPanel onClose={() => setSearchOpen(false)} />}
+      {searchOpen && (
+        <Suspense fallback={null}>
+          <SearchPanel onClose={() => setSearchOpen(false)} />
+        </Suspense>
+      )}
     </Layout>
   );
 }

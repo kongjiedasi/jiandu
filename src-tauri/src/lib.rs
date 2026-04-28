@@ -112,15 +112,30 @@ pub fn run() {
             let pool = tauri::async_runtime::block_on(db::init_db(&data_dir_for_db))
                 .expect("启动失败：无法初始化 SQLite 数据库（请检查数据目录权限）");
 
-            // 启动时同步 FTS5 索引（确保旧文档也能被搜索到）
+            // 启动时同步 FTS5 索引：仅当 FTS5 表为空时才全量同步
+            // （文档保存时已实时同步到 FTS5，全量同步仅用于首次启动或数据恢复场景）
             let pool_clone = pool.clone();
             tauri::async_runtime::spawn(async move {
-                match services::search::sync_all_documents_to_fts(&pool_clone).await {
-                    Ok(count) => {
-                        tracing::info!(count = count, "启动时 FTS5 索引同步完成");
+                let fts_count: Result<i64, sqlx::Error> = sqlx::query_scalar(
+                    "SELECT COUNT(*) FROM documents_fts"
+                )
+                .fetch_one(&pool_clone)
+                .await;
+
+                match fts_count {
+                    Ok(0) | Err(_) => {
+                        tracing::info!("FTS5 表为空，执行全量同步");
+                        match services::search::sync_all_documents_to_fts(&pool_clone).await {
+                            Ok(count) => {
+                                tracing::info!(count = count, "启动时 FTS5 索引同步完成");
+                            }
+                            Err(e) => {
+                                tracing::warn!(error = %e, "启动时 FTS5 索引同步失败");
+                            }
+                        }
                     }
-                    Err(e) => {
-                        tracing::warn!(error = %e, "启动时 FTS5 索引同步失败");
+                    Ok(n) => {
+                        tracing::debug!(count = n, "FTS5 已有数据，跳过全量同步");
                     }
                 }
             });
