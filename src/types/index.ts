@@ -48,6 +48,14 @@ export interface Document {
   updated_at: string;
 }
 
+/** 文档历史快照 */
+export interface Snapshot {
+  id: number;
+  document_id: string;
+  content_json: string;
+  snapshot_at: string;
+}
+
 /** 全文搜索结果 */
 export interface SearchResult {
   id: string;

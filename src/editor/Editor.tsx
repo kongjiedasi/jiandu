@@ -9,6 +9,7 @@ import Toolbar from "./Toolbar";
 import { SlashCommandExtension } from "./slash-command";
 import SaveStatus from "../components/SaveStatus";
 import EditorContextMenu from "../components/EditorContextMenu";
+import HistoryPanel from "../components/HistoryPanel";
 import { useSaveDocument } from "../hooks/useSaveDocument";
 import { useDocumentStore } from "../stores";
 import "./editor.css";
@@ -162,6 +163,7 @@ export default function Editor() {
   const { saveState } = useSaveDocument({ editor });
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const uploadingRef = useRef(false);
   // Tauri Windows 上 drop 事件会重复触发，用 Set 防止同一条路径被并发重复处理
   const processingPathsRef = useRef<Set<string>>(new Set());
@@ -432,7 +434,15 @@ export default function Editor() {
     >
       <div className="flex items-center justify-between border-b border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-3 py-1.5 pr-20">
         <Toolbar editor={editor} />
-        <div className="ml-2 flex-shrink-0">
+        <div className="ml-2 flex-shrink-0 flex items-center gap-2">
+          <button
+            onClick={() => setHistoryOpen(true)}
+            disabled={!activeDocument}
+            title="历史版本"
+            className="rounded px-2 py-1 text-xs font-medium text-gray-600 dark:text-neutral-300 hover:bg-gray-100 dark:hover:bg-neutral-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            历史版本
+          </button>
           <SaveStatus
             status={saveState.status}
             savedAt={saveState.savedAt}
@@ -460,6 +470,13 @@ export default function Editor() {
           y={contextMenu.y}
           onClose={() => setContextMenu(null)}
           onPasteImage={handleImageUpload}
+        />
+      )}
+
+      {historyOpen && activeDocument && (
+        <HistoryPanel
+          docId={activeDocument.id}
+          onClose={() => setHistoryOpen(false)}
         />
       )}
     </div>
