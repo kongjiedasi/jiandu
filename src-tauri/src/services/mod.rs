@@ -8,4 +8,3 @@ pub mod kb_service;
 pub mod logging;
 pub mod search;
 pub mod snapshot;
-pub mod window_state;
