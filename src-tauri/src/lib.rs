@@ -26,7 +26,7 @@ async fn pick_data_dir(
     let picked = app
         .dialog()
         .file()
-        .set_title("选择鸟雀数据存储目录")
+        .set_title("选择简牍数据存储目录")
         .blocking_pick_folder();
 
     if let Some(file_path) = picked {

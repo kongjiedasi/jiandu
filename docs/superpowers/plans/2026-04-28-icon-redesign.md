@@ -1,4 +1,4 @@
-# 鸟雀图标重设计 Implementation Plan
+# 简牍图标重设计 Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -14,7 +14,7 @@
 
 | 文件 | 操作 | 职责 |
 |------|------|------|
-| `src/components/icons/NiaoqueLogo.tsx` | 创建 | 组合版 Logo（28×28 图标 + "鸟雀"文字），用于关于页面/空状态 |
+| `src/components/icons/NiaoqueLogo.tsx` | 创建 | 组合版 Logo（28×28 图标 + "简牍"文字），用于关于页面/空状态 |
 | `src/components/icons/NiaoqueLogoIcon.tsx` | 创建 | 纯图标版（20×20 / 16×16），用于侧边栏顶部/小尺寸场景 |
 | `src/components/icons/KnowledgeBaseIcon.tsx` | 创建 | 文档库图标：两本书叠放，20×20 |
 | `src/components/icons/DocumentIcon.tsx` | 创建 | 文档图标：纸张+折角+横线，16×16（列表用） |
@@ -233,7 +233,7 @@ git commit -m "feat: Logo 纯图标组件"
 **Design Spec：**
 - 视图框：120×36（或根据使用场景调整）
 - 左侧：28×28 图标区域（与 NiaoqueLogoIcon 同形，放大）
-- 右侧："鸟雀"文字，系统字体，font-weight: 600，font-size: 17px
+- 右侧："简牍"文字，系统字体，font-weight: 600，font-size: 17px
 - 颜色：`currentColor`
 - 用于：关于页面、空状态、欢迎页等需要完整品牌展示的场景
 
@@ -285,7 +285,7 @@ export default function NiaoqueLogo({ textClassName, ...props }: NiaoqueLogoProp
           fontWeight: 600,
         }}
       >
-        鸟雀
+        简牍
       </text>
     </svg>
   );
@@ -296,7 +296,7 @@ export default function NiaoqueLogo({ textClassName, ...props }: NiaoqueLogoProp
 
 ```bash
 git add src/components/icons/NiaoqueLogo.tsx
-git commit -m "feat: Logo 组合版组件（图标+鸟雀文字）"
+git commit -m "feat: Logo 组合版组件（图标+简牍文字）"
 ```
 
 ---

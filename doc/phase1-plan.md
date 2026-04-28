@@ -65,7 +65,7 @@
 - **优先级**：P0
 - **内容**：
   1. 在 Rust 侧实现 `data/` 目录可写检测 Service（`src-tauri/src/services/data_dir.rs`）
-  2. 若不可写，自动 fallback 到 `%LOCALAPPDATA%/鸟雀`
+  2. 若不可写，自动 fallback 到 `%LOCALAPPDATA%/简牍`
   3. 若 fallback 仍失败，通过 Tauri 对话框弹窗引导用户手动选择数据目录
   4. 在 `commands/` 中暴露 `get_data_dir`、`set_data_dir` 命令
   5. 应用启动时优先执行检测，确保前端渲染前数据目录已就绪
@@ -158,8 +158,8 @@
 - [ ] 键盘导航测试：上下键选择、ESC 关闭、回车确认插入
 
 ### 4. UAC / 目录可写测试（任务 3 完成后）
-- [ ] 将应用复制到 `C:\Program Files\鸟雀_test\` 下启动，观察是否自动 fallback
-- [ ] 检查 `%LOCALAPPDATA%\鸟雀` 目录是否生成且可写
+- [ ] 将应用复制到 `C:\Program Files\简牍_test\` 下启动，观察是否自动 fallback
+- [ ] 检查 `%LOCALAPPDATA%\简牍` 目录是否生成且可写
 - [ ] 若手动删除 fallback 目录权限，验证弹窗引导用户选择新目录
 
 ---

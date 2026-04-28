@@ -68,7 +68,7 @@ pub async fn cmd_pick_backup_dir(app: tauri::AppHandle) -> Result<Option<String>
     let picked = app
         .dialog()
         .file()
-        .set_title("选择鸟雀备份目录")
+        .set_title("选择简牍备份目录")
         .blocking_pick_folder();
     Ok(picked.map(|f| f.to_string()))
 }

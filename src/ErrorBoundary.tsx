@@ -44,7 +44,7 @@ class ErrorBoundary extends Component<Props, State> {
         <div className="flex h-screen w-screen flex-col items-center justify-center bg-neutral-50 px-6 text-center dark:bg-neutral-900 dark:text-neutral-100">
           <div className="mb-6 text-6xl">🐦</div>
           <h1 className="mb-2 text-xl font-semibold text-neutral-800 dark:text-neutral-100">
-            鸟雀遇到了一点问题
+            简牍遇到了一点问题
           </h1>
           <p className="mb-6 max-w-md text-sm text-neutral-500 dark:text-neutral-400">
             应用渲染过程中发生了未预期的错误。你可以点击「重新加载」尝试恢复。

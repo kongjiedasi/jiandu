@@ -111,11 +111,11 @@ pub fn is_dir_writable(path: &Path) -> bool {
     }
 }
 
-/// 获取 fallback 数据目录路径（Windows: %LOCALAPPDATA%/鸟雀）
+/// 获取 fallback 数据目录路径（Windows: %LOCALAPPDATA%/简牍）
 pub fn fallback_data_dir() -> Result<PathBuf, String> {
     let local_app_data = std::env::var("LOCALAPPDATA")
         .map_err(|_| "无法读取 %LOCALAPPDATA% 环境变量".to_string())?;
-    Ok(PathBuf::from(local_app_data).join("鸟雀"))
+    Ok(PathBuf::from(local_app_data).join("简牍"))
 }
 
 /// 获取默认的便携版数据目录（exe 同级目录下的 data/）

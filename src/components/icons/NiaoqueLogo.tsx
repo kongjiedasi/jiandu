@@ -42,7 +42,7 @@ export default function NiaoqueLogo({ textClassName, ...props }: NiaoqueLogoProp
           fontWeight: 600,
         }}
       >
-        鸟雀
+        简牍
       </text>
     </svg>
   );
