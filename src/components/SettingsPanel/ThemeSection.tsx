@@ -17,7 +17,7 @@ export default function ThemeSection() {
           外观主题
         </h3>
         <p className="text-xs text-gray-500 dark:text-neutral-400 mt-0.5">
-          选择应用界面的浅色 / 深色 / 跟随系统模式。
+          选择应用界面的浅色 / 深色模式。
         </p>
       </header>
       <div role="radiogroup" aria-label="主题模式" className="space-y-2">

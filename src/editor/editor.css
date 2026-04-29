@@ -109,9 +109,14 @@
   background-color: transparent;
 }
 
-/* 占位符 */
+/* 占位符 - 选项1: neutral-600 (#525252) 更深沉 */
+/* .dark .editor-content .is-editor-empty:first-child::before {
+  color: #525252;
+} */
+
+/* 占位符 - 选项2: neutral-500 (#737373) 稍亮一点 */
 .dark .editor-content .is-editor-empty:first-child::before {
-  color: #6b7280; /* gray-500 */
+  color: #737373;
 }
 
 /* 标题 */
