@@ -138,6 +138,19 @@ pub(crate) fn markdown_to_tiptap(md: &str) -> Value {
             Event::Start(Tag::BlockQuote(_)) => {
                 stack.push(json!({"type": "blockquote", "content": []}));
             }
+            Event::Start(Tag::Table(_)) => {
+                stack.push(json!({"type": "table", "content": []}));
+            }
+            Event::Start(Tag::TableHead) => {
+                stack.push(json!({"type": "tableRow", "content": []}));
+            }
+            Event::Start(Tag::TableRow) => {
+                stack.push(json!({"type": "tableRow", "content": []}));
+            }
+            Event::Start(Tag::TableCell) => {
+                stack.push(json!({"type": "tableCell", "content": []}));
+                stack.push(json!({"type": "paragraph", "content": []}));
+            }
 
             Event::End(TagEnd::Heading(_))
             | Event::End(TagEnd::Paragraph)
@@ -152,6 +165,18 @@ pub(crate) fn markdown_to_tiptap(md: &str) -> Value {
                 pop_and_append(&mut stack);
             }
             Event::End(TagEnd::List(_)) => {
+                pop_and_append(&mut stack);
+            }
+            Event::End(TagEnd::Table) => {
+                pop_and_append(&mut stack);
+            }
+            Event::End(TagEnd::TableHead) |
+            Event::End(TagEnd::TableRow) => {
+                pop_and_append(&mut stack);
+            }
+            Event::End(TagEnd::TableCell) => {
+                flush_inline(&mut stack, &mut inline_buf);
+                pop_and_append(&mut stack);
                 pop_and_append(&mut stack);
             }
 
