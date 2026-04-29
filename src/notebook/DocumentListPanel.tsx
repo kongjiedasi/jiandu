@@ -185,9 +185,17 @@ export default function DocumentListPanel({ collapsed = false, onToggleTrash }: 
 
   const commitDelete = useCallback(async () => {
     if (!confirmDoc) return;
+    const deletedDocId = confirmDoc.id;
     setConfirmOpen(false);
     try {
       await deleteDocument(confirmDoc.id);
+      const state = useDocumentStore.getState();
+      if (state.documents.length > 0 && !state.activeDocument) {
+        await state.openDocument(state.documents[0].id);
+      }
+      if (state.documents.length === 0 && deletedDocId) {
+        state.clearActiveDocument();
+      }
     } catch (err) {
       console.error('[DocumentListPanel] 删除文档失败:', err);
     }
