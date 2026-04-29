@@ -6,10 +6,10 @@ interface EmptyStateProps {
 
 export default function EmptyState({ onCreateDoc }: EmptyStateProps) {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center bg-white dark:bg-neutral-900 p-8">
+    <div className="flex flex-1 flex-col items-center justify-center bg-gray-50 dark:bg-neutral-950 p-8">
       {/* Logo 插图 */}
-      <div className="mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-indigo-50 dark:bg-indigo-900/20">
-        <NiaoqueLogoIcon className="h-12 w-12 text-indigo-300 dark:text-indigo-400" />
+      <div className="mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-gray-200 dark:bg-neutral-800/40">
+        <NiaoqueLogoIcon className="h-12 w-12 text-gray-400 dark:text-neutral-200" />
       </div>
 
       {/* 引导文案 */}
@@ -23,7 +23,7 @@ export default function EmptyState({ onCreateDoc }: EmptyStateProps) {
       {/* 新建文档按钮 */}
       <button
         onClick={onCreateDoc}
-        className="rounded-lg bg-indigo-600 px-6 py-2.5 font-medium text-white shadow transition hover:bg-indigo-700 active:bg-indigo-800"
+        className="rounded-lg bg-gray-800 px-6 py-2.5 font-medium text-white shadow transition hover:bg-gray-900 active:bg-gray-950 dark:bg-neutral-600 dark:hover:bg-neutral-500"
       >
         新建文档
       </button>

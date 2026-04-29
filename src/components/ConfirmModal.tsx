@@ -49,7 +49,7 @@ export default function ConfirmModal({
               'rounded px-4 py-1.5 text-sm text-white transition-colors',
               danger
                 ? 'bg-red-600 hover:bg-red-700'
-                : 'bg-indigo-600 hover:bg-indigo-700',
+                : 'bg-gray-800 hover:bg-gray-900 dark:bg-neutral-600 dark:hover:bg-neutral-500',
             ].join(' ')}
           >
             {confirmText}

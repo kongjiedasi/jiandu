@@ -202,7 +202,7 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest 
       >
         <button
           onClick={handleSearchClick}
-          className="w-10 h-10 rounded-lg flex items-center justify-center cursor-pointer text-gray-500 hover:bg-gray-200 hover:text-indigo-600 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-indigo-400 transition-colors"
+          className="w-10 h-10 rounded-lg flex items-center justify-center cursor-pointer text-gray-500 hover:bg-gray-200 hover:text-gray-800 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-neutral-200 transition-colors"
           title="搜索"
         >
           <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
@@ -223,7 +223,7 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest 
                   className={[
                     'w-10 h-10 rounded-lg flex items-center justify-center cursor-pointer text-xl transition-colors',
                     isActive
-                      ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300'
+                      ? 'bg-gray-300 text-gray-900 dark:bg-neutral-600 dark:text-neutral-100'
                       : 'bg-white text-gray-600 hover:bg-gray-200 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700',
                   ].join(' ')}
                   title={kb.name}
@@ -238,7 +238,7 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest 
           })}
           <button
             onClick={handleCreate}
-            className="w-10 h-10 rounded-lg flex items-center justify-center cursor-pointer text-gray-400 hover:bg-gray-200 hover:text-indigo-600 dark:text-neutral-500 dark:hover:bg-neutral-700 dark:hover:text-indigo-400 transition-colors text-xl"
+            className="w-10 h-10 rounded-lg flex items-center justify-center cursor-pointer text-gray-400 hover:bg-gray-200 hover:text-gray-800 dark:text-neutral-500 dark:hover:bg-neutral-700 dark:hover:text-neutral-200 transition-colors text-xl"
             title="新建文档库"
           >
             +
@@ -272,13 +272,13 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest 
       onContextMenu={(e) => handleContextMenu(e, { kind: 'blank' })}
     >
       {/* 顶部标题 + 搜索 */}
-      <div className="flex flex-col gap-2 px-3 py-2 border-b border-gray-200 dark:border-neutral-800 shrink-0">
+      <div className="flex flex-col gap-2 px-3 py-2 border-b border-gray-200 dark:border-neutral-700 shrink-0">
         <div className="flex items-center justify-between">
           <span className="font-semibold text-gray-600 dark:text-neutral-400 text-xs tracking-wide uppercase">文档库</span>
         </div>
         <button
           onClick={handleSearchClick}
-          className="w-full flex items-center gap-2 px-3 py-1.5 rounded border border-gray-300 bg-white text-sm text-gray-400 hover:border-indigo-400 hover:text-indigo-600 hover:ring-2 hover:ring-indigo-300 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-500 dark:hover:border-indigo-500 dark:hover:text-indigo-400 dark:hover:ring-indigo-500/30 transition-all text-left"
+          className="w-full flex items-center gap-2 px-3 py-1.5 rounded border border-gray-300 bg-white text-sm text-gray-400 hover:border-gray-400 hover:text-gray-800 hover:ring-2 hover:ring-gray-300 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-500 dark:hover:border-neutral-700 dark:hover:text-neutral-200 dark:hover:ring-neutral-700/30 transition-all text-left"
           title="搜索文档"
         >
           <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
@@ -303,7 +303,7 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest 
               key={kb.id}
               className={[
                 'flex items-center px-3 py-2 mx-2 rounded cursor-pointer gap-2',
-                isActive ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300' : 'text-gray-700 hover:bg-gray-200 dark:text-neutral-300 dark:hover:bg-neutral-800',
+                isActive ? 'bg-gray-300 text-gray-900 dark:bg-neutral-600 dark:text-neutral-100' : 'text-gray-700 hover:bg-gray-200 dark:text-neutral-300 dark:hover:bg-neutral-800',
               ].join(' ')}
               onClick={() => setActiveKb(kb.id)}
               onContextMenu={(e) => handleContextMenu(e, { kind: 'kb', id: kb.id, name: kb.name })}
@@ -318,7 +318,7 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest 
                   ref={editingInputRef}
                   className={[
                     'flex-1 text-sm leading-5 px-1 rounded outline-none bg-white dark:bg-neutral-800 border min-w-0',
-                    editingError ? 'border-red-500' : 'border-indigo-400 dark:border-indigo-500',
+                    editingError ? 'border-red-500' : 'border-gray-400 dark:border-neutral-300',
                   ].join(' ')}
                   value={editingName}
                   onChange={(e) => {
@@ -339,7 +339,7 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest 
         <div className="sticky bottom-0 px-3 py-2 bg-gray-100 dark:bg-neutral-800 border-t border-gray-200 dark:border-neutral-700">
           <button
             onClick={handleCreate}
-            className="w-full text-left text-sm text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 font-medium"
+            className="w-full text-left text-sm text-gray-800 hover:text-gray-900 dark:text-neutral-200 dark:hover:text-neutral-100 font-medium"
           >
             + 新建文档库
           </button>

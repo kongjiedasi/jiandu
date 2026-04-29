@@ -85,7 +85,7 @@ const SlashCommandMenu = forwardRef<SlashCommandMenuHandle, SlashCommandMenuProp
     if (items.length === 0) {
       return (
         <div className="w-56 rounded-lg border border-gray-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 px-3 py-2 shadow-lg">
-          <p className="text-sm text-gray-400 dark:text-neutral-500">没有匹配的命令</p>
+          <p className="text-sm text-gray-500 dark:text-neutral-500">没有匹配的命令</p>
         </div>
       );
     }
@@ -100,14 +100,19 @@ const SlashCommandMenu = forwardRef<SlashCommandMenuHandle, SlashCommandMenuProp
                 className={[
                   "flex w-full flex-col px-3 py-2 text-left transition-colors",
                   index === selectedIndex
-                    ? "bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300"
+                    ? "bg-gray-200 dark:bg-neutral-600/20 text-gray-800 dark:text-neutral-100"
                     : "text-gray-700 dark:text-neutral-200 hover:bg-gray-50 dark:hover:bg-neutral-700",
                 ].join(" ")}
                 onMouseDown={(e) => handleMouseDown(e, index)}
                 onMouseEnter={() => handleMouseEnter(index)}
               >
                 <span className="text-sm font-medium">{item.label}</span>
-                <span className="text-xs text-gray-400 dark:text-neutral-500">{item.description}</span>
+                <span className={[
+                  "text-xs",
+                  index === selectedIndex
+                    ? "text-gray-700 dark:text-neutral-300"
+                    : "text-gray-500 dark:text-neutral-500",
+                ].join(" ")}>{item.description}</span>
               </button>
             </li>
           ))}

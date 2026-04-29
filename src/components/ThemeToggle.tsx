@@ -66,9 +66,9 @@ export default function ThemeToggle() {
       className={[
         "inline-flex items-center justify-center",
         "w-7 h-7 rounded-md",
-        "text-gray-500 hover:text-indigo-600",
+        "text-gray-500 hover:text-gray-800",
         "hover:bg-gray-100 dark:hover:bg-neutral-800",
-        "dark:text-neutral-300 dark:hover:text-indigo-400",
+        "dark:text-neutral-300 dark:hover:text-neutral-200",
         "transition-colors",
       ].join(" ")}
       aria-label={labels[theme]}

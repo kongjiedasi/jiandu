@@ -18,8 +18,8 @@ const TYPE_STYLE: Record<ToastType, { bar: string; icon: string; iconText: strin
     iconText: '!',
   },
   info: {
-    bar: 'border-indigo-300 bg-indigo-50 dark:border-indigo-700/60 dark:bg-indigo-900/30',
-    icon: 'bg-indigo-500 text-white',
+    bar: 'border-gray-400 bg-gray-200 dark:border-neutral-700/60 dark:bg-neutral-700/60',
+    icon: 'bg-gray-700 text-white',
     iconText: 'i',
   },
 };
@@ -72,7 +72,7 @@ function ToastItem({ toast, onClose }: ToastItemProps) {
                 onClose(toast.id);
               }
             }}
-            className="mt-1 text-xs font-medium text-indigo-600 hover:text-indigo-800 dark:text-indigo-300 dark:hover:text-indigo-200"
+            className="mt-1 text-xs font-medium text-gray-800 hover:text-gray-900 dark:text-neutral-100 dark:hover:text-neutral-100"
           >
             {toast.action.label}
           </button>

@@ -64,11 +64,11 @@ export default function SettingsPanel() {
 
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-8">
           <ThemeSection />
-          <div className="border-t border-neutral-200 dark:border-neutral-800" />
+          <div className="border-t border-neutral-200 dark:border-neutral-700" />
           <BackupSection />
-          <div className="border-t border-neutral-200 dark:border-neutral-800" />
+          <div className="border-t border-neutral-200 dark:border-neutral-700" />
           <DataDirSection />
-          <div className="border-t border-neutral-200 dark:border-neutral-800" />
+          <div className="border-t border-neutral-200 dark:border-neutral-700" />
           <ShortcutSection />
         </div>
       </aside>

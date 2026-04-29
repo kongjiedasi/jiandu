@@ -45,7 +45,7 @@ export default function PromptModal({
         <input
           ref={inputRef}
           type="text"
-          className="mb-4 w-full rounded border border-gray-300 dark:border-neutral-600 bg-white dark:bg-neutral-900 px-2 py-1.5 text-sm text-gray-900 dark:text-neutral-100 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 placeholder:text-gray-400 dark:placeholder:text-neutral-500"
+          className="mb-4 w-full rounded border border-gray-300 dark:border-neutral-600 bg-white dark:bg-neutral-900 px-2 py-1.5 text-sm text-gray-900 dark:text-neutral-100 outline-none focus:border-gray-700 focus:ring-1 focus:ring-gray-700 placeholder:text-gray-400 dark:placeholder:text-neutral-500"
           placeholder={placeholder}
           value={value}
           onChange={(e) => setValue(e.target.value)}
@@ -69,7 +69,7 @@ export default function PromptModal({
           </button>
           <button
             onClick={() => onConfirm(value)}
-            className="rounded bg-indigo-600 px-3 py-1.5 text-sm text-white hover:bg-indigo-700 transition-colors"
+            className="rounded bg-gray-800 px-3 py-1.5 text-sm text-white hover:bg-gray-900 transition-colors dark:bg-neutral-600 dark:hover:bg-neutral-500"
           >
             {confirmText}
           </button>

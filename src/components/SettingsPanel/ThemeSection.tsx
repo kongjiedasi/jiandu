@@ -30,7 +30,7 @@ export default function ThemeSection() {
                 "flex items-start gap-3 px-3 py-2 rounded-md border cursor-pointer",
                 "transition-colors",
                 checked
-                  ? "border-indigo-500 bg-indigo-50 dark:bg-indigo-500/10 dark:border-indigo-400"
+                  ? "border-gray-700 bg-gray-200 dark:bg-neutral-600/20 dark:border-neutral-300"
                   : "border-gray-200 hover:border-gray-300 dark:border-neutral-700 dark:hover:border-neutral-600",
               ].join(" ")}
             >
@@ -40,7 +40,7 @@ export default function ThemeSection() {
                 value={opt.value}
                 checked={checked}
                 onChange={() => setTheme(opt.value)}
-                className="mt-1 accent-indigo-600"
+                className="mt-1 accent-gray-800"
               />
               <span className="flex flex-col">
                 <span className="text-sm text-gray-900 dark:text-neutral-100">

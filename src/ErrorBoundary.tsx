@@ -56,7 +56,7 @@ class ErrorBoundary extends Component<Props, State> {
           </div>
           <button
             onClick={this.handleReload}
-            className="rounded-md bg-indigo-600 px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-neutral-900"
+            className="rounded-md bg-gray-800 px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-700 focus:ring-offset-2 dark:bg-neutral-600 dark:hover:bg-neutral-500 dark:focus:ring-offset-neutral-900"
           >
             重新加载
           </button>

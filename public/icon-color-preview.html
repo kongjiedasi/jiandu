@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>简牍 - 色调与主题预览</title>
+<style>
+  :root {
+    --page-bg: #f0eee8;
+    --card-bg: #fff;
+    --text: #333;
+    --text-sec: #888;
+    --border: #e0ddd5;
+    --accent: #8b6914;
+    --accent-light: #c4a35a;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--page-bg);
+    color: var(--text);
+    padding: 30px 20px;
+    transition: background 0.3s;
+  }
+  body.dark-page {
+    --page-bg: #1a1a1a;
+    --card-bg: #262626;
+    --text: #e0e0e0;
+    --text-sec: #999;
+    --border: #404040;
+    --accent: #c4a35a;
+    --accent-light: #d4b86a;
+  }
+  .container { max-width: 1400px; margin: 0 auto; }
+  h1 { font-size: 24px; margin-bottom: 8px; text-align: center; }
+  .subtitle { text-align: center; color: var(--text-sec); margin-bottom: 24px; font-size: 14px; }
+
+  .theme-toggle {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 32px;
+  }
+  .theme-toggle-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 20px;
+    border-radius: 24px;
+    border: 2px solid var(--border);
+    background: var(--card-bg);
+    color: var(--text);
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: inherit;
+  }
+  .theme-toggle-btn:hover {
+    border-color: var(--accent-light);
+  }
+  .theme-toggle-btn svg {
+    width: 18px; height: 18px;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 24px;
+  }
+  .card {
+    background: var(--card-bg);
+    border: 2px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    position: relative;
+  }
+  .card:hover {
+    border-color: var(--accent-light);
+    box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+  }
+  .dark-page .card:hover {
+    box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+  }
+  .card.selected {
+    border-color: var(--accent);
+    box-shadow: 0 4px 24px rgba(139,105,20,0.2);
+  }
+  .dark-page .card.selected {
+    box-shadow: 0 4px 24px rgba(196,163,90,0.25);
+  }
+  .card-tag {
+    position: absolute;
+    top: 0; right: 20px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 12px;
+    padding: 4px 12px;
+    border-radius: 0 0 8px 8px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    z-index: 10;
+  }
+  .card-header {
+    padding: 16px 20px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .card-header h3 { font-size: 15px; margin-bottom: 4px; }
+  .card-header .desc { font-size: 12px; color: var(--text-sec); }
+  .card-body { padding: 0; }
+
+  /* 模拟 UI 场景 */
+  .mockapp {
+    display: flex;
+    height: 260px;
+    font-size: 12px;
+  }
+  .mock-sidebar {
+    width: 170px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    border-right: 1px solid;
+  }
+  .mock-sidebar-header {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 8px;
+    opacity: 0.5;
+  }
+  .mock-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    cursor: default;
+  }
+  .mock-item.active { font-weight: 600; }
+  .mock-item svg {
+    width: 16px; height: 16px;
+    flex-shrink: 0;
+  }
+  .mock-main {
+    flex: 1;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+  }
+  .mock-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-bottom: 12px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid;
+    opacity: 0.15;
+  }
+  .mock-doclist {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .mock-docitem {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 8px;
+    border-radius: 4px;
+  }
+  .mock-docitem svg {
+    width: 14px; height: 14px;
+    flex-shrink: 0;
+  }
+
+  /* ====== 浅色主题配色 ====== */
+
+  /* A: Indigo 浅色 */
+  .theme-indigo .mock-sidebar {
+    background: #f8fafc;
+    border-color: #e2e8f0;
+    color: #475569;
+  }
+  .theme-indigo .mock-sidebar-header { color: #64748b; }
+  .theme-indigo .mock-item:hover { background: #f1f5f9; }
+  .theme-indigo .mock-item.active { background: #e0e7ff; color: #4338ca; }
+  .theme-indigo .mock-item svg { stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .theme-indigo .mock-main { background: #fff; color: #334155; }
+  .theme-indigo .mock-docitem:hover { background: #f8fafc; }
+  .theme-indigo .mock-docitem.active { background: #e0e7ff; color: #4338ca; }
+  .theme-indigo .mock-docitem svg { stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .theme-indigo .mock-toolbar { border-color: #cbd5e1; }
+
+  /* B: 竹青浅色 */
+  .theme-bamboo .mock-sidebar {
+    background: #f4f7f4;
+    border-color: #d4e0d4;
+    color: #4a5d4a;
+  }
+  .theme-bamboo .mock-sidebar-header { color: #6b8e6b; }
+  .theme-bamboo .mock-item:hover { background: #e8f0e8; }
+  .theme-bamboo .mock-item.active { background: #d4e8d4; color: #2d5a2d; }
+  .theme-bamboo .mock-item svg { stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .theme-bamboo .mock-main { background: #fafcfa; color: #3a4a3a; }
+  .theme-bamboo .mock-docitem:hover { background: #f0f5f0; }
+  .theme-bamboo .mock-docitem.active { background: #d4e8d4; color: #2d5a2d; }
+  .theme-bamboo .mock-docitem svg { stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .theme-bamboo .mock-toolbar { border-color: #c5d5c5; }
+
+  /* C: 墨色浅色 */
+  .theme-ink .mock-sidebar {
+    background: #f5f5f3;
+    border-color: #d5d5d0;
+    color: #4a4a45;
+  }
+  .theme-ink .mock-sidebar-header { color: #7a7a75; }
+  .theme-ink .mock-item:hover { background: #eaeae8; }
+  .theme-ink .mock-item.active { background: #ddd; color: #1a1a18; }
+  .theme-ink .mock-item svg { stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .theme-ink .mock-main { background: #fafaf9; color: #333330; }
+  .theme-ink .mock-docitem:hover { background: #f0f0ee; }
+  .theme-ink .mock-docitem.active { background: #e0e0de; color: #1a1a18; }
+  .theme-ink .mock-docitem svg { stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .theme-ink .mock-toolbar { border-color: #ccc; }
+
+  /* D: 赭石浅色 */
+  .theme-ochre .mock-sidebar {
+    background: #faf6f1;
+    border-color: #e8ddd0;
+    color: #6b5344;
+  }
+  .theme-ochre .mock-sidebar-header { color: #9a8a7a; }
+  .theme-ochre .mock-item:hover { background: #f0e8dc; }
+  .theme-ochre .mock-item.active { background: #e8d8c8; color: #5a3a20; }
+  .theme-ochre .mock-item svg { stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .theme-ochre .mock-main { background: #fdfcfa; color: #5a4a3a; }
+  .theme-ochre .mock-docitem:hover { background: #f5efe6; }
+  .theme-ochre .mock-docitem.active { background: #e8ddd0; color: #5a3a20; }
+  .theme-ochre .mock-docitem svg { stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .theme-ochre .mock-toolbar { border-color: #ddd5c8; }
+
+  /* ====== 深色主题配色 ====== */
+
+  /* A: Indigo 深色 */
+  .dark-page .theme-indigo .mock-sidebar {
+    background: #1e1b2e;
+    border-color: #312e4a;
+    color: #a5b4fc;
+  }
+  .dark-page .theme-indigo .mock-sidebar-header { color: #818cf8; }
+  .dark-page .theme-indigo .mock-item:hover { background: #2e2b4a; }
+  .dark-page .theme-indigo .mock-item.active { background: #312e81; color: #c7d2fe; }
+  .dark-page .theme-indigo .mock-item svg { stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .dark-page .theme-indigo .mock-main { background: #0f0e1a; color: #c7d2fe; }
+  .dark-page .theme-indigo .mock-docitem:hover { background: #1e1b2e; }
+  .dark-page .theme-indigo .mock-docitem.active { background: #312e81; color: #e0e7ff; }
+  .dark-page .theme-indigo .mock-docitem svg { stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .dark-page .theme-indigo .mock-toolbar { border-color: #312e4a; }
+
+  /* B: 竹青深色 */
+  .dark-page .theme-bamboo .mock-sidebar {
+    background: #1a221a;
+    border-color: #2d3d2d;
+    color: #86efac;
+  }
+  .dark-page .theme-bamboo .mock-sidebar-header { color: #4ade80; }
+  .dark-page .theme-bamboo .mock-item:hover { background: #223322; }
+  .dark-page .theme-bamboo .mock-item.active { background: #14532d; color: #bbf7d0; }
+  .dark-page .theme-bamboo .mock-item svg { stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .dark-page .theme-bamboo .mock-main { background: #0f1a0f; color: #bbf7d0; }
+  .dark-page .theme-bamboo .mock-docitem:hover { background: #1a221a; }
+  .dark-page .theme-bamboo .mock-docitem.active { background: #14532d; color: #dcfce7; }
+  .dark-page .theme-bamboo .mock-docitem svg { stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .dark-page .theme-bamboo .mock-toolbar { border-color: #2d3d2d; }
+
+  /* C: 墨色深色 */
+  .dark-page .theme-ink .mock-sidebar {
+    background: #1f1f1d;
+    border-color: #353533;
+    color: #d4d4cf;
+  }
+  .dark-page .theme-ink .mock-sidebar-header { color: #a3a39d; }
+  .dark-page .theme-ink .mock-item:hover { background: #2a2a28; }
+  .dark-page .theme-ink .mock-item.active { background: #3a3a38; color: #f5f5f0; }
+  .dark-page .theme-ink .mock-item svg { stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .dark-page .theme-ink .mock-main { background: #141413; color: #e8e8e3; }
+  .dark-page .theme-ink .mock-docitem:hover { background: #1f1f1d; }
+  .dark-page .theme-ink .mock-docitem.active { background: #3a3a38; color: #ffffff; }
+  .dark-page .theme-ink .mock-docitem svg { stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .dark-page .theme-ink .mock-toolbar { border-color: #353533; }
+
+  /* D: 赭石深色 */
+  .dark-page .theme-ochre .mock-sidebar {
+    background: #2a2218;
+    border-color: #4a3d2d;
+    color: #d4c4a8;
+  }
+  .dark-page .theme-ochre .mock-sidebar-header { color: #b8a078; }
+  .dark-page .theme-ochre .mock-item:hover { background: #3d3222; }
+  .dark-page .theme-ochre .mock-item.active { background: #5a4a32; color: #f0e6d2; }
+  .dark-page .theme-ochre .mock-item svg { stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .dark-page .theme-ochre .mock-main { background: #1f1810; color: #e8dcc8; }
+  .dark-page .theme-ochre .mock-docitem:hover { background: #2a2218; }
+  .dark-page .theme-ochre .mock-docitem.active { background: #5a4a32; color: #f5efe6; }
+  .dark-page .theme-ochre .mock-docitem svg { stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .dark-page .theme-ochre .mock-toolbar { border-color: #4a3d2d; }
+
+  .selector {
+    margin-top: 40px;
+    text-align: center;
+    padding: 24px;
+    background: var(--card-bg);
+    border-radius: 12px;
+    border: 2px dashed var(--border);
+  }
+  .selector p { color: var(--text-sec); font-size: 14px; }
+  .selector .choice { color: var(--accent); font-weight: 600; font-size: 18px; margin-top: 8px; }
+
+  @media (max-width: 768px) {
+    .grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>色调与主题预览</h1>
+  <p class="subtitle">点击卡片选择配色方案，使用顶部按钮切换浅色/深色主题</p>
+
+  <div class="theme-toggle">
+    <button class="theme-toggle-btn" id="themeBtn" onclick="toggleTheme()">
+      <svg id="moonIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      <svg id="sunIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+      <span id="themeLabel">切换深色主题</span>
+    </button>
+  </div>
+
+  <div class="grid">
+    <!-- A: Indigo -->
+    <div class="card theme-indigo" data-choice="A" onclick="select(this)">
+      <div class="card-tag">A</div>
+      <div class="card-header">
+        <h3>Indigo 靛蓝</h3>
+        <div class="desc">现代科技感，清爽明快</div>
+      </div>
+      <div class="card-body">
+        <div class="mockapp">
+          <div class="mock-sidebar">
+            <div class="mock-sidebar-header">文档库</div>
+            <div class="mock-item active">
+              <svg viewBox="0 0 20 20"><rect x="3" y="2" width="5" height="16" rx="1"/><rect x="9" y="1" width="5" height="18" rx="1"/><rect x="15" y="2" width="5" height="16" rx="1"/><line x1="2" y1="7" x2="18" y2="7"/><line x1="2" y1="13" x2="18" y2="13"/></svg>
+              <span>工作笔记</span>
+            </div>
+            <div class="mock-item">
+              <svg viewBox="0 0 20 20"><rect x="3" y="2" width="5" height="16" rx="1"/><rect x="9" y="1" width="5" height="18" rx="1"/><rect x="15" y="2" width="5" height="16" rx="1"/><line x1="2" y1="7" x2="18" y2="7"/><line x1="2" y1="13" x2="18" y2="13"/></svg>
+              <span>学习资料</span>
+            </div>
+            <div class="mock-item">
+              <svg viewBox="0 0 20 20"><rect x="3" y="2" width="5" height="16" rx="1"/><rect x="9" y="1" width="5" height="18" rx="1"/><rect x="15" y="2" width="5" height="16" rx="1"/><line x1="2" y1="7" x2="18" y2="7"/><line x1="2" y1="13" x2="18" y2="13"/></svg>
+              <span>个人日记</span>
+            </div>
+          </div>
+          <div class="mock-main">
+            <div class="mock-toolbar">
+              <svg width="14" height="14" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><path d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"/></svg>
+              <span style="opacity:0.5">搜索文档...</span>
+            </div>
+            <div class="mock-doclist">
+              <div class="mock-docitem active">
+                <svg viewBox="0 0 18 18"><path d="M3 1 L11 1 L15 5 L15 16 Q15 17 14 17 L4 17 Q3 17 3 16 L3 2 Q3 1 4 1"/><path d="M11 1 L11 5 L15 5"/><line x1="5" y1="8" x2="13" y2="8"/><line x1="5" y1="11" x2="12" y2="11"/></svg>
+                <span>项目计划.md</span>
+              </div>
+              <div class="mock-docitem">
+                <svg viewBox="0 0 18 18"><path d="M3 1 L11 1 L15 5 L15 16 Q15 17 14 17 L4 17 Q3 17 3 16 L3 2 Q3 1 4 1"/><path d="M11 1 L11 5 L15 5"/><line x1="5" y1="8" x2="13" y2="8"/><line x1="5" y1="11" x2="12" y2="11"/></svg>
+                <span>会议纪要.md</span>
+              </div>
+              <div class="mock-docitem">
+                <svg viewBox="0 0 18 18"><path d="M3 1 L11 1 L15 5 L15 16 Q15 17 14 17 L4 17 Q3 17 3 16 L3 2 Q3 1 4 1"/><path d="M11 1 L11 5 L15 5"/><line x1="5" y1="8" x2="13" y2="8"/><line x1="5" y1="11" x2="12" y2="11"/></svg>
+                <span>需求分析.md</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- B: 竹青 -->
+    <div class="card theme-bamboo" data-choice="B" onclick="select(this)">
+      <div class="card-tag">B</div>
+      <div class="card-header">
+        <h3>竹青色</h3>
+        <div class="desc">清新自然，文人雅士的克制与宁静</div>
+      </div>
+      <div class="card-body">
+        <div class="mockapp">
+          <div class="mock-sidebar">
+            <div class="mock-sidebar-header">文档库</div>
+            <div class="mock-item active">
+              <svg viewBox="0 0 20 20"><rect x="3" y="2" width="5" height="16" rx="1"/><rect x="9" y="1" width="5" height="18" rx="1"/><rect x="15" y="2" width="5" height="16" rx="1"/><line x1="2" y1="7" x2="18" y2="7"/><line x1="2" y1="13" x2="18" y2="13"/></svg>
+              <span>工作笔记</span>
+            </div>
+            <div class="mock-item">
+              <svg viewBox="0 0 20 20"><rect x="3" y="2" width="5" height="16" rx="1"/><rect x="9" y="1" width="5" height="18" rx="1"/><rect x="15" y="2" width="5" height="16" rx="1"/><line x1="2" y1="7" x2="18" y2="7"/><line x1="2" y1="13" x2="18" y2="13"/></svg>
+              <span>学习资料</span>
+            </div>
+            <div class="mock-item">
+              <svg viewBox="0 0 20 20"><rect x="3" y="2" width="5" height="16" rx="1"/><rect x="9" y="1" width="5" height="18" rx="1"/><rect x="15" y="2" width="5" height="16" rx="1"/><line x1="2" y1="7" x2="18" y2="7"/><line x1="2" y1="13" x2="18" y2="13"/></svg>
+              <span>个人日记</span>
+            </div>
+          </div>
+          <div class="mock-main">
+            <div class="mock-toolbar">
+              <svg width="14" height="14" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><path d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"/></svg>
+              <span style="opacity:0.5">搜索文档...</span>
+            </div>
+            <div class="mock-doclist">
+              <div class="mock-docitem active">
+                <svg viewBox="0 0 18 18"><path d="M3 1 L11 1 L15 5 L15 16 Q15 17 14 17 L4 17 Q3 17 3 16 L3 2 Q3 1 4 1"/><path d="M11 1 L11 5 L15 5"/><line x1="5" y1="8" x2="13" y2="8"/><line x1="5" y1="11" x2="12" y2="11"/></svg>
+                <span>项目计划.md</span>
+              </div>
+              <div class="mock-docitem">
+                <svg viewBox="0 0 18 18"><path d="M3 1 L11 1 L15 5 L15 16 Q15 17 14 17 L4 17 Q3 17 3 16 L3 2 Q3 1 4 1"/><path d="M11 1 L11 5 L15 5"/><line x1="5" y1="8" x2="13" y2="8"/><line x1="5" y1="11" x2="12" y2="11"/></svg>
+                <span>会议纪要.md</span>
+              </div>
+              <div class="mock-docitem">
+                <svg viewBox="0 0 18 18"><path d="M3 1 L11 1 L15 5 L15 16 Q15 17 14 17 L4 17 Q3 17 3 16 L3 2 Q3 1 4 1"/><path d="M11 1 L11 5 L15 5"/><line x1="5" y1="8" x2="13" y2="8"/><line x1="5" y1="11" x2="12" y2="11"/></svg>
+                <span>需求分析.md</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- C: 墨色 -->
+    <div class="card theme-ink" data-choice="C" onclick="select(this)">
+      <div class="card-tag">C</div>
+      <div class="card-header">
+        <h3>墨色</h3>
+        <div class="desc">如书法墨汁与宣纸，沉稳内敛，最具传统文化底蕴</div>
+      </div>
+      <div class="card-body">
+        <div class="mockapp">
+          <div class="mock-sidebar">
+            <div class="mock-sidebar-header">文档库</div>
+            <div class="mock-item active">
+              <svg viewBox="0 0 20 20"><rect x="3" y="2" width="5" height="16" rx="1"/><rect x="9" y="1" width="5" height="18" rx="1"/><rect x="15" y="2" width="5" height="16" rx="1"/><line x1="2" y1="7" x2="18" y2="7"/><line x1="2" y1="13" x2="18" y2="13"/></svg>
+              <span>工作笔记</span>
+            </div>
+            <div class="mock-item">
+              <svg viewBox="0 0 20 20"><rect x="3" y="2" width="5" height="16" rx="1"/><rect x="9" y="1" width="5" height="18" rx="1"/><rect x="15" y="2" width="5" height="16" rx="1"/><line x1="2" y1="7" x2="18" y2="7"/><line x1="2" y1="13" x2="18" y2="13"/></svg>
+              <span>学习资料</span>
+            </div>
+            <div class="mock-item">
+              <svg viewBox="0 0 20 20"><rect x="3" y="2" width="5" height="16" rx="1"/><rect x="9" y="1" width="5" height="18" rx="1"/><rect x="15" y="2" width="5" height="16" rx="1"/><line x1="2" y1="7" x2="18" y2="7"/><line x1="2" y1="13" x2="18" y2="13"/></svg>
+              <span>个人日记</span>
+            </div>
+          </div>
+          <div class="mock-main">
+            <div class="mock-toolbar">
+              <svg width="14" height="14" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><path d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"/></svg>
+              <span style="opacity:0.5">搜索文档...</span>
+            </div>
+            <div class="mock-doclist">
+              <div class="mock-docitem active">
+                <svg viewBox="0 0 18 18"><path d="M3 1 L11 1 L15 5 L15 16 Q15 17 14 17 L4 17 Q3 17 3 16 L3 2 Q3 1 4 1"/><path d="M11 1 L11 5 L15 5"/><line x1="5" y1="8" x2="13" y2="8"/><line x1="5" y1="11" x2="12" y2="11"/></svg>
+                <span>项目计划.md</span>
+              </div>
+              <div class="mock-docitem">
+                <svg viewBox="0 0 18 18"><path d="M3 1 L11 1 L15 5 L15 16 Q15 17 14 17 L4 17 Q3 17 3 16 L3 2 Q3 1 4 1"/><path d="M11 1 L11 5 L15 5"/><line x1="5" y1="8" x2="13" y2="8"/><line x1="5" y1="11" x2="12" y2="11"/></svg>
+                <span>会议纪要.md</span>
+              </div>
+              <div class="mock-docitem">
+                <svg viewBox="0 0 18 18"><path d="M3 1 L11 1 L15 5 L15 16 Q15 17 14 17 L4 17 Q3 17 3 16 L3 2 Q3 1 4 1"/><path d="M11 1 L11 5 L15 5"/><line x1="5" y1="8" x2="13" y2="8"/><line x1="5" y1="11" x2="12" y2="11"/></svg>
+                <span>需求分析.md</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- D: 赭石暖棕 -->
+    <div class="card theme-ochre" data-choice="D" onclick="select(this)">
+      <div class="card-tag">D</div>
+      <div class="card-header">
+        <h3>赭石暖棕</h3>
+        <div class="desc">竹木与丝绳的自然暖色，温润古朴，像翻开一本旧书</div>
+      </div>
+      <div class="card-body">
+        <div class="mockapp">
+          <div class="mock-sidebar">
+            <div class="mock-sidebar-header">文档库</div>
+            <div class="mock-item active">
+              <svg viewBox="0 0 20 20"><rect x="3" y="2" width="5" height="16" rx="1"/><rect x="9" y="1" width="5" height="18" rx="1"/><rect x="15" y="2" width="5" height="16" rx="1"/><line x1="2" y1="7" x2="18" y2="7"/><line x1="2" y1="13" x2="18" y2="13"/></svg>
+              <span>工作笔记</span>
+            </div>
+            <div class="mock-item">
+              <svg viewBox="0 0 20 20"><rect x="3" y="2" width="5" height="16" rx="1"/><rect x="9" y="1" width="5" height="18" rx="1"/><rect x="15" y="2" width="5" height="16" rx="1"/><line x1="2" y1="7" x2="18" y2="7"/><line x1="2" y1="13" x2="18" y2="13"/></svg>
+              <span>学习资料</span>
+            </div>
+            <div class="mock-item">
+              <svg viewBox="0 0 20 20"><rect x="3" y="2" width="5" height="16" rx="1"/><rect x="9" y="1" width="5" height="18" rx="1"/><rect x="15" y="2" width="5" height="16" rx="1"/><line x1="2" y1="7" x2="18" y2="7"/><line x1="2" y1="13" x2="18" y2="13"/></svg>
+              <span>个人日记</span>
+            </div>
+          </div>
+          <div class="mock-main">
+            <div class="mock-toolbar">
+              <svg width="14" height="14" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><path d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"/></svg>
+              <span style="opacity:0.5">搜索文档...</span>
+            </div>
+            <div class="mock-doclist">
+              <div class="mock-docitem active">
+                <svg viewBox="0 0 18 18"><path d="M3 1 L11 1 L15 5 L15 16 Q15 17 14 17 L4 17 Q3 17 3 16 L3 2 Q3 1 4 1"/><path d="M11 1 L11 5 L15 5"/><line x1="5" y1="8" x2="13" y2="8"/><line x1="5" y1="11" x2="12" y2="11"/></svg>
+                <span>项目计划.md</span>
+              </div>
+              <div class="mock-docitem">
+                <svg viewBox="0 0 18 18"><path d="M3 1 L11 1 L15 5 L15 16 Q15 17 14 17 L4 17 Q3 17 3 16 L3 2 Q3 1 4 1"/><path d="M11 1 L11 5 L15 5"/><line x1="5" y1="8" x2="13" y2="8"/><line x1="5" y1="11" x2="12" y2="11"/></svg>
+                <span>会议纪要.md</span>
+              </div>
+              <div class="mock-docitem">
+                <svg viewBox="0 0 18 18"><path d="M3 1 L11 1 L15 5 L15 16 Q15 17 14 17 L4 17 Q3 17 3 16 L3 2 Q3 1 4 1"/><path d="M11 1 L11 5 L15 5"/><line x1="5" y1="8" x2="13" y2="8"/><line x1="5" y1="11" x2="12" y2="11"/></svg>
+                <span>需求分析.md</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="selector">
+    <p>当前选择</p>
+    <div class="choice" id="result">请点击上方卡片选择</div>
+  </div>
+</div>
+
+<script>
+  let isDark = false;
+  function toggleTheme() {
+    isDark = !isDark;
+    document.body.classList.toggle('dark-page', isDark);
+    document.getElementById('moonIcon').style.display = isDark ? 'none' : 'block';
+    document.getElementById('sunIcon').style.display = isDark ? 'block' : 'none';
+    document.getElementById('themeLabel').textContent = isDark ? '切换浅色主题' : '切换深色主题';
+  }
+  function select(el) {
+    document.querySelectorAll('.card').forEach(c => c.classList.remove('selected'));
+    el.classList.add('selected');
+    const choice = el.dataset.choice;
+    const labels = {
+      A: 'A. Indigo 靛蓝',
+      B: 'B. 竹青色',
+      C: 'C. 墨色',
+      D: 'D. 赭石暖棕'
+    };
+    document.getElementById('result').textContent = labels[choice] + (isDark ? '（深色模式）' : '（浅色模式）');
+  }
+</script>
+</body>
+</html>

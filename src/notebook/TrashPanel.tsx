@@ -75,7 +75,7 @@ function TrashItemRow({
       <div className="flex items-center gap-2 shrink-0">
         <button
           onClick={() => onRestore(item)}
-          className="px-3 py-1.5 text-xs rounded-md text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 font-medium transition-colors border border-indigo-200 dark:border-indigo-800 hover:border-indigo-300 dark:hover:border-indigo-700"
+          className="px-3 py-1.5 text-xs rounded-md text-gray-800 dark:text-neutral-200 hover:bg-gray-200 dark:hover:bg-neutral-800 font-medium transition-colors border border-gray-300 dark:border-neutral-700 hover:border-gray-400 dark:hover:border-neutral-600"
           title="恢复"
         >
           恢复
@@ -194,7 +194,7 @@ export default function TrashPanel({ onBack }: TrashPanelProps) {
       onContextMenu={(e) => e.preventDefault()}
     >
       {/* 顶部标题 + 返回 */}
-      <div className="flex items-center justify-between px-5 py-3 border-b border-gray-200 dark:border-neutral-800 shrink-0 bg-white dark:bg-neutral-900">
+      <div className="flex items-center justify-between px-5 py-3 border-b border-gray-200 dark:border-neutral-700 shrink-0 bg-gray-50 dark:bg-neutral-950">
         <div className="flex items-center gap-2">
           <TrashIcon className="w-5 h-5 text-gray-500 dark:text-neutral-400" />
           <span className="font-semibold text-gray-700 dark:text-neutral-100 text-base">回收站</span>
@@ -204,7 +204,7 @@ export default function TrashPanel({ onBack }: TrashPanelProps) {
         </div>
         <button
           onClick={onBack}
-          className="text-sm text-gray-500 dark:text-neutral-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors flex items-center gap-1"
+          className="text-sm text-gray-500 dark:text-neutral-400 hover:text-gray-800 dark:hover:text-neutral-200 transition-colors flex items-center gap-1"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />

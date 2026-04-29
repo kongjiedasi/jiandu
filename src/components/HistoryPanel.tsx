@@ -174,14 +174,14 @@ export default function HistoryPanel({ docId, onClose }: HistoryPanelProps) {
                       className={[
                         'w-full text-left px-3 py-2 transition-colors',
                         isSelected
-                          ? 'bg-indigo-50 dark:bg-indigo-900/30'
+                          ? 'bg-gray-200 dark:bg-neutral-700/60'
                           : 'hover:bg-gray-50 dark:hover:bg-neutral-700',
                       ].join(' ')}
                     >
                       <div className={[
                         'text-xs font-medium truncate',
                         isSelected
-                          ? 'text-indigo-700 dark:text-indigo-300'
+                          ? 'text-gray-800 dark:text-neutral-100'
                           : 'text-gray-700 dark:text-neutral-300',
                       ].join(' ')}>
                         {formatTime(s.snapshot_at)}
@@ -210,7 +210,7 @@ export default function HistoryPanel({ docId, onClose }: HistoryPanelProps) {
                   <button
                     onClick={() => setConfirmOpen(true)}
                     disabled={restoring}
-                    className="rounded bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 px-3 py-1.5 text-xs font-medium text-white transition-colors"
+                    className="rounded bg-gray-800 hover:bg-gray-900 disabled:opacity-50 px-3 py-1.5 text-xs font-medium text-white transition-colors dark:bg-neutral-600 dark:hover:bg-neutral-500"
                   >
                     {restoring ? '恢复中…' : '恢复此版本'}
                   </button>

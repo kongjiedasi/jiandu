@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>简牍 - 回收站图标预览</title>
+<style>
+  :root {
+    --bg: #f0eee8;
+    --card-bg: #fff;
+    --text: #333;
+    --text-sec: #888;
+    --border: #e0ddd5;
+    --accent: #8b6914;
+    --accent-light: #c4a35a;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 40px 20px;
+  }
+  .container { max-width: 1200px; margin: 0 auto; }
+  h1 { font-size: 24px; margin-bottom: 8px; text-align: center; }
+  .subtitle { text-align: center; color: var(--text-sec); margin-bottom: 40px; font-size: 14px; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 24px;
+  }
+  .card {
+    background: var(--card-bg);
+    border: 2px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    position: relative;
+  }
+  .card:hover {
+    border-color: var(--accent-light);
+    box-shadow: 0 4px 20px rgba(139,105,20,0.08);
+  }
+  .card.selected {
+    border-color: var(--accent);
+    box-shadow: 0 4px 24px rgba(139,105,20,0.15);
+    background: #fdfbf5;
+  }
+  .card-tag {
+    position: absolute;
+    top: -1px; right: 28px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 12px;
+    padding: 4px 12px;
+    border-radius: 0 0 8px 8px;
+    font-weight: 600;
+    letter-spacing: 1px;
+  }
+  .card h3 { font-size: 16px; margin-bottom: 6px; }
+  .card .desc { font-size: 13px; color: var(--text-sec); margin-bottom: 20px; line-height: 1.6; }
+  .preview-area {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .scene {
+    background: #faf9f6;
+    border-radius: 12px;
+    padding: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+  }
+  .scene-label {
+    font-size: 11px;
+    color: var(--text-sec);
+    text-align: center;
+    margin-top: 8px;
+  }
+  .scene-box { text-align: center; }
+
+  .icon-svg { stroke: #5a4a32; stroke-width: 1.6; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .icon-svg.thin { stroke-width: 1.4; }
+  .icon-svg.fill-dot { fill: #5a4a32; }
+
+  .mock-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 16px;
+    background: #f5f5f3;
+    border-radius: 8px;
+    font-size: 13px;
+    color: #5a4a32;
+  }
+
+  .selector {
+    margin-top: 40px;
+    text-align: center;
+    padding: 24px;
+    background: var(--card-bg);
+    border-radius: 12px;
+    border: 2px dashed var(--border);
+  }
+  .selector p { color: var(--text-sec); font-size: 14px; }
+  .selector .choice { color: var(--accent); font-weight: 600; font-size: 18px; margin-top: 8px; }
+
+  @media (max-width: 768px) {
+    .grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>回收站图标选择</h1>
+  <p class="subtitle">点击卡片选择回收站入口的图标设计，每个选项展示了「按钮场景」和「列表项场景」</p>
+
+  <div class="grid">
+    <!-- A: 断简 -->
+    <div class="card" data-choice="A" onclick="select(this)">
+      <div class="card-tag">A</div>
+      <h3>断简</h3>
+      <p class="desc">竹简从中断裂为两截，象征废弃的文书。意象直接，和"简牍"主题高度统一。</p>
+      <div class="preview-area">
+        <div class="scene-box">
+          <div class="scene">
+            <div class="mock-btn">
+              <svg class="icon-svg" width="20" height="20" viewBox="0 0 20 20">
+                <!-- 上半截竹简 -->
+                <rect x="6" y="2" width="3" height="6" rx="0.8"/>
+                <rect x="11" y="2" width="3" height="5" rx="0.8"/>
+                <line x1="5" y1="7" x2="15" y2="7"/>
+                <!-- 断裂锯齿 -->
+                <path d="M7 9 L8 8.5 L9 9 L10 8.5 L11 9 L12 8.5 L13 9"/>
+                <!-- 下半截竹简 -->
+                <rect x="6" y="10" width="3" height="8" rx="0.8"/>
+                <rect x="11" y="10" width="3" height="7" rx="0.8"/>
+                <line x1="5" y1="10" x2="15" y2="10"/>
+                <line x1="5" y1="15" x2="13" y2="15"/>
+              </svg>
+              <span>回收站</span>
+            </div>
+          </div>
+          <div class="scene-label">底部按钮场景</div>
+        </div>
+        <div class="scene-box">
+          <div class="scene">
+            <svg class="icon-svg" width="48" height="48" viewBox="0 0 48 48">
+              <!-- 上半截 -->
+              <rect x="14" y="6" width="6" height="14" rx="1.5"/>
+              <rect x="26" y="6" width="6" height="12" rx="1.5"/>
+              <line x1="10" y1="14" x2="36" y2="14"/>
+              <!-- 断裂 -->
+              <path d="M14 22 L16 20.5 L18 22 L20 20.5 L22 22 L24 20.5 L26 22 L28 20.5 L30 22 L32 20.5" stroke-width="1.4"/>
+              <!-- 下半截 -->
+              <rect x="14" y="24" width="6" height="18" rx="1.5"/>
+              <rect x="26" y="24" width="6" height="16" rx="1.5"/>
+              <line x1="10" y1="24" x2="36" y2="24"/>
+              <line x1="10" y1="34" x2="32" y2="34"/>
+            </svg>
+          </div>
+          <div class="scene-label">大尺寸图标</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- B: 火焚简 -->
+    <div class="card" data-choice="B" onclick="select(this)">
+      <div class="card-tag">B</div>
+      <h3>火焚简</h3>
+      <p class="desc">竹简上有火焰线条，呼应古代"焚书"意象。视觉上有动感，但可能稍显强烈。</p>
+      <div class="preview-area">
+        <div class="scene-box">
+          <div class="scene">
+            <div class="mock-btn">
+              <svg class="icon-svg" width="20" height="20" viewBox="0 0 20 20">
+                <!-- 竹简 -->
+                <rect x="5" y="3" width="3" height="14" rx="0.8"/>
+                <rect x="10" y="3" width="3" height="14" rx="0.8"/>
+                <line x1="4" y1="8" x2="14" y2="8"/>
+                <line x1="4" y1="13" x2="14" y2="13"/>
+                <!-- 火焰 -->
+                <path d="M7 1 Q6.5 -0.5 7 -1.5 Q8 -0.5 8 1" stroke-width="1.2"/>
+                <path d="M11 1 Q10.5 -0.5 11 -1.5 Q12 -0.5 12 1" stroke-width="1.2"/>
+              </svg>
+              <span>回收站</span>
+            </div>
+          </div>
+          <div class="scene-label">底部按钮场景</div>
+        </div>
+        <div class="scene-box">
+          <div class="scene">
+            <svg class="icon-svg" width="48" height="48" viewBox="0 0 48 48">
+              <!-- 竹简 -->
+              <rect x="14" y="10" width="6" height="28" rx="1.5"/>
+              <rect x="26" y="10" width="6" height="28" rx="1.5"/>
+              <line x1="10" y1="20" x2="36" y2="20"/>
+              <line x1="10" y1="30" x2="36" y2="30"/>
+              <!-- 火焰 -->
+              <path d="M17 6 Q16 2 17 0 Q20 2 19 6" stroke-width="1.4"/>
+              <path d="M29 6 Q28 2 29 0 Q32 2 31 6" stroke-width="1.4"/>
+            </svg>
+          </div>
+          <div class="scene-label">大尺寸图标</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- C: 废篓 -->
+    <div class="card" data-choice="C" onclick="select(this)">
+      <div class="card-tag">C</div>
+      <div class="card-tag">C</div>
+      <h3>废篓（竹编）</h3>
+      <p class="desc">竹编的篓子，里面有散落的竹简片。是"废纸篓"的古典版，趣味性强，但元素较多。</p>
+      <div class="preview-area">
+        <div class="scene-box">
+          <div class="scene">
+            <div class="mock-btn">
+              <svg class="icon-svg" width="20" height="20" viewBox="0 0 20 20">
+                <!-- 篓子 -->
+                <path d="M5 6 L15 6 L14 16 Q14 17 13 17 L7 17 Q6 17 6 16 Z"/>
+                <!-- 竹编纹理 -->
+                <line x1="5.5" y1="9" x2="14.5" y2="9" stroke-width="1.2"/>
+                <line x1="6" y1="12" x2="14" y2="12" stroke-width="1.2"/>
+                <line x1="6.5" y1="15" x2="13.5" y2="15" stroke-width="1.2"/>
+                <!-- 提手 -->
+                <path d="M7 6 Q10 2 13 6"/>
+                <!-- 里面的竹简 -->
+                <line x1="8" y1="5" x2="9" y2="3" stroke-width="1.2"/>
+                <line x1="11" y1="5" x2="12" y2="3" stroke-width="1.2"/>
+              </svg>
+              <span>回收站</span>
+            </div>
+          </div>
+          <div class="scene-label">底部按钮场景</div>
+        </div>
+        <div class="scene-box">
+          <div class="scene">
+            <svg class="icon-svg" width="48" height="48" viewBox="0 0 48 48">
+              <!-- 篓子 -->
+              <path d="M12 14 L36 14 L34 40 Q34 42 32 42 L16 42 Q14 42 14 40 Z"/>
+              <!-- 竹编纹理 -->
+              <line x1="12" y1="22" x2="36" y2="22" stroke-width="1.4"/>
+              <line x1="13" y1="28" x2="35" y2="28" stroke-width="1.4"/>
+              <line x1="14" y1="34" x2="34" y2="34" stroke-width="1.4"/>
+              <!-- 提手 -->
+              <path d="M16 14 Q24 4 32 14" stroke-width="1.6"/>
+              <!-- 里面的竹简 -->
+              <line x1="18" y1="12" x2="20" y2="6" stroke-width="1.4"/>
+              <line x1="24" y1="12" x2="24" y2="5" stroke-width="1.4"/>
+              <line x1="30" y1="12" x2="28" y2="6" stroke-width="1.4"/>
+            </svg>
+          </div>
+          <div class="scene-label">大尺寸图标</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- D: 线框垃圾桶 -->
+    <div class="card" data-choice="D" onclick="select(this)">
+      <div class="card-tag">D</div>
+      <h3>线框垃圾桶</h3>
+      <p class="desc">保留垃圾桶的现代通用隐喻，但重新绘制成精致线框风格，和其他图标保持统一的线条语言。</p>
+      <div class="preview-area">
+        <div class="scene-box">
+          <div class="scene">
+            <div class="mock-btn">
+              <svg class="icon-svg" width="20" height="20" viewBox="0 0 20 20">
+                <!-- 桶身 -->
+                <path d="M4 6 L16 6 L15 16 Q15 17 14 17 L6 17 Q5 17 5 16 Z"/>
+                <!-- 桶盖 -->
+                <path d="M3 6 L17 6"/>
+                <path d="M7 6 L7 4 Q7 3 8 3 L12 3 Q13 3 13 4 L13 6"/>
+                <!-- 竖纹 -->
+                <line x1="7.5" y1="8" x2="7.5" y2="15"/>
+                <line x1="10" y1="8" x2="10" y2="15"/>
+                <line x1="12.5" y1="8" x2="12.5" y2="15"/>
+              </svg>
+              <span>回收站</span>
+            </div>
+          </div>
+          <div class="scene-label">底部按钮场景</div>
+        </div>
+        <div class="scene-box">
+          <div class="scene">
+            <svg class="icon-svg" width="48" height="48" viewBox="0 0 48 48">
+              <!-- 桶身 -->
+              <path d="M8 14 L40 14 L38 40 Q38 42 36 42 L12 42 Q10 42 10 40 Z"/>
+              <!-- 桶盖 -->
+              <path d="M6 14 L42 14"/>
+              <path d="M16 14 L16 8 Q16 6 18 6 L30 6 Q32 6 32 8 L32 14"/>
+              <!-- 竖纹 -->
+              <line x1="16" y1="18" x2="16" y2="38"/>
+              <line x1="24" y1="18" x2="24" y2="38"/>
+              <line x1="32" y1="18" x2="32" y2="38"/>
+            </svg>
+          </div>
+          <div class="scene-label">大尺寸图标</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="selector">
+    <p>当前选择</p>
+    <div class="choice" id="result">请点击上方卡片选择</div>
+  </div>
+</div>
+
+<script>
+  function select(el) {
+    document.querySelectorAll('.card').forEach(c => c.classList.remove('selected'));
+    el.classList.add('selected');
+    const choice = el.dataset.choice;
+    const labels = {
+      A: 'A. 断简',
+      B: 'B. 火焚简',
+      C: 'C. 废篓（竹编）',
+      D: 'D. 线框垃圾桶'
+    };
+    document.getElementById('result').textContent = labels[choice];
+  }
+</script>
+</body>
+</html>

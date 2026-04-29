@@ -119,7 +119,7 @@ export default function DataDirSection() {
         <button
           type="button"
           onClick={handlePick}
-          className="px-3 py-2 text-sm bg-indigo-600 text-white rounded hover:bg-indigo-700"
+          className="px-3 py-2 text-sm bg-gray-800 text-white rounded hover:bg-gray-900 dark:bg-neutral-600 dark:hover:bg-neutral-500"
         >
           切换数据目录
         </button>
