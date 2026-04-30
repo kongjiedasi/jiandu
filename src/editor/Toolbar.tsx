@@ -149,6 +149,20 @@ export default function Toolbar({ editor, endSlot }: ToolbarProps) {
         代码块
       </ToolbarButton>
 
+      <Divider />
+
+      {/* 表格 */}
+      <ToolbarButton
+        onClick={() => editor.chain().focus().insertTable({ rows: 3, cols: 2, withHeaderRow: true }).run()}
+        isActive={editor.isActive("table")}
+        title="插入表格 (3x2)"
+      >
+        <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="2" strokeLinecap="round" strokeLinejoin="round"/>
+          <path d="M3 9h18M9 21V9" strokeLinecap="round" strokeLinejoin="round"/>
+        </svg>
+      </ToolbarButton>
+
       {endSlot && (
         <div className="ml-auto flex items-center">
           {endSlot}

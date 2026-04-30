@@ -83,6 +83,16 @@ export const SLASH_COMMANDS: SlashCommand[] = [
     keywords: ["codeblock", "pre", "daimakuai", "dmk", "代码块", "代码"],
     execute: (editor) => editor.chain().focus().toggleCodeBlock().run(),
   },
+  {
+    id: "table",
+    label: "表格",
+    description: "插入可编辑的表格",
+    keywords: ["table", "biaoge", "bg", "表格"],
+    execute: () => {
+      // 通过自定义事件触发对话框打开
+      window.dispatchEvent(new CustomEvent("open-table-insert-dialog"));
+    },
+  },
 ];
 
 /** 缓存最近 8 次查询结果，避免高频输入时重复计算 */

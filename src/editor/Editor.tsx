@@ -10,6 +10,8 @@ import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import ImageWithHash from "./extensions/ImageWithHash";
 import Toolbar from "./Toolbar";
+import TableToolbar from "./TableToolbar";
+import TableInsertDialog from "./components/TableInsertDialog";
 import { SlashCommandExtension } from "./slash-command";
 import SaveStatus from "../components/SaveStatus";
 import EditorContextMenu from "../components/EditorContextMenu";
@@ -174,9 +176,21 @@ export default function Editor() {
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [tableDialogOpen, setTableDialogOpen] = useState(false);
   const uploadingRef = useRef(false);
   // Tauri Windows 上 drop 事件会重复触发，用 Set 防止同一条路径被并发重复处理
   const processingPathsRef = useRef<Set<string>>(new Set());
+
+  // 监听表格插入对话框事件
+  useEffect(() => {
+    const handleOpenTableDialog = () => {
+      setTableDialogOpen(true);
+    };
+    window.addEventListener("open-table-insert-dialog", handleOpenTableDialog);
+    return () => {
+      window.removeEventListener("open-table-insert-dialog", handleOpenTableDialog);
+    };
+  }, []);
 
   // 切换文档时重置编辑器内容（不触发 dirty）
   useEffect(() => {
@@ -460,7 +474,8 @@ export default function Editor() {
           />
         </div>
       </div>
-      <div className="flex-1 overflow-y-auto">
+      <div className="relative flex-1 overflow-y-auto">
+        <TableToolbar editor={editor} />
         <div className="px-12 pt-10 pb-4">
           <input
             type="text"
@@ -489,6 +504,14 @@ export default function Editor() {
           onClose={() => setHistoryOpen(false)}
         />
       )}
+
+      <TableInsertDialog
+        isOpen={tableDialogOpen}
+        onClose={() => setTableDialogOpen(false)}
+        onConfirm={(rows, cols) => {
+          editor?.chain().focus().insertTable({ rows, cols, withHeaderRow: true }).run();
+        }}
+      />
     </div>
   );
 }
