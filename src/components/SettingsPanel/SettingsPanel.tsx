@@ -21,10 +21,15 @@ export default function SettingsPanel() {
     return () => window.removeEventListener("keydown", handler);
   }, [isOpen, close]);
 
+  // 禁用设置面板内的鼠标右键菜单，仅在此面板区域生效，不影响应用其他页面
+  const handleContextMenu = (e: React.MouseEvent) => {
+    e.preventDefault();
+  };
+
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50">
+    <div className="fixed inset-0 z-50" onContextMenu={handleContextMenu}>
       {/* 遮罩 */}
       <div
         className="absolute inset-0 bg-black/30 dark:bg-black/50"
