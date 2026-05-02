@@ -3,9 +3,10 @@ import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
 import { Table } from "@tiptap/extension-table";
-import { TableRow } from "@tiptap/extension-table-row";
 import { TableCell } from "@tiptap/extension-table-cell";
 import { TableHeader } from "@tiptap/extension-table-header";
+import { TableRowWithHeight, TableRowResizing } from "./extensions/TableRowResizing";
+import { TableColumnResizing } from "./extensions/TableColumnResizing";
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import ImageWithHash from "./extensions/ImageWithHash";
@@ -111,10 +112,12 @@ export default function Editor() {
       ImageWithHash.configure({
         allowBase64: false,
       }),
+      TableRowResizing,
+      TableColumnResizing,
       Table.configure({
         resizable: true,
       }),
-      TableRow,
+      TableRowWithHeight,
       TableCell,
       TableHeader,
     ],
