@@ -76,7 +76,6 @@ export default function CodeBlockView({
     "idle"
   );
   const langMenuRef = useRef<HTMLDivElement>(null);
-  const dropdownRef = useRef<HTMLDivElement>(null);
   const langSearchRef = useRef<HTMLInputElement>(null);
   const lineNumbersRef = useRef<HTMLDivElement>(null);
   const contentWrapperRef = useRef<HTMLDivElement>(null);
@@ -217,7 +216,7 @@ export default function CodeBlockView({
               <ChevronIcon open={langMenuOpen} />
             </button>
             {langMenuOpen && (
-              <div className={`code-block-lang-dropdown ${dropdownDirection === "up" ? "dropdown-up" : ""}`} ref={dropdownRef}>
+              <div className={`code-block-lang-dropdown ${dropdownDirection === "up" ? "dropdown-up" : ""}`}>
                 <div className="code-block-lang-search">
                   <input
                     ref={langSearchRef}
