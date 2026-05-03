@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNodeViewProps } from "@tiptap/react";
 import { NodeViewWrapper, NodeViewContent } from "@tiptap/react";
 import {
@@ -71,10 +71,12 @@ export default function CodeBlockView({
   const codeText = node.textContent;
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [langSearch, setLangSearch] = useState("");
+  const [dropdownDirection, setDropdownDirection] = useState<"down" | "up">("down");
   const [copyState, setCopyState] = useState<"idle" | "copied" | "error">(
     "idle"
   );
   const langMenuRef = useRef<HTMLDivElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
   const langSearchRef = useRef<HTMLInputElement>(null);
   const lineNumbersRef = useRef<HTMLDivElement>(null);
   const contentWrapperRef = useRef<HTMLDivElement>(null);
@@ -98,6 +100,8 @@ export default function CodeBlockView({
         const detected = detectLanguage(codeText);
         if (detected) {
           updateAttributes({ language: detected.language });
+        } else {
+          updateAttributes({ language: "plaintext" });
         }
       }
     } else if (language) {
@@ -108,6 +112,18 @@ export default function CodeBlockView({
   useEffect(() => {
     if (langMenuOpen && langSearchRef.current) {
       langSearchRef.current.focus();
+    }
+  }, [langMenuOpen]);
+
+  useLayoutEffect(() => {
+    if (!langMenuOpen || !langMenuRef.current) return;
+    const rect = langMenuRef.current.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const dropdownHeight = 290;
+    if (spaceBelow < dropdownHeight && rect.top > dropdownHeight) {
+      setDropdownDirection("up");
+    } else {
+      setDropdownDirection("down");
     }
   }, [langMenuOpen]);
 
@@ -165,7 +181,7 @@ export default function CodeBlockView({
 
   const handleLanguageSelect = useCallback(
     (value: string) => {
-      updateAttributes({ language: value === "plaintext" ? null : value });
+      updateAttributes({ language: value });
       setLangMenuOpen(false);
       setLangSearch("");
     },
@@ -177,7 +193,7 @@ export default function CodeBlockView({
     if (detected) {
       updateAttributes({ language: detected.language });
     } else {
-      updateAttributes({ language: null });
+      updateAttributes({ language: "plaintext" });
     }
     setLangMenuOpen(false);
     setLangSearch("");
@@ -201,7 +217,7 @@ export default function CodeBlockView({
               <ChevronIcon open={langMenuOpen} />
             </button>
             {langMenuOpen && (
-              <div className="code-block-lang-dropdown">
+              <div className={`code-block-lang-dropdown ${dropdownDirection === "up" ? "dropdown-up" : ""}`} ref={dropdownRef}>
                 <div className="code-block-lang-search">
                   <input
                     ref={langSearchRef}
