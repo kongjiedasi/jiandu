@@ -76,22 +76,211 @@
   color: #4a4a45;
 }
 
-/* 代码块 */
-.editor-content pre,
-.editor-code-block {
+/* 代码块 - 增强版 NodeView 容器 */
+.code-block-wrapper {
+  margin: 0.75rem 0;
+  position: relative;
+}
+.code-block-node-view {
+  white-space: normal;
+}
+.code-block-container {
   background-color: #f0f0ee;
   border-radius: 0.5rem;
-  padding: 1rem 1.25rem;
-  margin: 0.75rem 0;
-  overflow-x: auto;
+  overflow: hidden;
   box-shadow: inset 0 0 0 1px #e0e0de;
+  transition: background-color 0.3s ease, box-shadow 0.3s ease;
 }
-.editor-content pre code {
-  background: none;
-  padding: 0;
+
+/* 代码块头部 - 语言选择器 + 复制按钮 */
+.code-block-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.25rem 0.5rem;
+  background-color: #e8e8e6;
+  border-bottom: 1px solid #e0e0de;
+  transition: background-color 0.3s ease, border-color 0.3s ease;
+}
+
+/* 语言选择器 */
+.code-block-lang-selector {
+  position: relative;
+}
+.code-block-lang-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: #7a7a75;
+  font-size: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+  font-family: "Fira Mono", "Consolas", "Menlo", monospace;
+}
+.code-block-lang-button:hover {
+  background-color: rgba(0, 0, 0, 0.06);
+  color: #4a4a45;
+}
+
+/* 语言下拉菜单 */
+.code-block-lang-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 50;
+  min-width: 200px;
+  max-width: 280px;
+  background: #fff;
+  border: 1px solid #e0e0de;
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  overflow: hidden;
+  transition: background-color 0.3s ease, border-color 0.3s ease;
+}
+.code-block-lang-search {
+  padding: 8px;
+  border-bottom: 1px solid #eaeae8;
+}
+.code-block-lang-search input {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid #e0e0de;
+  border-radius: 4px;
+  font-size: 0.8125rem;
+  outline: none;
+  background: #fafaf9;
+  color: #1a1a18;
+  transition: border-color 0.15s ease;
+  font-family: inherit;
+}
+.code-block-lang-search input:focus {
+  border-color: #a3a39d;
+}
+.code-block-lang-list {
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 4px;
+}
+.code-block-lang-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: #4a4a45;
+  font-size: 0.8125rem;
+  cursor: pointer;
+  transition: background-color 0.1s ease;
+  font-family: inherit;
+}
+.code-block-lang-item:hover {
+  background-color: #f0f0ee;
+}
+.code-block-lang-item.active {
+  background-color: #e0e0de;
+  font-weight: 600;
+  color: #1a1a18;
+}
+.code-block-lang-auto {
+  color: #7a7a75;
+  border-bottom: 1px solid #eaeae8;
+  margin-bottom: 4px;
+  padding-bottom: 8px;
+}
+.code-block-lang-empty {
+  padding: 8px 10px;
+  color: #a3a39d;
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+/* 复制按钮 */
+.code-block-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.code-block-copy-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: #7a7a75;
+  font-size: 0.75rem;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.code-block-copy-button:hover {
+  background-color: rgba(0, 0, 0, 0.06);
+  color: #4a4a45;
+}
+.code-block-copy-button.copied {
+  color: #16a34a;
+}
+.code-block-copy-button.error {
+  color: #dc2626;
+}
+.code-block-copy-text {
+  font-family: inherit;
+}
+
+/* 代码块主体 - 行号 + 代码 */
+.code-block-body {
+  display: flex;
+  overflow: hidden;
+  position: relative;
+}
+
+/* 行号区域 */
+.code-block-line-numbers {
+  flex-shrink: 0;
+  padding: 0.75rem 0;
+  text-align: right;
+  user-select: none;
+  overflow: hidden;
+  min-width: 2.5rem;
+  background-color: rgba(0, 0, 0, 0.02);
+  border-right: 1px solid #e0e0de;
+  transition: background-color 0.3s ease, border-color 0.3s ease;
+}
+.code-block-line-number {
+  padding: 0 0.625rem;
   font-family: "Fira Mono", "Consolas", "Menlo", monospace;
   font-size: 0.875rem;
+  line-height: 1.625;
+  color: #a3a39d;
+  transition: color 0.3s ease;
+}
+
+/* 代码内容区域 */
+.code-block-content-wrapper {
+  flex: 1;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.code-block-content {
+  display: block;
+  padding: 0.75rem 1rem;
+  font-family: "Fira Mono", "Consolas", "Menlo", monospace;
+  font-size: 0.875rem;
+  line-height: 1.625;
   color: #4a4a45;
+  white-space: pre;
+  background: transparent !important;
+  border: none !important;
+  outline: none;
+  tab-size: 4;
+  transition: color 0.3s ease;
 }
 
 /* 表格 */
@@ -100,7 +289,7 @@
   border-spacing: 0;
   table-layout: fixed;
   width: 100%;
-  margin: 2.5rem 0 0.75rem; /* 上方留出空间给工具栏 */
+  margin: 2.5rem 0 0.75rem;
   border: 2px solid #d1d5db;
   border-radius: 0.5rem;
   overflow: visible;
@@ -123,24 +312,18 @@
   color: #374151;
   border-bottom: 2px solid #9ca3af;
 }
-/* 表格选中状态 */
 .editor-content .selectedCell {
   background-color: rgba(59, 130, 246, 0.1);
   box-shadow: inset 0 0 0 2px #3b82f6;
 }
-
-/* 表格拖拽调整列宽 - ProseMirror 标准样式 */
 .editor-content.resize-cursor,
 .editor-content .resize-cursor {
   cursor: col-resize !important;
 }
-
 .editor-content.resize-cursor *,
 .editor-content .resize-cursor * {
   cursor: col-resize !important;
 }
-
-/* 列宽调整手柄 - 使用 prosemirror-tables 标准类名 */
 .editor-content .column-resize-handle {
   position: absolute;
   right: -2px;
@@ -151,36 +334,23 @@
   background-color: #adf;
   pointer-events: none;
 }
-
-/* 拖拽时的单元格样式 */
-.editor-content td.column-resize-dragging,
-.editor-content th.column-resize-dragging {
-  /* 拖拽时的样式 */
-}
-
-/* 表格拖拽调整行高 */
 .editor-content tr.row-resize-hover,
 .editor-content tr.row-resize-hover * {
   cursor: row-resize !important;
 }
-
-/* 列宽调整光标优先级高于行高调整 */
 .editor-content .resize-cursor,
 .editor-content .resize-cursor * {
   cursor: col-resize !important;
 }
-
 .editor-content tr.row-resize-hover > td,
 .editor-content tr.row-resize-hover > th {
   box-shadow: inset 0 -3px 0 #adf;
 }
-
 .editor-content.row-resize-dragging,
 .editor-content.row-resize-dragging * {
   user-select: none !important;
   -webkit-user-select: none !important;
 }
-
 .editor-content.row-resize-dragging .selectedCell {
   background-color: transparent !important;
   box-shadow: none !important;
@@ -194,66 +364,288 @@
 }
 
 /* ==============================
-/* 深色模式：覆盖编辑器内各元素配色
-/* ============================== */
+   语法高亮配色 - 浅色模式 (GitHub 风格)
+   ============================== */
+.hljs-comment,
+.hljs-quote {
+  color: #6a737d;
+  font-style: italic;
+}
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-section {
+  color: #d73a49;
+}
+.hljs-string,
+.hljs-addition {
+  color: #032f62;
+}
+.hljs-number,
+.hljs-literal {
+  color: #005cc5;
+}
+.hljs-built_in {
+  color: #e36209;
+}
+.hljs-type,
+.hljs-class,
+.hljs-title {
+  color: #6f42c1;
+}
+.hljs-function .hljs-title,
+.hljs-title.function_ {
+  color: #6f42c1;
+}
+.hljs-variable,
+.hljs-attr {
+  color: #e36209;
+}
+.hljs-regexp {
+  color: #032f62;
+}
+.hljs-symbol,
+.hljs-bullet {
+  color: #e36209;
+}
+.hljs-meta {
+  color: #005cc5;
+}
+.hljs-deletion {
+  color: #d73a49;
+  background-color: #ffeef0;
+}
+.hljs-addition {
+  color: #22863a;
+  background-color: #f0fff4;
+}
+.hljs-emphasis {
+  font-style: italic;
+}
+.hljs-strong {
+  font-weight: 700;
+}
+.hljs-params {
+  color: #24292e;
+}
+.hljs-property {
+  color: #005cc5;
+}
+.hljs-operator {
+  color: #d73a49;
+}
+.hljs-name,
+.hljs-tag {
+  color: #22863a;
+}
+.hljs-attribute {
+  color: #6f42c1;
+}
+.hljs-selector-class {
+  color: #6f42c1;
+}
+.hljs-selector-id {
+  color: #005cc5;
+}
+.hljs-template-variable {
+  color: #e36209;
+}
+.hljs-subst {
+  color: #24292e;
+}
+
+/* ==============================
+   深色模式：覆盖编辑器内各元素配色
+   ============================== */
 .dark .editor-content {
-  color: #e5e5e5; /* neutral-200 */
+  color: #e5e5e5;
   background-color: transparent;
 }
 
-/* 占位符 - 选项1: neutral-600 (#525252) 更深沉 */
-/* .dark .editor-content .is-editor-empty:first-child::before {
-  color: #525252;
-} */
-
-/* 占位符 - 选项2: neutral-500 (#737373) 稍亮一点 */
 .dark .editor-content .is-editor-empty:first-child::before {
   color: #737373;
 }
 
-/* 标题 */
 .dark .editor-content h1,
 .dark .editor-content h2,
 .dark .editor-content h3,
 .dark .editor-content h4,
 .dark .editor-content h5,
 .dark .editor-content h6 {
-  color: #f5f5f5; /* neutral-100 */
+  color: #f5f5f5;
 }
 
-/* 引用 */
 .dark .editor-content blockquote {
-  border-left-color: #404040; /* neutral-700 */
-  color: #a3a3a3; /* neutral-400 */
+  border-left-color: #404040;
+  color: #a3a3a3;
 }
 
-/* 行内代码 */
 .dark .editor-content code,
 .dark .editor-inline-code {
   background-color: #2a2a28;
   color: #d4d4cf;
 }
 
-/* 代码块 */
-.dark .editor-content pre,
-.dark .editor-code-block {
+/* 代码块 - 深色模式 */
+.dark .code-block-container {
   background-color: #1a1a18;
   box-shadow: inset 0 0 0 1px #353533;
 }
-.dark .editor-content pre code {
-  background: transparent;
+.dark .code-block-header {
+  background-color: #222220;
+  border-bottom-color: #353533;
+}
+.dark .code-block-lang-button {
+  color: #8a8a85;
+}
+.dark .code-block-lang-button:hover {
+  background-color: rgba(255, 255, 255, 0.06);
+  color: #d4d4cf;
+}
+.dark .code-block-lang-dropdown {
+  background: #2a2a28;
+  border-color: #353533;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+}
+.dark .code-block-lang-search {
+  border-bottom-color: #353533;
+}
+.dark .code-block-lang-search input {
+  background: #1a1a18;
+  border-color: #353533;
+  color: #d4d4cf;
+}
+.dark .code-block-lang-search input:focus {
+  border-color: #8a8a85;
+}
+.dark .code-block-lang-item {
+  color: #b8b8b3;
+}
+.dark .code-block-lang-item:hover {
+  background-color: #353533;
+}
+.dark .code-block-lang-item.active {
+  background-color: #3a3a38;
+  color: #e8e8e3;
+}
+.dark .code-block-lang-auto {
+  color: #8a8a85;
+  border-bottom-color: #353533;
+}
+.dark .code-block-lang-empty {
+  color: #5a5a55;
+}
+.dark .code-block-copy-button {
+  color: #8a8a85;
+}
+.dark .code-block-copy-button:hover {
+  background-color: rgba(255, 255, 255, 0.06);
+  color: #d4d4cf;
+}
+.dark .code-block-copy-button.copied {
+  color: #4ade80;
+}
+.dark .code-block-copy-button.error {
+  color: #f87171;
+}
+.dark .code-block-line-numbers {
+  background-color: rgba(255, 255, 255, 0.02);
+  border-right-color: #353533;
+}
+.dark .code-block-line-number {
+  color: #5a5a55;
+}
+.dark .code-block-content {
   color: #d4d4cf;
 }
 
-/* 链接 */
-.dark .editor-content a {
-  color: #93c5fd; /* blue-300 */
+/* 语法高亮配色 - 深色模式 (GitHub Dark 风格) */
+.dark .hljs-comment,
+.dark .hljs-quote {
+  color: #8b949e;
 }
-.dark .editor-content a:hover {
-  color: #bfdbfe; /* blue-200 */
+.dark .hljs-keyword,
+.dark .hljs-selector-tag,
+.dark .hljs-section {
+  color: #ff7b72;
+}
+.dark .hljs-string,
+.dark .hljs-addition {
+  color: #a5d6ff;
+}
+.dark .hljs-number,
+.dark .hljs-literal {
+  color: #79c0ff;
+}
+.dark .hljs-built_in {
+  color: #ffa657;
+}
+.dark .hljs-type,
+.dark .hljs-class,
+.dark .hljs-title {
+  color: #d2a8ff;
+}
+.dark .hljs-function .hljs-title,
+.dark .hljs-title.function_ {
+  color: #d2a8ff;
+}
+.dark .hljs-variable,
+.dark .hljs-attr {
+  color: #ffa657;
+}
+.dark .hljs-regexp {
+  color: #a5d6ff;
+}
+.dark .hljs-symbol,
+.dark .hljs-bullet {
+  color: #ffa657;
+}
+.dark .hljs-meta {
+  color: #79c0ff;
+}
+.dark .hljs-deletion {
+  color: #ff7b72;
+  background-color: rgba(248, 81, 73, 0.1);
+}
+.dark .hljs-addition {
+  color: #aff5b4;
+  background-color: rgba(46, 160, 67, 0.15);
+}
+.dark .hljs-params {
+  color: #c9d1d9;
+}
+.dark .hljs-property {
+  color: #79c0ff;
+}
+.dark .hljs-operator {
+  color: #ff7b72;
+}
+.dark .hljs-name,
+.dark .hljs-tag {
+  color: #7ee787;
+}
+.dark .hljs-attribute {
+  color: #d2a8ff;
+}
+.dark .hljs-selector-class {
+  color: #d2a8ff;
+}
+.dark .hljs-selector-id {
+  color: #79c0ff;
+}
+.dark .hljs-template-variable {
+  color: #ffa657;
+}
+.dark .hljs-subst {
+  color: #c9d1d9;
 }
 
-/* 列表标记 */
+.dark .editor-content a {
+  color: #93c5fd;
+}
+.dark .editor-content a:hover {
+  color: #bfdbfe;
+}
+
 .dark .editor-content ul,
 .dark .editor-content ol {
   color: #e5e5e5;
@@ -263,7 +655,6 @@
   color: #a3a3a3;
 }
 
-/* 表格 */
 .dark .editor-content table {
   border-collapse: separate;
   border-spacing: 0;
@@ -283,24 +674,51 @@
   color: #f5f5f5;
   border-bottom: 2px solid #737373;
 }
-/* 表格选中状态 - 深色模式 */
 .dark .editor-content .selectedCell {
   background-color: rgba(59, 130, 246, 0.2);
   box-shadow: inset 0 0 0 2px #60a5fa;
 }
 
-/* 行高调整手柄 - 深色模式 */
 .dark .editor-content tr.row-resize-hover > td,
 .dark .editor-content tr.row-resize-hover > th {
   box-shadow: inset 0 -3px 0 #60a5fa;
 }
 
-/* 水平分隔线 */
 .dark .editor-content hr {
   border-top-color: #404040;
 }
 
-/* 图片轻微边框，避免亮图在深色背景上突兀 */
 .dark .editor-content img {
   box-shadow: 0 0 0 1px #2a2a2a;
+}
+
+/* ==============================
+   响应式设计
+   ============================== */
+@media (max-width: 640px) {
+  .code-block-header {
+    padding: 0.2rem 0.4rem;
+  }
+  .code-block-lang-button {
+    font-size: 0.6875rem;
+    padding: 2px 6px;
+  }
+  .code-block-copy-button {
+    padding: 2px 6px;
+    font-size: 0.6875rem;
+  }
+  .code-block-line-numbers {
+    min-width: 2rem;
+  }
+  .code-block-line-number {
+    font-size: 0.8125rem;
+    padding: 0 0.375rem;
+  }
+  .code-block-content {
+    font-size: 0.8125rem;
+    padding: 0.5rem 0.75rem;
+  }
+  .code-block-lang-dropdown {
+    min-width: 160px;
+  }
 }

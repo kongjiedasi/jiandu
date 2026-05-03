@@ -79,7 +79,7 @@ export const SLASH_COMMANDS: SlashCommand[] = [
   {
     id: "codeBlock",
     label: "代码块",
-    description: "多行代码，支持高亮",
+    description: "多行代码，支持语法高亮",
     keywords: ["codeblock", "pre", "daimakuai", "dmk", "代码块", "代码"],
     execute: (editor) => editor.chain().focus().toggleCodeBlock().run(),
   },

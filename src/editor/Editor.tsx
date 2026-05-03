@@ -10,6 +10,7 @@ import { TableColumnResizing } from "./extensions/TableColumnResizing";
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import ImageWithHash from "./extensions/ImageWithHash";
+import { CodeBlockEnhanced } from "./extensions/CodeBlockEnhanced";
 import Toolbar from "./Toolbar";
 import TableToolbar from "./TableToolbar";
 import TableInsertDialog from "./components/TableInsertDialog";
@@ -102,9 +103,10 @@ export default function Editor() {
     extensions: [
       StarterKit.configure({
         heading: { levels: [1, 2, 3] },
-        codeBlock: { HTMLAttributes: { class: "editor-code-block" } },
+        codeBlock: false,
         code: { HTMLAttributes: { class: "editor-inline-code" } },
       }),
+      CodeBlockEnhanced,
       Placeholder.configure({
         placeholder: "开始输入，或使用 / 唤起命令…",
       }),
