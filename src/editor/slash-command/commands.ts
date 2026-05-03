@@ -7,6 +7,8 @@ export interface SlashCommand {
   /** 拼音全拼、拼音缩写、英文别名、中文原文等搜索关键词 */
   keywords: string[];
   execute: (editor: Editor) => void;
+  /** 为 true 时，表格单元格内不显示此命令 */
+  restrictedInTable?: boolean;
 }
 
 export const SLASH_COMMANDS: SlashCommand[] = [
@@ -15,6 +17,7 @@ export const SLASH_COMMANDS: SlashCommand[] = [
     label: "标题 1",
     description: "大标题，一级",
     keywords: ["h1", "heading1", "biaoti", "biaoti1", "bt", "bt1", "标题", "标题1"],
+    restrictedInTable: true,
     execute: (editor) =>
       editor.chain().focus().toggleHeading({ level: 1 }).run(),
   },
@@ -23,6 +26,7 @@ export const SLASH_COMMANDS: SlashCommand[] = [
     label: "标题 2",
     description: "中标题，二级",
     keywords: ["h2", "heading2", "biaoti", "biaoti2", "bt", "bt2", "标题", "标题2"],
+    restrictedInTable: true,
     execute: (editor) =>
       editor.chain().focus().toggleHeading({ level: 2 }).run(),
   },
@@ -31,6 +35,7 @@ export const SLASH_COMMANDS: SlashCommand[] = [
     label: "标题 3",
     description: "小标题，三级",
     keywords: ["h3", "heading3", "biaoti", "biaoti3", "bt", "bt3", "标题", "标题3"],
+    restrictedInTable: true,
     execute: (editor) =>
       editor.chain().focus().toggleHeading({ level: 3 }).run(),
   },
@@ -53,6 +58,7 @@ export const SLASH_COMMANDS: SlashCommand[] = [
     label: "引用",
     description: "引用一段话",
     keywords: ["quote", "blockquote", "yinyong", "yy", "引用"],
+    restrictedInTable: true,
     execute: (editor) => editor.chain().focus().toggleBlockquote().run(),
   },
   {
@@ -60,6 +66,7 @@ export const SLASH_COMMANDS: SlashCommand[] = [
     label: "无序列表",
     description: "不分先后的项目列表",
     keywords: ["ul", "bullet", "list", "wuxuliebiao", "wxlb", "无序列表", "列表"],
+    restrictedInTable: true,
     execute: (editor) => editor.chain().focus().toggleBulletList().run(),
   },
   {
@@ -67,6 +74,7 @@ export const SLASH_COMMANDS: SlashCommand[] = [
     label: "有序列表",
     description: "带编号的列表",
     keywords: ["ol", "ordered", "list", "youxuliebiao", "yxlb", "有序列表", "列表"],
+    restrictedInTable: true,
     execute: (editor) => editor.chain().focus().toggleOrderedList().run(),
   },
   {
@@ -81,6 +89,7 @@ export const SLASH_COMMANDS: SlashCommand[] = [
     label: "代码块",
     description: "多行代码，支持语法高亮",
     keywords: ["codeblock", "pre", "daimakuai", "dmk", "代码块", "代码"],
+    restrictedInTable: true,
     execute: (editor) => editor.chain().focus().toggleCodeBlock().run(),
   },
   {
@@ -88,6 +97,7 @@ export const SLASH_COMMANDS: SlashCommand[] = [
     label: "表格",
     description: "插入可编辑的表格",
     keywords: ["table", "biaoge", "bg", "表格"],
+    restrictedInTable: true,
     execute: () => {
       // 通过自定义事件触发对话框打开
       window.dispatchEvent(new CustomEvent("open-table-insert-dialog"));

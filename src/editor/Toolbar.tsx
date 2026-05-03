@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import type { Editor } from "@tiptap/react";
+import { isInTableCell } from "./extensions/TableCellGuard";
+import { pushToast } from "../stores/toastStore";
 
 interface ToolbarProps {
   editor: Editor;
@@ -40,6 +42,24 @@ function Divider() {
   return <div className="mx-1 h-5 w-px bg-gray-200 dark:bg-neutral-700" />;
 }
 
+function guardTableCell(
+  editor: Editor,
+  label: string,
+  action: () => void
+): () => void {
+  return () => {
+    if (isInTableCell(editor)) {
+      pushToast({
+        type: "warning",
+        message: `表格单元格内不支持${label}格式`,
+        duration: 2000,
+      });
+      return;
+    }
+    action();
+  };
+}
+
 export default function Toolbar({ editor, endSlot }: ToolbarProps) {
   return (
     <div className="flex flex-1 flex-wrap items-center gap-0.5">
@@ -67,21 +87,21 @@ export default function Toolbar({ editor, endSlot }: ToolbarProps) {
 
       {/* 标题 */}
       <ToolbarButton
-        onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
+        onClick={guardTableCell(editor, "标题", () => editor.chain().focus().toggleHeading({ level: 1 }).run())}
         isActive={editor.isActive("heading", { level: 1 })}
         title="标题 1 (# )"
       >
         H1
       </ToolbarButton>
       <ToolbarButton
-        onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
+        onClick={guardTableCell(editor, "标题", () => editor.chain().focus().toggleHeading({ level: 2 }).run())}
         isActive={editor.isActive("heading", { level: 2 })}
         title="标题 2 (## )"
       >
         H2
       </ToolbarButton>
       <ToolbarButton
-        onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
+        onClick={guardTableCell(editor, "标题", () => editor.chain().focus().toggleHeading({ level: 3 }).run())}
         isActive={editor.isActive("heading", { level: 3 })}
         title="标题 3 (### )"
       >
@@ -110,14 +130,14 @@ export default function Toolbar({ editor, endSlot }: ToolbarProps) {
 
       {/* 列表 */}
       <ToolbarButton
-        onClick={() => editor.chain().focus().toggleBulletList().run()}
+        onClick={guardTableCell(editor, "无序列表", () => editor.chain().focus().toggleBulletList().run())}
         isActive={editor.isActive("bulletList")}
         title="无序列表"
       >
         • 列表
       </ToolbarButton>
       <ToolbarButton
-        onClick={() => editor.chain().focus().toggleOrderedList().run()}
+        onClick={guardTableCell(editor, "有序列表", () => editor.chain().focus().toggleOrderedList().run())}
         isActive={editor.isActive("orderedList")}
         title="有序列表"
       >
@@ -128,7 +148,7 @@ export default function Toolbar({ editor, endSlot }: ToolbarProps) {
 
       {/* 引用与代码 */}
       <ToolbarButton
-        onClick={() => editor.chain().focus().toggleBlockquote().run()}
+        onClick={guardTableCell(editor, "引用", () => editor.chain().focus().toggleBlockquote().run())}
         isActive={editor.isActive("blockquote")}
         title="引用"
       >
@@ -142,7 +162,7 @@ export default function Toolbar({ editor, endSlot }: ToolbarProps) {
         `代码`
       </ToolbarButton>
       <ToolbarButton
-        onClick={() => editor.chain().focus().toggleCodeBlock().run()}
+        onClick={guardTableCell(editor, "代码块", () => editor.chain().focus().toggleCodeBlock().run())}
         isActive={editor.isActive("codeBlock")}
         title="代码块"
       >
@@ -153,7 +173,7 @@ export default function Toolbar({ editor, endSlot }: ToolbarProps) {
 
       {/* 表格 */}
       <ToolbarButton
-        onClick={() => editor.chain().focus().insertTable({ rows: 3, cols: 2, withHeaderRow: true }).run()}
+        onClick={guardTableCell(editor, "嵌套表格", () => editor.chain().focus().insertTable({ rows: 3, cols: 2, withHeaderRow: true }).run())}
         isActive={editor.isActive("table")}
         title="插入表格 (3x2)"
       >

@@ -7,6 +7,7 @@ import { TableCell } from "@tiptap/extension-table-cell";
 import { TableHeader } from "@tiptap/extension-table-header";
 import { TableRowWithHeight, TableRowResizing } from "./extensions/TableRowResizing";
 import { TableColumnResizing } from "./extensions/TableColumnResizing";
+import { TableCellGuard } from "./extensions/TableCellGuard";
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import ImageWithHash from "./extensions/ImageWithHash";
@@ -101,6 +102,7 @@ export default function Editor() {
 
   const editor = useEditor({
     extensions: [
+      TableCellGuard,
       StarterKit.configure({
         heading: { levels: [1, 2, 3] },
         codeBlock: false,

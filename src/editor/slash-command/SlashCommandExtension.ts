@@ -3,6 +3,7 @@ import Suggestion from "@tiptap/suggestion";
 import { ReactRenderer } from "@tiptap/react";
 import type { SuggestionProps, SuggestionKeyDownProps } from "@tiptap/suggestion";
 import { filterCommands, type SlashCommand } from "./commands";
+import { isInTableCell } from "../extensions/TableCellGuard";
 import SlashCommandMenu, {
   type SlashCommandMenuHandle,
   type SlashCommandMenuProps,
@@ -50,9 +51,12 @@ export const SlashCommandExtension = Extension.create({
         char: "/",
         // 默认 allowedPrefixes: [' '] 已排除 URL 中的斜杠，无需额外 allow 函数
 
-        items({ query }) {
+        items({ query, editor }) {
           console.time("[perf] slash filter");
-          const result = filterCommands(query);
+          let result = filterCommands(query);
+          if (isInTableCell(editor)) {
+            result = result.filter((cmd) => !cmd.restrictedInTable);
+          }
           console.timeEnd("[perf] slash filter");
           return result;
         },
