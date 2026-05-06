@@ -47,6 +47,37 @@ pub enum ImportProgress {
     },
 }
 
+/// 根据文件扩展名猜测 MIME 类型
+fn guess_mime_type(path: &Path) -> String {
+    match path.extension().and_then(|e| e.to_str()) {
+        Some("png") => "image/png".to_string(),
+        Some("jpg") | Some("jpeg") => "image/jpeg".to_string(),
+        Some("gif") => "image/gif".to_string(),
+        Some("webp") => "image/webp".to_string(),
+        Some("svg") => "image/svg+xml".to_string(),
+        Some("bmp") => "image/bmp".to_string(),
+        _ => "image/octet-stream".to_string(),
+    }
+}
+
+/// 递归收集 Tiptap JSON 中所有 image 节点的 hash
+fn collect_image_hashes(node: &Value, hashes: &mut Vec<String>) {
+    if node.get("type").and_then(|t| t.as_str()) == Some("image") {
+        if let Some(hash) = node
+            .get("attrs")
+            .and_then(|a| a.get("hash"))
+            .and_then(|h| h.as_str())
+        {
+            hashes.push(hash.to_string());
+        }
+    }
+    if let Some(arr) = node.get("content").and_then(|c| c.as_array()) {
+        for child in arr {
+            collect_image_hashes(child, hashes);
+        }
+    }
+}
+
 /// 递归收集目录下所有 .md 文件路径
 fn collect_md_files(dir: &Path) -> Vec<PathBuf> {
     let mut result = Vec::new();
@@ -356,17 +387,19 @@ fn process_images_node<'a>(
                             let att_id = uuid::Uuid::new_v4().to_string();
                             let now = chrono::Utc::now().to_rfc3339();
                             let rel_path = format!("attachments/{}/{}/{}", prefix, hash, img.filename);
+                            let size = img.bytes.len() as i64;
                             if let Err(e) = sqlx::query(
                                 r#"
                                 INSERT OR IGNORE INTO attachments
-                                    (id, filename, hash, path, created_at)
-                                VALUES (?, ?, ?, ?, ?)
+                                    (id, hash, filename, mime_type, size, created_at)
+                                VALUES (?, ?, ?, ?, ?, ?)
                                 "#,
                             )
                             .bind(&att_id)
-                            .bind(&img.filename)
                             .bind(&hash)
-                            .bind(&rel_path)
+                            .bind(&img.filename)
+                            .bind(&img.content_type)
+                            .bind(size)
                             .bind(&now)
                             .execute(pool)
                             .await
@@ -446,17 +479,20 @@ fn process_images_node<'a>(
                         let att_id = uuid::Uuid::new_v4().to_string();
                         let now = chrono::Utc::now().to_rfc3339();
                         let rel_path = format!("attachments/{}/{}/{}", prefix, hash, filename);
+                        let size = bytes.len() as i64;
+                        let mime_type = guess_mime_type(&img_path);
                         if let Err(e) = sqlx::query(
                             r#"
                             INSERT OR IGNORE INTO attachments
-                                (id, filename, hash, path, created_at)
-                            VALUES (?, ?, ?, ?, ?)
+                                (id, hash, filename, mime_type, size, created_at)
+                            VALUES (?, ?, ?, ?, ?, ?)
                             "#,
                         )
                         .bind(&att_id)
-                        .bind(&filename)
                         .bind(&hash)
-                        .bind(&rel_path)
+                        .bind(&filename)
+                        .bind(&mime_type)
+                        .bind(size)
                         .bind(&now)
                         .execute(pool)
                         .await
@@ -648,6 +684,40 @@ pub async fn import_markdown_folder(
             tracing::error!(doc_id = %doc.id, error = %e, "保存文档内容失败");
             report.failures.push(format!("{}: 保存内容失败 - {}", file_name, e));
             continue;
+        }
+
+        // 建立文档-附件关联，防止孤儿清理删除导入的图片
+        {
+            let mut hashes = Vec::new();
+            collect_image_hashes(&tiptap, &mut hashes);
+            for hash in hashes {
+                match sqlx::query_scalar::<_, String>(
+                    "SELECT id FROM attachments WHERE hash = ?",
+                )
+                .bind(&hash)
+                .fetch_optional(pool)
+                .await
+                {
+                    Ok(Some(att_id)) => {
+                        if let Err(e) = sqlx::query(
+                            "INSERT OR IGNORE INTO document_attachments (document_id, attachment_id) VALUES (?, ?)",
+                        )
+                        .bind(&doc.id)
+                        .bind(&att_id)
+                        .execute(pool)
+                        .await
+                        {
+                            tracing::warn!(doc_id = %doc.id, hash = %hash, error = %e, "文档附件关联失败");
+                        }
+                    }
+                    Ok(None) => {
+                        tracing::warn!(doc_id = %doc.id, hash = %hash, "未找到附件记录，跳过关联");
+                    }
+                    Err(e) => {
+                        tracing::warn!(doc_id = %doc.id, hash = %hash, error = %e, "查询附件记录失败");
+                    }
+                }
+            }
         }
 
         tracing::info!(
