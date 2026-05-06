@@ -4,6 +4,7 @@ use pulldown_cmark::{Event, HeadingLevel, Options, Parser, Tag, TagEnd};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use sqlx::SqlitePool;
+use tauri::Emitter;
 
 use crate::services::document::{create_document, save_document};
 
@@ -273,20 +274,109 @@ pub(crate) fn markdown_to_tiptap(md: &str) -> Value {
     stack.pop().unwrap_or_else(|| json!({"type": "doc", "content": []}))
 }
 
-/// 递归处理节点树中的所有 image 节点
 fn process_images_node<'a>(
     node: &'a mut Value,
     md_dir: &'a Path,
     data_dir: &'a Path,
     pool: &'a SqlitePool,
+    window: &'a tauri::WebviewWindow,
+    cancel: &'a std::sync::Arc<std::sync::atomic::AtomicBool>,
+    client: &'a reqwest::Client,
+    doc_title: &'a str,
+    doc_index: usize,
+    doc_total: usize,
+    img_counter: &'a mut usize,
+    img_total: usize,
+    failures_image: &'a mut Vec<ImageFailure>,
 ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + 'a>> {
     Box::pin(async move {
         if node.get("type").and_then(|t| t.as_str()) == Some("image") {
             if let Some(src) = node["attrs"]["src"].as_str().map(|s| s.to_string()) {
-                if src.starts_with("http://") || src.starts_with("https://") {
+                if cancel.load(std::sync::atomic::Ordering::Relaxed) {
                     return;
                 }
 
+                if src.starts_with("http://") || src.starts_with("https://") {
+                    *img_counter += 1;
+                    use tauri::Emitter;
+                    let _ = window.emit(
+                        "import-progress",
+                        ImportProgress::Image {
+                            doc_index,
+                            img_index: *img_counter,
+                            img_total,
+                            url: src.clone(),
+                        },
+                    );
+
+                    match crate::services::external_image::download_image(client, &src, cancel).await {
+                        Err(e) => {
+                            tracing::warn!(url = %src, error = %e, "外链图片下载失败");
+                            failures_image.push(ImageFailure {
+                                doc_title: doc_title.to_string(),
+                                original_url: src,
+                                reason: e.to_string(),
+                            });
+                        }
+                        Ok(img) => {
+                            let mut hasher = Sha256::new();
+                            hasher.update(&img.bytes);
+                            let hash = hex::encode(hasher.finalize());
+                            let prefix = &hash[..2];
+
+                            let dest_dir = data_dir
+                                .join("attachments")
+                                .join(prefix)
+                                .join(&hash);
+                            if let Err(e) = std::fs::create_dir_all(&dest_dir) {
+                                tracing::error!(path = %dest_dir.display(), error = %e, "创建附件目录失败");
+                                failures_image.push(ImageFailure {
+                                    doc_title: doc_title.to_string(),
+                                    original_url: src,
+                                    reason: format!("创建附件目录失败:{}", e),
+                                });
+                                return;
+                            }
+
+                            let dest_path = dest_dir.join(&img.filename);
+                            if !dest_path.exists() {
+                                if let Err(e) = std::fs::write(&dest_path, &img.bytes) {
+                                    tracing::error!(path = %dest_path.display(), error = %e, "写入外链附件失败");
+                                    failures_image.push(ImageFailure {
+                                        doc_title: doc_title.to_string(),
+                                        original_url: src,
+                                        reason: format!("写入文件失败:{}", e),
+                                    });
+                                    return;
+                                }
+                            }
+
+                            let att_id = uuid::Uuid::new_v4().to_string();
+                            let now = chrono::Utc::now().to_rfc3339();
+                            let rel_path = format!("attachments/{}/{}/{}", prefix, hash, img.filename);
+                            let _ = sqlx::query(
+                                r#"
+                                INSERT OR IGNORE INTO attachments
+                                    (id, filename, hash, path, created_at)
+                                VALUES (?, ?, ?, ?, ?)
+                                "#,
+                            )
+                            .bind(&att_id)
+                            .bind(&img.filename)
+                            .bind(&hash)
+                            .bind(&rel_path)
+                            .bind(&now)
+                            .execute(pool)
+                            .await;
+
+                            node["attrs"]["src"] = json!(rel_path);
+                            tracing::info!(src = %src, dest = %rel_path, "外链图片已落地为附件");
+                        }
+                    }
+                    return;
+                }
+
+                // ===== 以下是原有「本地图片」逻辑,保持不变 =====
                 let img_path = if Path::new(&src).is_absolute() {
                     PathBuf::from(&src)
                 } else {
@@ -298,7 +388,7 @@ fn process_images_node<'a>(
                         tracing::warn!(
                             src = %src,
                             error = %e,
-                            "图片文件读取失败，保留原始路径"
+                            "图片文件读取失败,保留原始路径"
                         );
                     }
                     Ok(bytes) => {
@@ -366,7 +456,22 @@ fn process_images_node<'a>(
 
         if let Some(arr) = node.get_mut("content").and_then(|c| c.as_array_mut()) {
             for child in arr.iter_mut() {
-                process_images_node(child, md_dir, data_dir, pool).await;
+                process_images_node(
+                    child,
+                    md_dir,
+                    data_dir,
+                    pool,
+                    window,
+                    cancel,
+                    client,
+                    doc_title,
+                    doc_index,
+                    doc_total,
+                    img_counter,
+                    img_total,
+                    failures_image,
+                )
+                .await;
             }
         }
     })
@@ -377,8 +482,49 @@ async fn process_images(
     md_dir: &Path,
     data_dir: &Path,
     pool: &SqlitePool,
+    window: &tauri::WebviewWindow,
+    cancel: &std::sync::Arc<std::sync::atomic::AtomicBool>,
+    client: &reqwest::Client,
+    doc_title: &str,
+    doc_index: usize,
+    doc_total: usize,
+    img_total: usize,
+    failures_image: &mut Vec<ImageFailure>,
 ) {
-    process_images_node(tiptap, md_dir, data_dir, pool).await;
+    let mut img_counter: usize = 0;
+    process_images_node(
+        tiptap,
+        md_dir,
+        data_dir,
+        pool,
+        window,
+        cancel,
+        client,
+        doc_title,
+        doc_index,
+        doc_total,
+        &mut img_counter,
+        img_total,
+        failures_image,
+    ).await;
+}
+
+/// 递归数 Tiptap JSON 中外链图片节点数量,用于进度分母。
+fn count_external_images(node: &Value) -> usize {
+    let mut n = 0;
+    if node.get("type").and_then(|t| t.as_str()) == Some("image") {
+        if let Some(src) = node["attrs"]["src"].as_str() {
+            if src.starts_with("http://") || src.starts_with("https://") {
+                n += 1;
+            }
+        }
+    }
+    if let Some(arr) = node.get("content").and_then(|c| c.as_array()) {
+        for child in arr {
+            n += count_external_images(child);
+        }
+    }
+    n
 }
 
 /// 导入指定目录下所有 Markdown 文件到指定文档库
@@ -387,8 +533,17 @@ pub async fn import_markdown_folder(
     folder_path: &Path,
     kb_id: &str,
     data_dir: &Path,
+    window: &tauri::WebviewWindow,
+    cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
 ) -> Result<ImportReport, String> {
     let files = collect_md_files(folder_path);
+    let _ = window.emit("import-progress", ImportProgress::Scanning { total: files.len() });
+
+    let client = match crate::services::external_image::build_client() {
+        Ok(c) => c,
+        Err(e) => return Err(format!("初始化 HTTP client 失败:{}", e)),
+    };
+
     tracing::info!(
         folder = %folder_path.display(),
         total = files.len(),
@@ -402,7 +557,12 @@ pub async fn import_markdown_folder(
         failures_image: Vec::new(),
     };
 
-    for file_path in &files {
+    for (doc_index, file_path) in files.iter().enumerate() {
+        if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+            tracing::info!("导入已取消,跳出文档循环");
+            break;
+        }
+
         let file_name = file_path
             .file_name()
             .and_then(|n| n.to_str())
@@ -419,9 +579,32 @@ pub async fn import_markdown_folder(
         };
 
         let title = extract_title(&md_content, file_path);
+        let _ = window.emit(
+            "import-progress",
+            ImportProgress::Document {
+                doc_index,
+                doc_total: files.len(),
+                title: title.clone(),
+            },
+        );
+
         let mut tiptap = markdown_to_tiptap(&md_content);
         let md_dir = file_path.parent().unwrap_or(folder_path);
-        process_images(&mut tiptap, md_dir, data_dir, pool).await;
+        let img_total = count_external_images(&tiptap);
+        process_images(
+            &mut tiptap,
+            md_dir,
+            data_dir,
+            pool,
+            window,
+            &cancel,
+            &client,
+            &title,
+            doc_index,
+            files.len(),
+            img_total,
+            &mut report.failures_image,
+        ).await;
 
         let content_json = match serde_json::to_string(&tiptap) {
             Ok(s) => s,
@@ -455,6 +638,8 @@ pub async fn import_markdown_folder(
         );
         report.success_count += 1;
     }
+
+    let _ = window.emit("import-progress", ImportProgress::Done { report: report.clone() });
 
     tracing::info!(
         success = report.success_count,
@@ -559,5 +744,20 @@ mod tests {
         let val = markdown_to_tiptap(md);
         let content = val["content"].as_array().unwrap();
         assert!(content.is_empty());
+    }
+
+    #[test]
+    fn count_external_images_counts_only_http() {
+        let v = json!({
+            "type": "doc",
+            "content": [
+                {"type": "image", "attrs": {"src": "https://a/b.png"}},
+                {"type": "image", "attrs": {"src": "local.png"}},
+                {"type": "paragraph", "content": [
+                    {"type": "image", "attrs": {"src": "http://c/d.gif"}}
+                ]}
+            ]
+        });
+        assert_eq!(count_external_images(&v), 2);
     }
 }
