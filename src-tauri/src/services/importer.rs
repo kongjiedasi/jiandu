@@ -117,10 +117,12 @@ fn flush_inline(stack: &mut Vec<Value>, inline_buf: &mut Vec<Value>) {
 /// 弹出栈顶节点，将其追加到倒数第二层（父节点）的 content 中
 fn pop_and_append(stack: &mut Vec<Value>) {
     if stack.len() >= 2 {
-        let node = stack.pop().expect("stack non-empty");
-        let parent = stack.last_mut().expect("parent exists");
-        if let Some(content) = parent.get_mut("content").and_then(|c| c.as_array_mut()) {
-            content.push(node);
+        if let Some(node) = stack.pop() {
+            if let Some(parent) = stack.last_mut() {
+                if let Some(content) = parent.get_mut("content").and_then(|c| c.as_array_mut()) {
+                    content.push(node);
+                }
+            }
         }
     }
 }
@@ -354,7 +356,7 @@ fn process_images_node<'a>(
                             let att_id = uuid::Uuid::new_v4().to_string();
                             let now = chrono::Utc::now().to_rfc3339();
                             let rel_path = format!("attachments/{}/{}/{}", prefix, hash, img.filename);
-                            let _ = sqlx::query(
+                            if let Err(e) = sqlx::query(
                                 r#"
                                 INSERT OR IGNORE INTO attachments
                                     (id, filename, hash, path, created_at)
@@ -367,7 +369,16 @@ fn process_images_node<'a>(
                             .bind(&rel_path)
                             .bind(&now)
                             .execute(pool)
-                            .await;
+                            .await
+                            {
+                                tracing::error!(error = %e, "外链图片附件记录入库失败");
+                                failures_image.push(ImageFailure {
+                                    doc_title: doc_title.to_string(),
+                                    original_url: src,
+                                    reason: format!("附件记录入库失败:{}", e),
+                                });
+                                return;
+                            }
 
                             node["attrs"]["src"] = json!(rel_path);
                             node["attrs"]["hash"] = json!(hash);
@@ -435,7 +446,7 @@ fn process_images_node<'a>(
                         let att_id = uuid::Uuid::new_v4().to_string();
                         let now = chrono::Utc::now().to_rfc3339();
                         let rel_path = format!("attachments/{}/{}/{}", prefix, hash, filename);
-                        let _ = sqlx::query(
+                        if let Err(e) = sqlx::query(
                             r#"
                             INSERT OR IGNORE INTO attachments
                                 (id, filename, hash, path, created_at)
@@ -448,7 +459,11 @@ fn process_images_node<'a>(
                         .bind(&rel_path)
                         .bind(&now)
                         .execute(pool)
-                        .await;
+                        .await
+                        {
+                            tracing::error!(error = %e, "本地图片附件记录入库失败");
+                            return;
+                        }
 
                         node["attrs"]["src"] = json!(rel_path);
                         node["attrs"]["hash"] = json!(hash);
