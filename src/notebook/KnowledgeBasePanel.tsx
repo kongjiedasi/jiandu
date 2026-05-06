@@ -1,15 +1,14 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { useNotebookStore } from '../stores/notebookStore';
+import { useSettingsPanelStore } from '../stores/settingsPanelStore';
 import PromptModal from '../components/PromptModal';
 import ConfirmModal from '../components/ConfirmModal';
 import { exportNotebookInteractive } from '../utils/exportHelpers';
 import type { KnowledgeBase } from '../types';
-import { KnowledgeBaseIcon } from '../components/icons';
+import { KnowledgeBaseIcon, TrashIcon } from '../components/icons';
 
 interface KnowledgeBasePanelProps {
-  collapsed?: boolean;
-  onExpandRequest?: () => void;
-  onCollapseRequest?: () => void;
+  onToggleTrash?: (show: boolean) => void;
 }
 
 type MenuTarget = { kind: 'kb'; id: string; name: string } | { kind: 'blank' };
@@ -20,7 +19,7 @@ interface ContextMenuState {
   target: MenuTarget;
 }
 
-export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest }: KnowledgeBasePanelProps) {
+export default function KnowledgeBasePanel({ onToggleTrash }: KnowledgeBasePanelProps) {
   const {
     knowledgeBases,
     activeKbId,
@@ -31,15 +30,17 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest 
     setActiveKb,
   } = useNotebookStore();
 
+  const openSettings = useSettingsPanelStore((s) => s.open);
+
+  const [dropdownOpen, setDropdownOpen] = useState(false);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editingName, setEditingName] = useState('');
-  const [editingError, setEditingError] = useState(false);
+  const [renamePromptOpen, setRenamePromptOpen] = useState(false);
+  const [renameTarget, setRenameTarget] = useState<{ id: string; name: string } | null>(null);
   const [kbPromptOpen, setKbPromptOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirmTarget, setConfirmTarget] = useState<KnowledgeBase | null>(null);
   const [alertOpen, setAlertOpen] = useState(false);
-  const editingInputRef = useRef<HTMLInputElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     fetchKnowledgeBases();
@@ -53,11 +54,27 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest 
   }, [contextMenu]);
 
   useEffect(() => {
-    if (editingId && editingInputRef.current) {
-      editingInputRef.current.focus();
-      editingInputRef.current.select();
-    }
-  }, [editingId]);
+    if (!dropdownOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setDropdownOpen(false);
+      }
+    };
+    const timer = setTimeout(() => document.addEventListener('click', handleClickOutside), 0);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('click', handleClickOutside);
+    };
+  }, [dropdownOpen]);
+
+  useEffect(() => {
+    if (!dropdownOpen) return;
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDropdownOpen(false);
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [dropdownOpen]);
 
   const handleContextMenu = useCallback(
     (e: React.MouseEvent, target: MenuTarget) => {
@@ -68,67 +85,9 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest 
     []
   );
 
-  const startEditing = useCallback((id: string, name: string) => {
-    setEditingId(id);
-    setEditingName(name);
-    setEditingError(false);
-    setContextMenu(null);
-  }, []);
-
-  const commitEditing = useCallback(
-    async (id: string, originalName: string) => {
-      const trimmed = editingName.trim();
-      if (!trimmed) {
-        setEditingError(true);
-        return;
-      }
-      if (trimmed === originalName) {
-        setEditingId(null);
-        return;
-      }
-      try {
-        await renameKnowledgeBase(id, trimmed);
-      } catch (err) {
-        console.error('[KnowledgeBasePanel] 重命名失败:', err);
-      }
-      setEditingId(null);
-    },
-    [editingName, renameKnowledgeBase]
-  );
-
-  const cancelEditing = useCallback(() => {
-    setEditingId(null);
-    setEditingError(false);
-  }, []);
-
-  const handleEditKeyDown = useCallback(
-    (e: React.KeyboardEvent, id: string, originalName: string) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        commitEditing(id, originalName);
-      } else if (e.key === 'Escape') {
-        e.preventDefault();
-        cancelEditing();
-      }
-    },
-    [commitEditing, cancelEditing]
-  );
-
   const handleOpenSearch = useCallback(() => {
     window.dispatchEvent(new CustomEvent('openSearchPanel'));
   }, []);
-
-  const handleSearchClick = useCallback(() => {
-    if (collapsed) {
-      onExpandRequest?.();
-      // 展开后延迟触发搜索面板，等待动画完成
-      setTimeout(() => {
-        handleOpenSearch();
-      }, 250);
-    } else {
-      handleOpenSearch();
-    }
-  }, [collapsed, onExpandRequest, handleOpenSearch]);
 
   const handleCreate = useCallback(() => {
     setKbPromptOpen(true);
@@ -146,6 +105,20 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest 
       }
     },
     [createKnowledgeBase, fetchKnowledgeBases]
+  );
+
+  const handleConfirmRename = useCallback(
+    async (name: string) => {
+      setRenamePromptOpen(false);
+      if (!renameTarget || !name.trim()) return;
+      try {
+        await renameKnowledgeBase(renameTarget.id, name.trim());
+      } catch (err) {
+        console.error('[KnowledgeBasePanel] 重命名失败:', err);
+      }
+      setRenameTarget(null);
+    },
+    [renameTarget, renameKnowledgeBase]
   );
 
   const handleDelete = useCallback(
@@ -177,176 +150,147 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest 
       const { target } = contextMenu;
       setContextMenu(null);
       if (action === 'new-kb') {
-        await handleCreate();
+        handleCreate();
         return;
       }
       if (target.kind === 'kb') {
         if (action === 'rename') {
-          startEditing(target.id, target.name);
+          setRenameTarget({ id: target.id, name: target.name });
+          setRenamePromptOpen(true);
         } else if (action === 'delete') {
           const kb = knowledgeBases.find((k) => k.id === target.id);
-          if (kb) await handleDelete(kb);
+          if (kb) handleDelete(kb);
         } else if (action === 'export-md') {
           await exportNotebookInteractive(target.id, target.name);
         }
       }
     },
-    [contextMenu, handleCreate, startEditing, handleDelete, knowledgeBases]
+    [contextMenu, handleCreate, handleDelete, knowledgeBases]
   );
-
-  if (collapsed) {
-    return (
-      <div
-        className="flex flex-col h-full items-center py-3 gap-3 select-none"
-        onContextMenu={(e) => handleContextMenu(e, { kind: 'blank' })}
-      >
-        <button
-          onClick={handleSearchClick}
-          className="w-10 h-10 rounded-lg flex items-center justify-center cursor-pointer text-gray-500 hover:bg-gray-200 hover:text-gray-800 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-neutral-200 transition-colors"
-          title="搜索"
-        >
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
-          </svg>
-        </button>
-        <div className="flex-1 overflow-y-auto flex flex-col items-center gap-3 w-full min-h-0 no-scrollbar">
-          {knowledgeBases.map((kb) => {
-            const isActive = activeKbId === kb.id;
-            return (
-              <div
-                key={kb.id}
-                className="group relative"
-                onClick={() => setActiveKb(kb.id)}
-                onContextMenu={(e) => handleContextMenu(e, { kind: 'kb', id: kb.id, name: kb.name })}
-              >
-                <div
-                  className={[
-                    'w-10 h-10 rounded-lg flex items-center justify-center cursor-pointer text-xl transition-colors',
-                    isActive
-                      ? 'bg-gray-300 text-gray-900 dark:bg-neutral-600 dark:text-neutral-100'
-                      : 'bg-white text-gray-600 hover:bg-gray-200 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700',
-                  ].join(' ')}
-                  title={kb.name}
-                >
-                  <KnowledgeBaseIcon className="w-5 h-5" />
-                </div>
-                <div className="absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 bg-gray-800 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-50">
-                  {kb.name}
-                </div>
-              </div>
-            );
-          })}
-          <button
-            onClick={handleCreate}
-            className="w-10 h-10 rounded-lg flex items-center justify-center cursor-pointer text-gray-400 hover:bg-gray-200 hover:text-gray-800 dark:text-neutral-500 dark:hover:bg-neutral-700 dark:hover:text-neutral-200 transition-colors text-xl"
-            title="新建文档库"
-          >
-            +
-          </button>
-        </div>
-
-        {contextMenu && (
-          <ContextMenu
-            x={contextMenu.x}
-            y={contextMenu.y}
-            target={contextMenu.target}
-            onAction={handleMenuAction}
-          />
-        )}
-
-        <PromptModal
-          isOpen={kbPromptOpen}
-          title="新建文档库"
-          placeholder="文档库名称"
-          defaultValue="新建文档库"
-          onConfirm={handleConfirmCreate}
-          onCancel={() => setKbPromptOpen(false)}
-        />
-      </div>
-    );
-  }
 
   return (
     <div
-      className="flex flex-col h-full select-none"
+      className="flex flex-col h-full items-center py-3 select-none"
       onContextMenu={(e) => handleContextMenu(e, { kind: 'blank' })}
     >
-      {/* 顶部标题 + 搜索 */}
-      <div className="flex flex-col gap-2 px-3 py-2 border-b border-gray-200 dark:border-neutral-700 shrink-0">
-        <div className="flex items-center justify-between">
-          <span className="font-semibold text-gray-600 dark:text-neutral-400 text-xs tracking-wide uppercase">文档库</span>
-        </div>
+      <button
+        onClick={handleOpenSearch}
+        className="w-10 h-10 rounded-lg flex items-center justify-center cursor-pointer text-gray-500 hover:bg-gray-200 hover:text-gray-800 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-neutral-200 transition-colors"
+        title="搜索"
+      >
+        <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+          <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+        </svg>
+      </button>
+
+      <div className="relative mt-3" ref={dropdownRef}>
         <button
-          onClick={handleSearchClick}
-          className="w-full flex items-center gap-2 px-3 py-1.5 rounded border border-gray-300 bg-white text-sm text-gray-400 hover:border-gray-400 hover:text-gray-800 hover:ring-2 hover:ring-gray-300 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-500 dark:hover:border-neutral-700 dark:hover:text-neutral-200 dark:hover:ring-neutral-700/30 transition-all text-left"
-          title="搜索文档"
+          onClick={() => setDropdownOpen((v) => !v)}
+          className={[
+            'w-10 h-10 rounded-lg flex items-center justify-center cursor-pointer transition-colors',
+            dropdownOpen
+              ? 'bg-gray-300 text-gray-900 dark:bg-neutral-600 dark:text-neutral-100'
+              : activeKbId
+                ? 'bg-gray-200 text-gray-800 dark:bg-neutral-700 dark:text-neutral-200'
+                : 'bg-white text-gray-600 hover:bg-gray-200 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700',
+          ].join(' ')}
+          title="文档库"
         >
-          <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+          <KnowledgeBaseIcon className="w-5 h-5" />
+        </button>
+
+        <div
+          className={[
+            'absolute left-full top-0 ml-2 z-50',
+            'bg-white dark:bg-neutral-800',
+            'border border-gray-200 dark:border-neutral-700',
+            'rounded-md shadow-lg',
+            'min-w-[160px] max-w-[220px]',
+            'transition-all duration-150 ease-out',
+            'origin-top-left',
+            dropdownOpen
+              ? 'opacity-100 scale-100 pointer-events-auto'
+              : 'opacity-0 scale-95 pointer-events-none',
+          ].join(' ')}
+        >
+          <div className="max-h-[170px] overflow-y-auto py-1 scrollbar-thin">
+            {knowledgeBases.length === 0 && (
+              <div className="px-3 py-2 text-xs text-gray-400 dark:text-neutral-500 text-center">
+                暂无文档库
+              </div>
+            )}
+            {knowledgeBases.map((kb) => {
+              const isActive = activeKbId === kb.id;
+              return (
+                <button
+                  key={kb.id}
+                  className={[
+                    'w-full text-left px-3 py-1.5 text-sm truncate transition-colors',
+                    isActive
+                      ? 'bg-gray-200 text-gray-900 dark:bg-neutral-600 dark:text-neutral-100'
+                      : 'text-gray-700 hover:bg-gray-100 dark:text-neutral-200 dark:hover:bg-neutral-700',
+                  ].join(' ')}
+                  onClick={() => {
+                    setActiveKb(kb.id);
+                    onToggleTrash?.(false);
+                    setDropdownOpen(false);
+                  }}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setDropdownOpen(false);
+                    handleContextMenu(e, { kind: 'kb', id: kb.id, name: kb.name });
+                  }}
+                >
+                  {kb.name}
+                </button>
+              );
+            })}
+          </div>
+          <div className="border-t border-gray-200 dark:border-neutral-700">
+            <button
+              className="w-full text-left px-3 py-2 text-sm text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-900/20 font-medium transition-colors"
+              onClick={() => {
+                setDropdownOpen(false);
+                handleCreate();
+              }}
+            >
+              + 新建文档库
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex-1" />
+
+      <div className="flex flex-col items-center w-full gap-1 mt-2">
+        <button
+          onClick={() => onToggleTrash?.(true)}
+          className="w-full h-10 flex items-center justify-center cursor-pointer text-gray-500 hover:bg-gray-200 hover:text-gray-800 active:scale-95 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-neutral-200 transition-all duration-150"
+          title="回收站"
+        >
+          <TrashIcon className="w-5 h-5" />
+        </button>
+        <button
+          onClick={openSettings}
+          className="w-full h-10 flex items-center justify-center cursor-pointer text-gray-500 hover:bg-gray-200 hover:text-gray-800 active:scale-95 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-neutral-200 transition-all duration-150"
+          title="设置"
+        >
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M10.343 3.94c.09-.542.56-.94 1.11-.94h1.093c.55 0 1.02.398 1.11.94l.149.894c.07.424.384.764.78.93.398.164.855.142 1.205-.108l.737-.527a1.125 1.125 0 0 1 1.45.12l.773.774c.39.389.44 1.002.12 1.45l-.527.737c-.25.35-.272.806-.107 1.204.165.397.505.71.93.78l.893.15c.543.09.94.56.94 1.109v1.094c0 .55-.397 1.02-.94 1.11l-.894.149c-.424.07-.764.383-.929.78-.165.398-.143.854.107 1.204l.527.738c.32.447.269 1.06-.12 1.45l-.774.773a1.125 1.125 0 0 1-1.449.12l-.738-.527c-.35-.25-.806-.272-1.203-.107-.397.165-.71.505-.781.929l-.149.894c-.09.542-.56.94-1.11.94h-1.094c-.55 0-1.019-.398-1.11-.94l-.148-.894c-.071-.424-.384-.764-.781-.93-.398-.164-.854-.142-1.204.108l-.738.527c-.447.32-1.06.269-1.45-.12l-.773-.774a1.125 1.125 0 0 1-.12-1.45l.527-.737c.25-.35.273-.806.108-1.204-.165-.397-.505-.71-.93-.78l-.894-.15c-.542-.09-.94-.56-.94-1.109v-1.094c0-.55.398-1.02.94-1.11l.894-.149c.424-.07.765-.383.93-.78.165-.398.143-.854-.108-1.204l-.526-.738a1.125 1.125 0 0 1 .12-1.45l.773-.773a1.125 1.125 0 0 1 1.45-.12l.737.527c.35.25.807.272 1.204.107.397-.165.71-.505.78-.929l.15-.894z"
+            />
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"
+            />
           </svg>
-          <span>搜索文档...</span>
         </button>
       </div>
 
-      {/* 文档库列表 */}
-      <div className="flex-1 overflow-y-auto py-1">
-        {knowledgeBases.length === 0 && (
-          <div className="px-3 py-4 text-xs text-gray-400 dark:text-neutral-500 text-center">
-            暂无文档库，右键或点击下方按钮新建
-          </div>
-        )}
-        {knowledgeBases.map((kb) => {
-          const isActive = activeKbId === kb.id;
-          const isEditing = editingId === kb.id;
-          return (
-            <div
-              key={kb.id}
-              className={[
-                'flex items-center px-3 py-2 mx-2 rounded cursor-pointer gap-2',
-                isActive ? 'bg-gray-300 text-gray-900 dark:bg-neutral-600 dark:text-neutral-100' : 'text-gray-700 hover:bg-gray-200 dark:text-neutral-300 dark:hover:bg-neutral-800',
-              ].join(' ')}
-              onClick={() => setActiveKb(kb.id)}
-              onContextMenu={(e) => handleContextMenu(e, { kind: 'kb', id: kb.id, name: kb.name })}
-              onDoubleClick={(e) => {
-                e.stopPropagation();
-                startEditing(kb.id, kb.name);
-              }}
-            >
-              <KnowledgeBaseIcon className="w-[1.1rem] h-[1.1rem] shrink-0" />
-              {isEditing ? (
-                <input
-                  ref={editingInputRef}
-                  className={[
-                    'flex-1 text-sm leading-5 px-1 rounded outline-none bg-white dark:bg-neutral-800 border min-w-0',
-                    editingError ? 'border-red-500' : 'border-gray-400 dark:border-neutral-300',
-                  ].join(' ')}
-                  value={editingName}
-                  onChange={(e) => {
-                    setEditingName(e.target.value);
-                    setEditingError(false);
-                  }}
-                  onKeyDown={(e) => handleEditKeyDown(e, kb.id, kb.name)}
-                  onBlur={() => commitEditing(kb.id, kb.name)}
-                  onClick={(e) => e.stopPropagation()}
-                />
-              ) : (
-                <span className="flex-1 truncate text-sm leading-5">{kb.name}</span>
-              )}
-            </div>
-          );
-        })}
-        {/* 新建按钮始终跟随列表末尾，滚动时 sticky 在底部 */}
-        <div className="sticky bottom-0 px-3 py-2 bg-gray-100 dark:bg-neutral-800 border-t border-gray-200 dark:border-neutral-700">
-          <button
-            onClick={handleCreate}
-            className="w-full text-left text-sm text-gray-800 hover:text-gray-900 dark:text-neutral-200 dark:hover:text-neutral-100 font-medium"
-          >
-            + 新建文档库
-          </button>
-        </div>
-      </div>
-
-      {/* 右键菜单 */}
       {contextMenu && (
         <ContextMenu
           x={contextMenu.x}
@@ -356,7 +300,18 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest 
         />
       )}
 
-      {/* 新建文档库模态框 */}
+      <PromptModal
+        isOpen={renamePromptOpen}
+        title="重命名文档库"
+        placeholder="文档库名称"
+        defaultValue={renameTarget?.name ?? ''}
+        onConfirm={handleConfirmRename}
+        onCancel={() => {
+          setRenamePromptOpen(false);
+          setRenameTarget(null);
+        }}
+      />
+
       <PromptModal
         isOpen={kbPromptOpen}
         title="新建文档库"
@@ -366,7 +321,6 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest 
         onCancel={() => setKbPromptOpen(false)}
       />
 
-      {/* 删除确认模态框 */}
       <ConfirmModal
         isOpen={confirmOpen}
         title="删除文档库"
@@ -381,7 +335,6 @@ export default function KnowledgeBasePanel({ collapsed = false, onExpandRequest 
         }}
       />
 
-      {/* 默认文档库不可删除提示 */}
       <ConfirmModal
         isOpen={alertOpen}
         title="无法删除"

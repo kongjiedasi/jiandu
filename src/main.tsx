@@ -12,9 +12,9 @@ applyTheme(initialTheme);
 // 订阅系统主题变化（仅 system 模式生效）
 initThemeSystemSubscription();
 // Tauri 桥接就绪后同步窗口标题栏主题
-setTimeout(() => {
+requestIdleCallback(() => {
   void syncTauriWindowTheme(initialTheme);
-}, 500);
+});
 
 window.addEventListener(
   "keydown",

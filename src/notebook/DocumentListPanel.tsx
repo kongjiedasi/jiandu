@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback, useLayoutEffect } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-dialog';
 import { useNotebookStore } from '../stores/notebookStore';
@@ -14,7 +14,6 @@ interface DocumentListPanelProps {
   collapsed?: boolean;
   onCollapseRequest?: () => void;
   showTrash?: boolean;
-  onToggleTrash?: (show: boolean) => void;
 }
 
 type DocMenuTarget = { kind: 'doc'; doc: DocumentSummary } | { kind: 'blank' };
@@ -25,7 +24,7 @@ interface ContextMenuState {
   target: DocMenuTarget;
 }
 
-export default function DocumentListPanel({ collapsed = false, onToggleTrash }: DocumentListPanelProps) {
+export default function DocumentListPanel({ collapsed = false }: DocumentListPanelProps) {
   const { knowledgeBases, activeKbId } = useNotebookStore();
   const {
     documents,
@@ -380,19 +379,6 @@ export default function DocumentListPanel({ collapsed = false, onToggleTrash }: 
         })}
       </div>
 
-      {/* 底部回收站入口 */}
-      <div className="shrink-0 px-3 py-2 bg-gray-50 dark:bg-neutral-950 border-t border-gray-200 dark:border-neutral-700">
-        <button
-          onClick={() => onToggleTrash?.(true)}
-          className="w-full flex items-center justify-center gap-1 text-sm text-gray-500 dark:text-neutral-400 hover:text-gray-800 dark:hover:text-neutral-200 transition-colors"
-        >
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
-          </svg>
-          回收站
-        </button>
-      </div>
-
       {/* 右键菜单 */}
       {contextMenu && (
         <ContextMenu
@@ -439,6 +425,24 @@ interface ContextMenuProps {
 }
 
 function ContextMenu({ x, y, target, onAction }: ContextMenuProps) {
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState({ x, y });
+
+  useLayoutEffect(() => {
+    if (!menuRef.current) return;
+    const rect = menuRef.current.getBoundingClientRect();
+    let nextX = x;
+    let nextY = y;
+
+    if (nextX + rect.width > window.innerWidth) {
+      nextX = x - rect.width;
+    }
+    if (nextY + rect.height > window.innerHeight) {
+      nextY = y - rect.height;
+    }
+    setPos({ x: nextX, y: nextY });
+  }, [x, y]);
+
   type MenuItem = { label: string; action: string; danger?: boolean };
 
   const items: MenuItem[] = (() => {
@@ -463,8 +467,9 @@ function ContextMenu({ x, y, target, onAction }: ContextMenuProps) {
 
   return (
     <div
+      ref={menuRef}
       className="fixed z-50 bg-white dark:bg-neutral-800 border border-gray-200 dark:border-neutral-700 rounded-md shadow-lg py-1 min-w-[120px]"
-      style={{ left: x, top: y }}
+      style={{ left: pos.x, top: pos.y }}
       onClick={(e) => e.stopPropagation()}
       onContextMenu={(e) => e.preventDefault()}
     >

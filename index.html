@@ -1,10 +1,33 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/logo.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>简牍</title>
+    <script>
+      // 在 CSS/JS 加载前同步设置主题背景色，消除首屏白屏闪烁
+      (function () {
+        var key = "niaoque-theme";
+        var theme = "system";
+        try {
+          var raw = localStorage.getItem(key);
+          if (raw) {
+            var parsed = JSON.parse(raw);
+            var t = parsed && parsed.state && parsed.state.theme;
+            if (t === "light" || t === "dark" || t === "system") theme = t;
+          }
+        } catch (e) {}
+        var isDark =
+          theme === "dark" ||
+          (theme === "system" &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches);
+        var html = document.documentElement;
+        html.classList.toggle("dark", isDark);
+        html.style.colorScheme = isDark ? "dark" : "light";
+        html.style.backgroundColor = isDark ? "#0a0a0a" : "#f9fafb";
+      })();
+    </script>
   </head>
 
   <body>

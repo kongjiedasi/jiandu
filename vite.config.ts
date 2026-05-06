@@ -30,4 +30,29 @@ export default defineConfig(async () => ({
       ignored: ["**/src-tauri/**"],
     },
   },
+  // 4. 预构建依赖，减少首次 dev server 冷启动时间
+  optimizeDeps: {
+    include: [
+      "react",
+      "react-dom",
+      "zustand",
+      "@tiptap/core",
+      "@tiptap/react",
+      "@tiptap/starter-kit",
+      "@tiptap/extension-image",
+      "@tiptap/extension-placeholder",
+      "@tiptap/extension-table",
+      "@tiptap/extension-table-cell",
+      "@tiptap/extension-table-header",
+      "@tiptap/extension-table-row",
+      "@tiptap/suggestion",
+      "lowlight",
+      "@dnd-kit/core",
+      "@dnd-kit/sortable",
+      "@dnd-kit/utilities",
+    ],
+    esbuildOptions: {
+      target: "es2020",
+    },
+  },
 }));

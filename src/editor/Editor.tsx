@@ -463,9 +463,14 @@ export default function Editor() {
       onDrop={handleDrop}
       onDragStart={handleDragStart}
     >
-      <div className="flex items-center justify-between border-b border-gray-200 dark:border-neutral-700 bg-gray-50 dark:bg-neutral-950 px-3 py-1.5 pr-20">
+      <div className="flex items-center justify-between border-b border-gray-200 dark:border-neutral-700 bg-gray-50 dark:bg-neutral-950 px-3 py-1.5 pr-[60px]">
         <Toolbar editor={editor} />
         <div className="ml-2 flex-shrink-0 flex items-center gap-2">
+          <SaveStatus
+            status={saveState.status}
+            savedAt={saveState.savedAt}
+            errorMessage={saveState.errorMessage}
+          />
           <button
             onClick={() => setHistoryOpen(true)}
             disabled={!activeDocument}
@@ -474,11 +479,6 @@ export default function Editor() {
           >
             历史版本
           </button>
-          <SaveStatus
-            status={saveState.status}
-            savedAt={saveState.savedAt}
-            errorMessage={saveState.errorMessage}
-          />
         </div>
       </div>
       <div className="relative flex-1 overflow-y-auto">

@@ -15,6 +15,7 @@
         "title": "简牍",
         "width": 1380,
         "height": 800,
+        "center": true,
         "devtools": false
       }
     ],
