@@ -11,7 +11,7 @@ interface KnowledgeBasePanelProps {
   onToggleTrash?: (show: boolean) => void;
 }
 
-type MenuTarget = { kind: 'kb'; id: string; name: string } | { kind: 'blank' };
+type MenuTarget = { kind: 'kb'; id: string; name: string };
 
 interface ContextMenuState {
   x: number;
@@ -41,6 +41,7 @@ export default function KnowledgeBasePanel({ onToggleTrash }: KnowledgeBasePanel
   const [confirmTarget, setConfirmTarget] = useState<KnowledgeBase | null>(null);
   const [alertOpen, setAlertOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const anyModalOpen = renamePromptOpen || kbPromptOpen || confirmOpen || alertOpen;
 
   useEffect(() => {
     fetchKnowledgeBases();
@@ -55,6 +56,7 @@ export default function KnowledgeBasePanel({ onToggleTrash }: KnowledgeBasePanel
 
   useEffect(() => {
     if (!dropdownOpen) return;
+    if (anyModalOpen) return;
     const handleClickOutside = (e: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
         setDropdownOpen(false);
@@ -65,16 +67,17 @@ export default function KnowledgeBasePanel({ onToggleTrash }: KnowledgeBasePanel
       clearTimeout(timer);
       document.removeEventListener('click', handleClickOutside);
     };
-  }, [dropdownOpen]);
+  }, [dropdownOpen, anyModalOpen]);
 
   useEffect(() => {
     if (!dropdownOpen) return;
+    if (anyModalOpen) return;
     const handler = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setDropdownOpen(false);
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [dropdownOpen]);
+  }, [dropdownOpen, anyModalOpen]);
 
   const handleContextMenu = useCallback(
     (e: React.MouseEvent, target: MenuTarget) => {
@@ -86,8 +89,9 @@ export default function KnowledgeBasePanel({ onToggleTrash }: KnowledgeBasePanel
   );
 
   const handleOpenSearch = useCallback(() => {
+    onToggleTrash?.(false);
     window.dispatchEvent(new CustomEvent('openSearchPanel'));
-  }, []);
+  }, [onToggleTrash]);
 
   const handleCreate = useCallback(() => {
     setKbPromptOpen(true);
@@ -98,13 +102,14 @@ export default function KnowledgeBasePanel({ onToggleTrash }: KnowledgeBasePanel
       setKbPromptOpen(false);
       if (!name.trim()) return;
       try {
-        await createKnowledgeBase(name.trim());
+        const newKb = await createKnowledgeBase(name.trim());
         await fetchKnowledgeBases();
+        setActiveKb(newKb.id);
       } catch (err) {
         console.error('[KnowledgeBasePanel] 新建文档库失败:', err);
       }
     },
-    [createKnowledgeBase, fetchKnowledgeBases]
+    [createKnowledgeBase, fetchKnowledgeBases, setActiveKb]
   );
 
   const handleConfirmRename = useCallback(
@@ -149,10 +154,6 @@ export default function KnowledgeBasePanel({ onToggleTrash }: KnowledgeBasePanel
       if (!contextMenu) return;
       const { target } = contextMenu;
       setContextMenu(null);
-      if (action === 'new-kb') {
-        handleCreate();
-        return;
-      }
       if (target.kind === 'kb') {
         if (action === 'rename') {
           setRenameTarget({ id: target.id, name: target.name });
@@ -165,13 +166,13 @@ export default function KnowledgeBasePanel({ onToggleTrash }: KnowledgeBasePanel
         }
       }
     },
-    [contextMenu, handleCreate, handleDelete, knowledgeBases]
+    [contextMenu, handleDelete, knowledgeBases]
   );
 
   return (
     <div
       className="flex flex-col h-full items-center py-3 select-none"
-      onContextMenu={(e) => handleContextMenu(e, { kind: 'blank' })}
+      onContextMenu={(e) => e.preventDefault()}
     >
       <button
         onClick={handleOpenSearch}
@@ -185,7 +186,10 @@ export default function KnowledgeBasePanel({ onToggleTrash }: KnowledgeBasePanel
 
       <div className="relative mt-3" ref={dropdownRef}>
         <button
-          onClick={() => setDropdownOpen((v) => !v)}
+          onClick={() => {
+            onToggleTrash?.(false);
+            setDropdownOpen((v) => !v);
+          }}
           className={[
             'w-10 h-10 rounded-lg flex items-center justify-center cursor-pointer transition-colors',
             dropdownOpen
@@ -238,7 +242,6 @@ export default function KnowledgeBasePanel({ onToggleTrash }: KnowledgeBasePanel
                   onContextMenu={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
-                    setDropdownOpen(false);
                     handleContextMenu(e, { kind: 'kb', id: kb.id, name: kb.name });
                   }}
                 >
@@ -250,10 +253,7 @@ export default function KnowledgeBasePanel({ onToggleTrash }: KnowledgeBasePanel
           <div className="border-t border-gray-200 dark:border-neutral-700">
             <button
               className="w-full text-left px-3 py-2 text-sm text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-900/20 font-medium transition-colors"
-              onClick={() => {
-                setDropdownOpen(false);
-                handleCreate();
-              }}
+              onClick={handleCreate}
             >
               + 新建文档库
             </button>
@@ -272,7 +272,10 @@ export default function KnowledgeBasePanel({ onToggleTrash }: KnowledgeBasePanel
           <TrashIcon className="w-5 h-5" />
         </button>
         <button
-          onClick={openSettings}
+          onClick={() => {
+            onToggleTrash?.(false);
+            openSettings();
+          }}
           className="w-full h-10 flex items-center justify-center cursor-pointer text-gray-500 hover:bg-gray-200 hover:text-gray-800 active:scale-95 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-neutral-200 transition-all duration-150"
           title="设置"
         >
@@ -366,8 +369,6 @@ function ContextMenu({ x, y, target, onAction }: ContextMenuProps) {
           { label: '导出整本为 Markdown', action: 'export-md' },
           { label: '删除', action: 'delete', danger: true },
         ];
-      case 'blank':
-        return [{ label: '新建文档库', action: 'new-kb' }];
       default:
         return [];
     }
