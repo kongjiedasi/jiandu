@@ -1,11 +1,15 @@
 use tauri::State;
-use std::sync::Mutex;
+use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Mutex};
 
 use crate::services::data_dir::{DataDirService, DataDirStatus};
 
-/// 应用状态，通过 Mutex 保护 DataDirService
+/// 应用状态，包含数据目录服务与导入取消标志
 pub struct AppState {
     pub data_dir_service: Mutex<DataDirService>,
+    /// 导入取消标志，长耗时导入任务在各边界轮询此标志以提前退出。
+    /// 使用 Arc<AtomicBool> 允许命令层(cmd_cancel_import)与服务层(import_markdown_folder)共享。
+    pub import_cancel: Arc<AtomicBool>,
 }
 
 /// 获取当前数据目录状态

@@ -1,4 +1,5 @@
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
+use std::sync::atomic::AtomicBool;
 use tauri::Manager;
 
 mod commands;
@@ -107,6 +108,7 @@ pub fn run() {
         .plugin(tauri_plugin_clipboard_manager::init())
         .manage(AppState {
             data_dir_service: Mutex::new(data_dir_service),
+            import_cancel: Arc::new(AtomicBool::new(false)),
         })
         .setup(move |app| {
             let pool = tauri::async_runtime::block_on(db::init_db(&data_dir_for_db))
