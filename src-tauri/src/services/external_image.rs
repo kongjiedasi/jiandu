@@ -19,6 +19,45 @@ pub fn build_client() -> Result<Client, reqwest::Error> {
         .build()
 }
 
+/// 单图下载成功的产物
+#[derive(Debug)]
+pub struct DownloadedImage {
+    pub bytes: Vec<u8>,
+    pub filename: String,
+    pub content_type: String,
+}
+
+/// 单图下载失败原因(序列化为人话写入失败报告)
+#[derive(Debug)]
+pub enum DownloadError {
+    /// 网络层错误,可能值得重试
+    Network(String),
+    /// 服务器返回非 2xx
+    Http(u16),
+    /// Content-Type 不是 image/*
+    InvalidContentType(String),
+    /// 流式读取累计字节超过 MAX_IMAGE_SIZE_BYTES
+    TooLarge,
+    /// 用户中途取消
+    Cancelled,
+}
+
+impl std::fmt::Display for DownloadError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            DownloadError::Network(e) => write!(f, "网络错误:{}", e),
+            DownloadError::Http(code) => write!(f, "HTTP {}", code),
+            DownloadError::InvalidContentType(c) => {
+                write!(f, "Content-Type 非图片:{}", c)
+            }
+            DownloadError::TooLarge => {
+                write!(f, "图片超过 {} MB 上限", MAX_IMAGE_SIZE_BYTES / 1024 / 1024)
+            }
+            DownloadError::Cancelled => write!(f, "已取消"),
+        }
+    }
+}
+
 /// 根据 URL、Content-Disposition、Content-Type 推断要落盘的文件名。
 /// 优先级:Content-Disposition.filename > URL 末段 > image.<ext>
 pub fn derive_filename(
