@@ -8,12 +8,42 @@ use sqlx::SqlitePool;
 use crate::services::document::{create_document, save_document};
 
 /// 导入结果报告
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, Clone)]
 pub struct ImportReport {
     pub success_count: usize,
     pub skip_count: usize,
     /// 格式："文件名: 错误原因"
     pub failures: Vec<String>,
+    pub failures_image: Vec<ImageFailure>,
+}
+
+#[derive(serde::Serialize, Clone)]
+pub struct ImageFailure {
+    pub doc_title: String,
+    pub original_url: String,
+    pub reason: String,
+}
+
+#[derive(serde::Serialize, Clone)]
+#[serde(tag = "stage", rename_all = "snake_case")]
+pub enum ImportProgress {
+    Scanning {
+        total: usize,
+    },
+    Document {
+        doc_index: usize,
+        doc_total: usize,
+        title: String,
+    },
+    Image {
+        doc_index: usize,
+        img_index: usize,
+        img_total: usize,
+        url: String,
+    },
+    Done {
+        report: ImportReport,
+    },
 }
 
 /// 递归收集目录下所有 .md 文件路径
@@ -369,6 +399,7 @@ pub async fn import_markdown_folder(
         success_count: 0,
         skip_count: 0,
         failures: Vec::new(),
+        failures_image: Vec::new(),
     };
 
     for file_path in &files {
