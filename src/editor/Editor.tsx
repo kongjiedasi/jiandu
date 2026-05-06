@@ -10,7 +10,7 @@ import { TableColumnResizing } from "./extensions/TableColumnResizing";
 import { TableCellGuard } from "./extensions/TableCellGuard";
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
-import ImageWithHash from "./extensions/ImageWithHash";
+import ImageWithHash, { setImageBasePath } from "./extensions/ImageWithHash";
 import { CodeBlockEnhanced } from "./extensions/CodeBlockEnhanced";
 import Toolbar from "./Toolbar";
 import TableToolbar from "./TableToolbar";
@@ -208,6 +208,24 @@ export default function Editor() {
     }
     try {
       const content = JSON.parse(activeDocument.content_json);
+
+      // 确保图片根目录已设置(只需要设置一次)
+      (async () => {
+        try {
+          const status = await invoke<{
+            portable_path: string;
+            portable_writable: boolean;
+            fallback_path: string;
+            fallback_writable: boolean;
+            active_path: string;
+            using_fallback: boolean;
+          }>("get_data_dir");
+          setImageBasePath(status.active_path);
+        } catch {
+          // 静默忽略,保持已有 basePath
+        }
+      })();
+
       editor.commands.setContent(content, { emitUpdate: false });
     } catch {
       // content_json 不合法时清空，避免崩溃

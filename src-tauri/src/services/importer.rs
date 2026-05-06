@@ -370,6 +370,9 @@ fn process_images_node<'a>(
                             .await;
 
                             node["attrs"]["src"] = json!(rel_path);
+                            node["attrs"]["hash"] = json!(hash);
+                            node["attrs"]["filename"] = json!(img.filename);
+                            node["attrs"]["mime"] = json!(img.content_type);
                             tracing::info!(src = %src, dest = %rel_path, "外链图片已落地为附件");
                         }
                     }
@@ -448,6 +451,8 @@ fn process_images_node<'a>(
                         .await;
 
                         node["attrs"]["src"] = json!(rel_path);
+                        node["attrs"]["hash"] = json!(hash);
+                        node["attrs"]["filename"] = json!(filename);
                         tracing::info!(src = %src, dest = %rel_path, "图片已导入为附件");
                     }
                 }
