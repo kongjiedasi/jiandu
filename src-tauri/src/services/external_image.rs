@@ -1,5 +1,8 @@
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::Duration;
 
+use futures_util::StreamExt;
 use reqwest::Client;
 
 const USER_AGENT: &str =
@@ -20,7 +23,7 @@ pub fn build_client() -> Result<Client, reqwest::Error> {
 }
 
 /// 单图下载成功的产物
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct DownloadedImage {
     pub bytes: Vec<u8>,
     pub filename: String,
@@ -41,6 +44,8 @@ pub enum DownloadError {
     /// 用户中途取消
     Cancelled,
 }
+
+impl std::error::Error for DownloadError {}
 
 impl std::fmt::Display for DownloadError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -131,6 +136,82 @@ fn mime_to_ext(content_type: Option<&str>) -> Option<&'static str> {
         "image/heic" => Some("heic"),
         _ => None,
     }
+}
+
+/// 下载单张外链图片,流式读取,边读边校验大小与取消。
+/// 仅返回内存字节流,不落盘(落盘由调用方走附件去重路径)。
+pub async fn download_image(
+    client: &Client,
+    url: &str,
+    cancel: &Arc<AtomicBool>,
+) -> Result<DownloadedImage, DownloadError> {
+    if cancel.load(Ordering::Relaxed) {
+        return Err(DownloadError::Cancelled);
+    }
+
+    // 一次性发起请求 + 一次重试(仅瞬时网络错误)
+    let resp = match client.get(url).send().await {
+        Ok(r) => r,
+        Err(e) if is_transient(&e) => client
+            .get(url)
+            .send()
+            .await
+            .map_err(|e| DownloadError::Network(e.to_string()))?,
+        Err(e) => return Err(DownloadError::Network(e.to_string())),
+    };
+
+    let status = resp.status();
+    if !status.is_success() {
+        return Err(DownloadError::Http(status.as_u16()));
+    }
+
+    let content_type = resp
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
+
+    if let Some(ct) = &content_type {
+        if !ct.to_ascii_lowercase().starts_with("image/") {
+            return Err(DownloadError::InvalidContentType(ct.clone()));
+        }
+    } else {
+        return Err(DownloadError::InvalidContentType("(missing)".into()));
+    }
+
+    let content_disposition = resp
+        .headers()
+        .get(reqwest::header::CONTENT_DISPOSITION)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
+
+    // 流式累积,边读边检查大小与取消标志
+    let mut buf = Vec::with_capacity(64 * 1024);
+    let mut stream = resp.bytes_stream();
+    while let Some(chunk) = stream.next().await {
+        if cancel.load(Ordering::Relaxed) {
+            return Err(DownloadError::Cancelled);
+        }
+        let chunk = chunk.map_err(|e| DownloadError::Network(e.to_string()))?;
+        if buf.len() + chunk.len() > MAX_IMAGE_SIZE_BYTES {
+            return Err(DownloadError::TooLarge);
+        }
+        buf.extend_from_slice(&chunk);
+    }
+
+    let ct_unwrapped = content_type.unwrap_or_default();
+    let filename = derive_filename(url, content_disposition.as_deref(), Some(&ct_unwrapped));
+
+    Ok(DownloadedImage {
+        bytes: buf,
+        filename,
+        content_type: ct_unwrapped,
+    })
+}
+
+/// 判断 reqwest 错误是否值得重试一次
+fn is_transient(e: &reqwest::Error) -> bool {
+    e.is_timeout() || e.is_connect() || e.is_request()
 }
 
 #[cfg(test)]
