@@ -1,14 +1,18 @@
 import { useEffect, useRef, useState, useCallback, useLayoutEffect } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-dialog';
+import { listen } from '@tauri-apps/api/event';
 import { useNotebookStore } from '../stores/notebookStore';
 import { useDocumentStore } from '../stores/documentStore';
 import PromptModal from '../components/PromptModal';
 import ConfirmModal from '../components/ConfirmModal';
 import StarredSection from '../components/StarredSection';
+import ImportProgressDialog from '../components/ImportProgressDialog';
 import { exportDocumentInteractive } from '../utils/exportHelpers';
 import type { DocumentSummary } from '../types';
 import { DocumentIcon } from '../components/icons';
+import { pushToast } from '../stores/toastStore';
+import type { ImportProgress, ImportReport } from '../types/importer';
 
 interface DocumentListPanelProps {
   collapsed?: boolean;
@@ -46,6 +50,10 @@ export default function DocumentListPanel({ collapsed = false }: DocumentListPan
   const [docPromptOpen, setDocPromptOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirmDoc, setConfirmDoc] = useState<DocumentSummary | null>(null);
+  const [importConfirmOpen, setImportConfirmOpen] = useState(false);
+  const [pendingImportFolder, setPendingImportFolder] = useState<string | null>(null);
+  const [importProgress, setImportProgress] = useState<ImportProgress | null>(null);
+  const [importing, setImporting] = useState(false);
   const editingInputRef = useRef<HTMLInputElement>(null);
   const plusButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -77,6 +85,19 @@ export default function DocumentListPanel({ collapsed = false }: DocumentListPan
     window.addEventListener('click', close);
     return () => window.removeEventListener('click', close);
   }, [contextMenu]);
+
+  useEffect(() => {
+    if (!importing) return;
+    let unlisten: (() => void) | undefined;
+    void listen<ImportProgress>('import-progress', (e) => {
+      setImportProgress(e.payload);
+    }).then((fn) => {
+      unlisten = fn;
+    });
+    return () => {
+      if (unlisten) unlisten();
+    };
+  }, [importing]);
 
   useEffect(() => {
     if (editingId && editingInputRef.current) {
@@ -167,12 +188,42 @@ export default function DocumentListPanel({ collapsed = false }: DocumentListPan
       const selected = await open({ directory: true });
       if (!selected || (Array.isArray(selected) && selected.length === 0)) return;
       const folderPath = Array.isArray(selected) ? selected[0] : selected;
-      await invoke('cmd_import_markdown_folder', { folderPath, kbId: activeKbId });
+      setPendingImportFolder(folderPath);
+      setImportConfirmOpen(true);
+    } catch (err) {
+      console.error('[DocumentListPanel] 选择导入目录失败:', err);
+    }
+  }, [activeKbId]);
+
+  const runImport = useCallback(async () => {
+    setImportConfirmOpen(false);
+    const folderPath = pendingImportFolder;
+    if (!folderPath || !activeKbId) return;
+    setPendingImportFolder(null);
+    setImportProgress(null);
+    setImporting(true);
+
+    try {
+      const report = await invoke<ImportReport>('cmd_import_markdown_folder', {
+        folderPath,
+        kbId: activeKbId,
+      });
+      showImportResultToast(report);
       await fetchDocuments(activeKbId);
     } catch (err) {
       console.error('[DocumentListPanel] 导入 Markdown 失败:', err);
+      pushToast({ type: 'error', title: '导入失败', message: String(err) });
+    } finally {
+      setImporting(false);
+      setImportProgress(null);
     }
-  }, [activeKbId, fetchDocuments]);
+  }, [activeKbId, pendingImportFolder, fetchDocuments]);
+
+  const cancelImport = useCallback(() => {
+    void invoke('cmd_cancel_import').catch((err) => {
+      console.error('[DocumentListPanel] 取消导入失败:', err);
+    });
+  }, []);
 
   const handleDelete = useCallback(
     (doc: DocumentSummary) => {
@@ -413,6 +464,23 @@ export default function DocumentListPanel({ collapsed = false }: DocumentListPan
           setConfirmDoc(null);
         }}
       />
+      <ConfirmModal
+        isOpen={importConfirmOpen}
+        title="导入提示"
+        message={'文件夹中的外链图片(如语雀 CDN)将被下载并保存到本地,以保证离线可见。\n请确保当前已联网。是否继续?'}
+        confirmText="开始导入"
+        cancelText="取消"
+        onConfirm={runImport}
+        onCancel={() => {
+          setImportConfirmOpen(false);
+          setPendingImportFolder(null);
+        }}
+      />
+      <ImportProgressDialog
+        isOpen={importing}
+        progress={importProgress}
+        onCancel={cancelImport}
+      />
     </div>
   );
 }
@@ -422,6 +490,48 @@ interface ContextMenuProps {
   y: number;
   target: DocMenuTarget;
   onAction: (action: string) => void;
+}
+
+function showImportResultToast(report: ImportReport): void {
+  const okImg = report.failures_image.length === 0;
+  const okDoc = report.failures.length === 0;
+
+  if (okImg && okDoc) {
+    pushToast({
+      type: 'success',
+      title: '导入完成',
+      message: `已导入 ${report.success_count} 篇文档`,
+      duration: 6000,
+    });
+    return;
+  }
+
+  const parts: string[] = [`已导入 ${report.success_count} 篇`];
+  if (report.failures.length > 0) parts.push(`${report.failures.length} 篇文档失败`);
+  if (report.failures_image.length > 0)
+    parts.push(`${report.failures_image.length} 张外链图片下载失败`);
+
+  pushToast({
+    type: 'warning',
+    title: '导入完成(含失败)',
+    message: parts.join(';'),
+    duration: 8000,
+    action: {
+      label: '查看明细',
+      onClick: () => {
+        // eslint-disable-next-line no-console
+        console.warn('[导入失败明细] 文档:', report.failures);
+        // eslint-disable-next-line no-console
+        console.warn('[导入失败明细] 外链图片:', report.failures_image);
+        pushToast({
+          type: 'info',
+          title: '失败明细',
+          message: '已输出到开发者控制台(F12)',
+          duration: 5000,
+        });
+      },
+    },
+  });
 }
 
 function ContextMenu({ x, y, target, onAction }: ContextMenuProps) {
