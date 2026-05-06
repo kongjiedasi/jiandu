@@ -467,7 +467,7 @@ export default function DocumentListPanel({ collapsed = false }: DocumentListPan
       <ConfirmModal
         isOpen={importConfirmOpen}
         title="导入提示"
-        message={'文件夹中的外链图片(如语雀 CDN)将被下载并保存到本地,以保证离线可见。\n请确保当前已联网。是否继续?'}
+        message={'文件夹中的外链图片将被下载并保存到本地,以保证离线可见。\n请确保当前已联网。是否继续?'}
         confirmText="开始导入"
         cancelText="取消"
         onConfirm={runImport}
