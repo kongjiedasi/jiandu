@@ -516,21 +516,6 @@ function showImportResultToast(report: ImportReport): void {
     title: '导入完成(含失败)',
     message: parts.join(';'),
     duration: 8000,
-    action: {
-      label: '查看明细',
-      onClick: () => {
-        // eslint-disable-next-line no-console
-        console.warn('[导入失败明细] 文档:', report.failures);
-        // eslint-disable-next-line no-console
-        console.warn('[导入失败明细] 外链图片:', report.failures_image);
-        pushToast({
-          type: 'info',
-          title: '失败明细',
-          message: '已输出到开发者控制台(F12)',
-          duration: 5000,
-        });
-      },
-    },
   });
 }
 
