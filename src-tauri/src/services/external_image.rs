@@ -19,6 +19,81 @@ pub fn build_client() -> Result<Client, reqwest::Error> {
         .build()
 }
 
+/// 根据 URL、Content-Disposition、Content-Type 推断要落盘的文件名。
+/// 优先级:Content-Disposition.filename > URL 末段 > image.<ext>
+pub fn derive_filename(
+    url: &str,
+    content_disposition: Option<&str>,
+    content_type: Option<&str>,
+) -> String {
+    // 1. Content-Disposition: attachment; filename="x.jpg"
+    if let Some(cd) = content_disposition {
+        if let Some(name) = parse_cd_filename(cd) {
+            if !name.trim().is_empty() {
+                return ensure_extension(&name, content_type);
+            }
+        }
+    }
+
+    // 2. URL 末段(剥离 query / fragment)
+    let basename = url
+        .split(['?', '#'])
+        .next()
+        .unwrap_or(url)
+        .rsplit('/')
+        .next()
+        .unwrap_or("")
+        .trim();
+    if !basename.is_empty() {
+        return ensure_extension(basename, content_type);
+    }
+
+    // 3. 兜底
+    let ext = mime_to_ext(content_type).unwrap_or("bin");
+    format!("image.{}", ext)
+}
+
+fn parse_cd_filename(cd: &str) -> Option<String> {
+    for part in cd.split(';') {
+        let part = part.trim();
+        if let Some(rest) = part.strip_prefix("filename=") {
+            let cleaned = rest.trim_matches('"').trim();
+            if !cleaned.is_empty() {
+                return Some(cleaned.to_string());
+            }
+        }
+    }
+    None
+}
+
+fn ensure_extension(name: &str, content_type: Option<&str>) -> String {
+    if name.contains('.') {
+        return name.to_string();
+    }
+    // 对于无扩展名的 URL 末段,若 MIME 已知则补扩展名;
+    // 若 MIME 未知则保留原名,由调用方兜底为 image.bin
+    match mime_to_ext(content_type) {
+        Some(ext) => format!("{}.{}", name, ext),
+        None => name.to_string(),
+    }
+}
+
+fn mime_to_ext(content_type: Option<&str>) -> Option<&'static str> {
+    let mime = content_type?.split(';').next()?.trim().to_ascii_lowercase();
+    match mime.as_str() {
+        "image/png" => Some("png"),
+        "image/jpeg" | "image/jpg" => Some("jpg"),
+        "image/gif" => Some("gif"),
+        "image/webp" => Some("webp"),
+        "image/svg+xml" => Some("svg"),
+        "image/bmp" => Some("bmp"),
+        "image/tiff" => Some("tiff"),
+        "image/avif" => Some("avif"),
+        "image/heic" => Some("heic"),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -26,5 +101,61 @@ mod tests {
     #[test]
     fn build_client_succeeds() {
         let _ = build_client().expect("client should build");
+    }
+
+    #[test]
+    fn filename_from_url_path_basename() {
+        let f = derive_filename(
+            "https://cdn.nlark.com/yuque/0/2023/png/29125581/abc.png",
+            None,
+            Some("image/png"),
+        );
+        assert_eq!(f, "abc.png");
+    }
+
+    #[test]
+    fn filename_from_content_disposition_overrides_url() {
+        let f = derive_filename(
+            "https://example.com/x",
+            Some("attachment; filename=\"real.jpg\""),
+            Some("image/jpeg"),
+        );
+        assert_eq!(f, "real.jpg");
+    }
+
+    #[test]
+    fn filename_falls_back_to_image_with_mime_extension() {
+        let f = derive_filename(
+            "https://example.com/path/to/",
+            None,
+            Some("image/webp"),
+        );
+        assert_eq!(f, "image.webp");
+    }
+
+    #[test]
+    fn filename_no_extension_in_url_uses_mime() {
+        let f = derive_filename(
+            "https://example.com/path/to/photo",
+            None,
+            Some("image/jpeg"),
+        );
+        assert_eq!(f, "photo.jpg");
+    }
+
+    #[test]
+    fn filename_strips_query_string_from_url_basename() {
+        let f = derive_filename(
+            "https://example.com/foo.png?x=1&y=2",
+            None,
+            Some("image/png"),
+        );
+        assert_eq!(f, "foo.png");
+    }
+
+    #[test]
+    fn filename_unknown_mime_falls_back_to_bin() {
+        let f = derive_filename("https://example.com/path/to/", None, None);
+        assert_eq!(f, "image.bin");
     }
 }
