@@ -185,7 +185,7 @@ const StrikeIcon = () => (
     <text
       x="5.5"
       y="19"
-      fontSize="17"
+      fontSize="22"
       fontWeight="700"
       fill="currentColor"
       stroke="none"
@@ -203,7 +203,7 @@ const BulletListIcon = () => (
     <circle cx="5" cy="4" r="1" fill="currentColor" />
     <circle cx="5" cy="12" r="1" fill="currentColor" />
     <circle cx="5" cy="20" r="1" fill="currentColor" />
-    <path strokeLinecap="round" strokeLinejoin="round" d="M10 4h11M10 12h11M10 20h11" />
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M10 4h11M10 12h11M10 20h11" />
   </svg>
 );
 
@@ -212,14 +212,14 @@ const OrderedListIcon = () => (
     <text x="1" y="8" fontSize="9" fontWeight="600" fill="currentColor" stroke="none" strokeWidth={0} fontFamily="Arial, Helvetica, 'Segoe UI', sans-serif">1</text>
     <text x="1" y="16" fontSize="9" fontWeight="600" fill="currentColor" stroke="none" strokeWidth={0} fontFamily="Arial, Helvetica, 'Segoe UI', sans-serif">2</text>
     <text x="1" y="24" fontSize="9" fontWeight="600" fill="currentColor" stroke="none" strokeWidth={0} fontFamily="Arial, Helvetica, 'Segoe UI', sans-serif">3</text>
-    <path strokeLinecap="round" strokeLinejoin="round" d="M11 4h10M11 12h10M11 20h10" />
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M11 4h10M11 12h10M11 20h10" />
   </svg>
 );
 
 const BlockquoteIcon = () => (
   <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-    <path strokeLinecap="round" strokeLinejoin="round" d="M3 6h18M3 12h12M3 18h15" strokeWidth={3} />
-    <path strokeLinecap="round" strokeLinejoin="round" d="M3 4v16" />
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 6h18M3 12h12M3 18h15" />
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 4v16" />
   </svg>
 );
 
