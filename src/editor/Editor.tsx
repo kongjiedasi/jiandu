@@ -213,6 +213,21 @@ export default function Editor() {
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [linkDialogOpen]);
 
+  // 监听工具栏图片上传事件
+  useEffect(() => {
+    const handleToolbarImageUpload = (e: Event) => {
+      const customEvent = e as CustomEvent<{ file: File }>;
+      const file = customEvent.detail?.file;
+      if (file) {
+        void handleImageUpload(file, file.name);
+      }
+    };
+    window.addEventListener("toolbar-image-upload", handleToolbarImageUpload);
+    return () => {
+      window.removeEventListener("toolbar-image-upload", handleToolbarImageUpload);
+    };
+  }, [handleImageUpload]);
+
   // 监听表格插入对话框事件
   useEffect(() => {
     const handleOpenTableDialog = () => {
