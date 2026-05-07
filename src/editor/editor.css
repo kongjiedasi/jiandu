@@ -506,158 +506,139 @@
   color: inherit !important;
 }
 
-/* 代码块 - 深色模式 */
+/* 代码块 - 深色模式 Monokai */
 .dark .code-block-container {
-  background-color: #1a1a18;
-  box-shadow: inset 0 0 0 1px #353533;
+  background-color: #272822;
+  box-shadow: inset 0 0 0 1px #3e3d32;
 }
 .dark .code-block-header {
-  background-color: #222220;
-  border-bottom-color: #353533;
+  background-color: #1e1f1c;
+  border-bottom-color: #3e3d32;
 }
 .dark .code-block-lang-button {
-  color: #8a8a85;
+  color: #90908a;
 }
 .dark .code-block-lang-button:hover {
   background-color: rgba(255, 255, 255, 0.06);
-  color: #d4d4cf;
+  color: #f8f8f2;
 }
 .dark .code-block-lang-dropdown {
-  background: #2a2a28;
-  border-color: #353533;
+  background: #1e1f1c;
+  border-color: #3e3d32;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
 }
 .dark .code-block-lang-search {
-  border-bottom-color: #353533;
+  border-bottom-color: #3e3d32;
 }
 .dark .code-block-lang-search input {
-  background: #1a1a18;
-  border-color: #353533;
-  color: #d4d4cf;
+  background: #272822;
+  border-color: #3e3d32;
+  color: #f8f8f2;
 }
 .dark .code-block-lang-search input:focus {
-  border-color: #8a8a85;
+  border-color: #75715e;
 }
 .dark .code-block-lang-item {
-  color: #b8b8b3;
+  color: #cfcfc9;
 }
 .dark .code-block-lang-item:hover {
-  background-color: #353533;
+  background-color: #3e3d32;
 }
 .dark .code-block-lang-item.active {
-  background-color: #3a3a38;
-  color: #e8e8e3;
+  background-color: #49483e;
+  color: #f8f8f2;
 }
 .dark .code-block-lang-auto {
-  color: #8a8a85;
-  border-bottom-color: #353533;
+  color: #90908a;
+  border-bottom-color: #3e3d32;
 }
 .dark .code-block-lang-empty {
-  color: #5a5a55;
+  color: #75715e;
 }
 .dark .code-block-copy-button {
-  color: #8a8a85;
+  color: #90908a;
 }
 .dark .code-block-copy-button:hover {
   background-color: rgba(255, 255, 255, 0.06);
-  color: #d4d4cf;
+  color: #f8f8f2;
 }
 .dark .code-block-copy-button.copied {
-  color: #4ade80;
+  color: #a6e22e;
 }
 .dark .code-block-copy-button.error {
-  color: #f87171;
+  color: #f92672;
 }
 .dark .code-block-line-numbers {
-  background-color: rgba(255, 255, 255, 0.02);
-  border-right-color: #353533;
+  background-color: rgba(0, 0, 0, 0.15);
+  border-right-color: #3e3d32;
 }
 .dark .code-block-line-number {
-  color: #5a5a55;
+  color: #75715e;
 }
 .dark .code-block-content {
-  color: #d4d4cf;
+  color: #f8f8f2;
 }
 
-/* 语法高亮配色 - 深色模式 (GitHub Dark 风格) */
+/* 语法高亮 - 深色模式 (Monokai) */
 .dark .hljs-comment,
-.dark .hljs-quote {
-  color: #8b949e;
+.dark .hljs-quote,
+.dark .hljs-meta {
+  color: #75715e;
 }
 .dark .hljs-keyword,
 .dark .hljs-selector-tag,
-.dark .hljs-section {
-  color: #ff7b72;
+.dark .hljs-section,
+.dark .hljs-link,
+.dark .hljs-operator,
+.dark .hljs-tag,
+.dark .hljs-name {
+  color: #f92672;
 }
 .dark .hljs-string,
-.dark .hljs-addition {
-  color: #a5d6ff;
+.dark .hljs-regexp,
+.dark .hljs-addition,
+.dark .hljs-attribute {
+  color: #e6db74;
 }
 .dark .hljs-number,
 .dark .hljs-literal {
-  color: #79c0ff;
+  color: #ae81ff;
 }
-.dark .hljs-built_in {
-  color: #ffa657;
-}
+.dark .hljs-built_in,
 .dark .hljs-type,
 .dark .hljs-class,
-.dark .hljs-title {
-  color: #d2a8ff;
+.dark .hljs-title.class_ {
+  color: #66d9ef;
 }
 .dark .hljs-function .hljs-title,
 .dark .hljs-title.function_ {
-  color: #d2a8ff;
+  color: #a6e22e;
 }
 .dark .hljs-variable,
-.dark .hljs-attr {
-  color: #ffa657;
-}
-.dark .hljs-regexp {
-  color: #a5d6ff;
+.dark .hljs-attr,
+.dark .hljs-template-variable,
+.dark .hljs-selector-class,
+.dark .hljs-selector-id {
+  color: #a6e22e;
 }
 .dark .hljs-symbol,
 .dark .hljs-bullet {
-  color: #ffa657;
-}
-.dark .hljs-meta {
-  color: #79c0ff;
+  color: #ae81ff;
 }
 .dark .hljs-deletion {
-  color: #ff7b72;
-  background-color: rgba(248, 81, 73, 0.1);
+  color: #f92672;
+  background-color: rgba(249, 38, 114, 0.1);
 }
 .dark .hljs-addition {
-  color: #aff5b4;
-  background-color: rgba(46, 160, 67, 0.15);
+  color: #a6e22e;
+  background-color: rgba(166, 226, 46, 0.1);
 }
 .dark .hljs-params {
-  color: #c9d1d9;
+  color: #fd971f;
 }
-.dark .hljs-property {
-  color: #79c0ff;
-}
-.dark .hljs-operator {
-  color: #ff7b72;
-}
-.dark .hljs-name,
-.dark .hljs-tag {
-  color: #7ee787;
-}
-.dark .hljs-attribute {
-  color: #d2a8ff;
-}
-.dark .hljs-selector-class {
-  color: #d2a8ff;
-}
-.dark .hljs-selector-id {
-  color: #79c0ff;
-}
-.dark .hljs-template-variable {
-  color: #ffa657;
-}
+.dark .hljs-property,
 .dark .hljs-subst {
-  color: #c9d1d9;
+  color: #f8f8f2;
 }
 
 .dark .editor-content a {
