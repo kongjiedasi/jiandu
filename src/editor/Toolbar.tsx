@@ -43,7 +43,7 @@ function ToolbarButton({
       >
         {children}
       </button>
-      <span className="pointer-events-none absolute left-1/2 top-full mt-1.5 -translate-x-1/2 rounded bg-gray-800 dark:bg-neutral-700 px-2 py-0.5 text-[11px] text-white dark:text-neutral-100 opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-hover:delay-100 whitespace-nowrap z-[60]">
+      <span className="pointer-events-none absolute left-1/2 bottom-full mb-1.5 -translate-x-1/2 rounded bg-gray-800 dark:bg-neutral-700 px-2 py-0.5 text-[11px] text-white dark:text-neutral-100 opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-hover:delay-100 whitespace-nowrap z-[60]">
         {title}
       </span>
     </div>
