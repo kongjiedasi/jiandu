@@ -539,7 +539,7 @@ export default function Editor() {
       </div>
 
       {/* 右上角悬浮：保存状态 + 历史版本 */}
-      <div className="absolute top-14 right-4 z-20 flex items-center gap-2 rounded-lg border border-gray-200/50 dark:border-neutral-700/50 bg-white/50 dark:bg-neutral-900/50 shadow-sm backdrop-blur-md px-2.5 py-1.5">
+      <div className="absolute top-14 right-4 z-20 flex items-center gap-2 rounded-lg border border-gray-200/50 dark:border-neutral-700/50 bg-white/50 dark:bg-neutral-950/60 shadow-sm backdrop-blur-md px-2.5 py-1.5">
         <SaveStatus
           status={saveState.status}
           savedAt={saveState.savedAt}
@@ -549,7 +549,7 @@ export default function Editor() {
           onClick={() => setHistoryOpen(true)}
           disabled={!activeDocument}
           title="历史版本"
-          className="rounded px-2 py-1 text-xs font-medium text-gray-600 dark:text-neutral-300 bg-gray-100/60 dark:bg-neutral-800/60 hover:bg-gray-200 dark:hover:bg-neutral-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+          className="rounded px-2 py-1 text-xs font-medium text-gray-600 dark:text-neutral-300 bg-gray-100/60 dark:bg-neutral-950/80 hover:bg-gray-200 dark:hover:bg-neutral-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
         >
           历史版本
         </button>
