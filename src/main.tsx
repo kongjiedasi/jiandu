@@ -4,13 +4,10 @@ import App from "./App";
 import ErrorBoundary from "./ErrorBoundary";
 import "./index.css";
 import { applyTheme, readPersistedTheme, syncTauriWindowTheme } from "./utils/theme";
-import { initThemeSystemSubscription } from "./stores/themeStore";
 
 // 启动期同步应用主题（仅 DOM class，避免首屏先白后黑闪烁）
 const initialTheme = readPersistedTheme();
 applyTheme(initialTheme);
-// 订阅系统主题变化（仅 system 模式生效）
-initThemeSystemSubscription();
 // Tauri 桥接就绪后同步窗口标题栏主题
 requestIdleCallback(() => {
   void syncTauriWindowTheme(initialTheme);
