@@ -283,7 +283,7 @@ export default function Toolbar({ editor, onOpenLinkDialog }: ToolbarProps) {
         onClick={() => editor.chain().focus().undo().run()}
         disabled={!editor.can().undo()}
         title="撤销 (Ctrl+Z)"
-        tooltipOffset={10}
+        tooltipOffset={16}
       >
         <UndoIcon />
       </ToolbarButton>
