@@ -41,7 +41,7 @@ pub struct BackupRecord {
 const BACKUP_CONFIG_FILE: &str = "backup_config.json";
 
 /// 备份文件名前缀
-const BACKUP_FILE_PREFIX: &str = "niaoque_backup_";
+const BACKUP_FILE_PREFIX: &str = "jiandu_backup_";
 /// 备份文件后缀
 const BACKUP_FILE_SUFFIX: &str = ".sqlite";
 
@@ -100,7 +100,7 @@ async fn ensure_backup_dir(backup_dir: &str) -> Result<PathBuf, String> {
         return Err(format!("备份路径不是目录：{}", path.display()));
     }
     // 可写性测试
-    let test_file = path.join(".niaoque_backup_write_test");
+    let test_file = path.join(".jiandu_backup_write_test");
     afs::write(&test_file, b"ok")
         .await
         .map_err(|e| format!("备份目录不可写 [{}]：{}", path.display(), e))?;
@@ -187,7 +187,7 @@ pub async fn perform_backup(
     Ok(record)
 }
 
-/// 列出指定目录下所有 niaoque 备份文件，按 mtime 倒序
+/// 列出指定目录下所有 jiandu 备份文件，按 mtime 倒序
 pub async fn list_backups(backup_dir: &Path) -> Result<Vec<BackupRecord>, String> {
     if !backup_dir.exists() {
         return Ok(Vec::new());
