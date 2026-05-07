@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
 import type { Editor } from "@tiptap/react";
+import { useState, useEffect, useRef } from "react";
 import { isInTableCell } from "./extensions/TableCellGuard";
 import { pushToast } from "../stores/toastStore";
 
 interface ToolbarProps {
   editor: Editor;
-  /** 工具栏右侧插槽，用于渲染保存状态等额外内容 */
-  endSlot?: ReactNode;
+  onOpenLinkDialog?: () => void;
 }
 
 interface ToolbarButtonProps {
@@ -17,7 +17,13 @@ interface ToolbarButtonProps {
   children: ReactNode;
 }
 
-function ToolbarButton({ onClick, isActive, disabled, title, children }: ToolbarButtonProps) {
+function ToolbarButton({
+  onClick,
+  isActive,
+  disabled,
+  title,
+  children,
+}: ToolbarButtonProps) {
   return (
     <button
       type="button"
@@ -25,7 +31,8 @@ function ToolbarButton({ onClick, isActive, disabled, title, children }: Toolbar
       disabled={disabled}
       title={title}
       className={[
-        "rounded px-2 py-1 text-sm font-medium transition-colors",
+        "inline-flex items-center justify-center rounded p-1.5 text-sm transition-colors",
+        "min-w-[28px] min-h-[28px]",
         disabled
           ? "opacity-50 cursor-not-allowed text-gray-400 dark:text-neutral-500"
           : isActive
@@ -42,10 +49,91 @@ function Divider() {
   return <div className="mx-1 h-5 w-px bg-gray-200 dark:bg-neutral-700" />;
 }
 
+function HeadingDropdown({ editor }: { editor: Editor }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const options = [
+    { label: "正文", level: 0 as const },
+    { label: "标题 1", level: 1 as const },
+    { label: "标题 2", level: 2 as const },
+    { label: "标题 3", level: 3 as const },
+  ];
+
+  const currentLabel = editor.isActive("heading", { level: 1 })
+    ? "标题 1"
+    : editor.isActive("heading", { level: 2 })
+      ? "标题 2"
+      : editor.isActive("heading", { level: 3 })
+        ? "标题 3"
+        : "正文";
+
+  const handleSelect = (level: number) => {
+    setOpen(false);
+    if (level === 0) {
+      editor.chain().focus().setParagraph().run();
+    } else {
+      editor.chain().focus().toggleHeading({ level: level as 1 | 2 | 3 }).run();
+    }
+  };
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        className="flex items-center gap-0.5 rounded px-2 py-1 text-sm text-gray-600 dark:text-neutral-300 hover:bg-gray-100 dark:hover:bg-neutral-700 transition-colors"
+      >
+        {currentLabel}
+        <svg
+          className="w-3 h-3"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={3}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+      {open && (
+        <div className="absolute top-full left-0 mt-1 min-w-[100px] rounded-md bg-white dark:bg-neutral-800 border border-gray-200 dark:border-neutral-700 shadow-lg py-1 z-50">
+          {options.map((opt) => (
+            <button
+              key={opt.level}
+              type="button"
+              onClick={() => handleSelect(opt.level)}
+              className={[
+                "w-full text-left px-3 py-1.5 text-sm transition-colors",
+                opt.label === currentLabel
+                  ? "bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400"
+                  : "text-gray-700 dark:text-neutral-200 hover:bg-gray-100 dark:hover:bg-neutral-700",
+              ].join(" ")}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function guardTableCell(
   editor: Editor,
   label: string,
-  action: () => void
+  action: () => void,
 ): () => void {
   return () => {
     if (isInTableCell(editor)) {
@@ -60,7 +148,110 @@ function guardTableCell(
   };
 }
 
-export default function Toolbar({ editor, endSlot }: ToolbarProps) {
+// 图标组件
+const UndoIcon = () => (
+  <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3" />
+  </svg>
+);
+
+const RedoIcon = () => (
+  <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" d="m15 15 6-6m0 0-6-6m6 6H9a6 6 0 0 0 0 12h3" />
+  </svg>
+);
+
+const BoldIcon = () => (
+  <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={3} viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" d="M6 4h8a4 4 0 0 1 0 8H6M6 4v16M6 12h9a4 4 0 0 1 0 8H6" />
+  </svg>
+);
+
+const ItalicIcon = () => (
+  <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" d="M15 4h-2M9 20h2M11 4 9 20" />
+  </svg>
+);
+
+const UnderlineIcon = () => (
+  <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" d="M6 3v8a6 6 0 0 0 6 6h0a6 6 0 0 0 6-6V3" />
+    <path strokeLinecap="round" strokeLinejoin="round" d="M4 21h16" />
+  </svg>
+);
+
+const StrikeIcon = () => (
+  <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" d="M4 7h16M4 12h16M4 17h16" />
+  </svg>
+);
+
+const BulletListIcon = () => (
+  <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" d="M8 6h13M8 12h13M8 18h13" />
+    <circle cx="4" cy="6" r="1" fill="currentColor" />
+    <circle cx="4" cy="12" r="1" fill="currentColor" />
+    <circle cx="4" cy="18" r="1" fill="currentColor" />
+  </svg>
+);
+
+const OrderedListIcon = () => (
+  <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" d="M10 6h10M10 12h10M10 18h10" />
+    <path strokeLinecap="round" strokeLinejoin="round" d="M4 5h2M4 6v4M3 12h2v4H3M4 18v4" />
+  </svg>
+);
+
+const BlockquoteIcon = () => (
+  <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" d="M3 6h18M3 12h12M3 18h15" strokeWidth={3} />
+    <path strokeLinecap="round" strokeLinejoin="round" d="M3 4v16" />
+  </svg>
+);
+
+const InlineCodeIcon = () => (
+  <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" d="m16 18 6-6-6-6" />
+    <path strokeLinecap="round" strokeLinejoin="round" d="m8 6-6 6 6 6" />
+  </svg>
+);
+
+const CodeBlockIcon = () => (
+  <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" d="M8 6h2M8 12h2M8 18h2M14 6h2M14 12h2M14 18h2" />
+    <path strokeLinecap="round" strokeLinejoin="round" d="M5 6h2M5 12h2M5 18h2M17 6h2M17 12h2M17 18h2" />
+  </svg>
+);
+
+const LinkIcon = () => (
+  <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+    <path strokeLinecap="round" strokeLinejoin="round" d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+  </svg>
+);
+
+const TableIcon = () => (
+  <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+    <rect x="3" y="3" width="18" height="18" rx="2" />
+    <path d="M3 9h18M9 21V9" />
+  </svg>
+);
+
+const ImageIcon = () => (
+  <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+    <rect x="3" y="3" width="18" height="18" rx="2" />
+    <circle cx="8.5" cy="8.5" r="1.5" />
+    <path d="m21 15-5-5L5 21" />
+  </svg>
+);
+
+const HorizontalRuleIcon = () => (
+  <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" d="M4 12h16" />
+  </svg>
+);
+
+export default function Toolbar({ editor, onOpenLinkDialog }: ToolbarProps) {
   return (
     <div className="flex flex-1 flex-wrap items-center gap-0.5">
       {/* 撤销 / 重做 */}
@@ -69,44 +260,20 @@ export default function Toolbar({ editor, endSlot }: ToolbarProps) {
         disabled={!editor.can().undo()}
         title="撤销 (Ctrl+Z)"
       >
-        <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3" />
-        </svg>
+        <UndoIcon />
       </ToolbarButton>
       <ToolbarButton
         onClick={() => editor.chain().focus().redo().run()}
         disabled={!editor.can().redo()}
         title="重做 (Ctrl+Y)"
       >
-        <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
-          <path strokeLinecap="round" strokeLinejoin="round" d="m15 15 6-6m0 0-6-6m6 6H9a6 6 0 0 0 0 12h3" />
-        </svg>
+        <RedoIcon />
       </ToolbarButton>
 
       <Divider />
 
-      {/* 标题 */}
-      <ToolbarButton
-        onClick={guardTableCell(editor, "标题", () => editor.chain().focus().toggleHeading({ level: 1 }).run())}
-        isActive={editor.isActive("heading", { level: 1 })}
-        title="标题 1 (# )"
-      >
-        H1
-      </ToolbarButton>
-      <ToolbarButton
-        onClick={guardTableCell(editor, "标题", () => editor.chain().focus().toggleHeading({ level: 2 }).run())}
-        isActive={editor.isActive("heading", { level: 2 })}
-        title="标题 2 (## )"
-      >
-        H2
-      </ToolbarButton>
-      <ToolbarButton
-        onClick={guardTableCell(editor, "标题", () => editor.chain().focus().toggleHeading({ level: 3 }).run())}
-        isActive={editor.isActive("heading", { level: 3 })}
-        title="标题 3 (### )"
-      >
-        H3
-      </ToolbarButton>
+      {/* 标题级别下拉 */}
+      <HeadingDropdown editor={editor} />
 
       <Divider />
 
@@ -116,78 +283,133 @@ export default function Toolbar({ editor, endSlot }: ToolbarProps) {
         isActive={editor.isActive("bold")}
         title="加粗 (Ctrl+B)"
       >
-        <strong>B</strong>
+        <BoldIcon />
       </ToolbarButton>
       <ToolbarButton
         onClick={() => editor.chain().focus().toggleItalic().run()}
         isActive={editor.isActive("italic")}
         title="斜体 (Ctrl+I)"
       >
-        <em>I</em>
+        <ItalicIcon />
+      </ToolbarButton>
+      <ToolbarButton
+        onClick={() => editor.chain().focus().toggleUnderline().run()}
+        isActive={editor.isActive("underline")}
+        title="下划线 (Ctrl+U)"
+      >
+        <UnderlineIcon />
+      </ToolbarButton>
+      <ToolbarButton
+        onClick={() => editor.chain().focus().toggleStrike().run()}
+        isActive={editor.isActive("strike")}
+        title="删除线"
+      >
+        <StrikeIcon />
       </ToolbarButton>
 
       <Divider />
 
       {/* 列表 */}
       <ToolbarButton
-        onClick={guardTableCell(editor, "无序列表", () => editor.chain().focus().toggleBulletList().run())}
+        onClick={guardTableCell(editor, "无序列表", () =>
+          editor.chain().focus().toggleBulletList().run(),
+        )}
         isActive={editor.isActive("bulletList")}
         title="无序列表"
       >
-        • 列表
+        <BulletListIcon />
       </ToolbarButton>
       <ToolbarButton
-        onClick={guardTableCell(editor, "有序列表", () => editor.chain().focus().toggleOrderedList().run())}
+        onClick={guardTableCell(editor, "有序列表", () =>
+          editor.chain().focus().toggleOrderedList().run(),
+        )}
         isActive={editor.isActive("orderedList")}
         title="有序列表"
       >
-        1. 列表
+        <OrderedListIcon />
       </ToolbarButton>
 
       <Divider />
 
       {/* 引用与代码 */}
       <ToolbarButton
-        onClick={guardTableCell(editor, "引用", () => editor.chain().focus().toggleBlockquote().run())}
+        onClick={guardTableCell(editor, "引用", () =>
+          editor.chain().focus().toggleBlockquote().run(),
+        )}
         isActive={editor.isActive("blockquote")}
         title="引用"
       >
-        引用
+        <BlockquoteIcon />
       </ToolbarButton>
       <ToolbarButton
         onClick={() => editor.chain().focus().toggleCode().run()}
         isActive={editor.isActive("code")}
         title="行内代码 (Ctrl+E)"
       >
-        `代码`
+        <InlineCodeIcon />
       </ToolbarButton>
       <ToolbarButton
-        onClick={guardTableCell(editor, "代码块", () => editor.chain().focus().toggleCodeBlock().run())}
+        onClick={guardTableCell(editor, "代码块", () =>
+          editor.chain().focus().toggleCodeBlock().run(),
+        )}
         isActive={editor.isActive("codeBlock")}
         title="代码块"
       >
-        代码块
+        <CodeBlockIcon />
       </ToolbarButton>
 
       <Divider />
 
-      {/* 表格 */}
+      {/* 插入 */}
       <ToolbarButton
-        onClick={guardTableCell(editor, "嵌套表格", () => editor.chain().focus().insertTable({ rows: 3, cols: 2, withHeaderRow: true }).run())}
-        isActive={editor.isActive("table")}
-        title="插入表格 (3x2)"
+        onClick={() => {
+          if (editor.isActive("link")) {
+            editor.chain().focus().unsetLink().run();
+          } else {
+            onOpenLinkDialog?.();
+          }
+        }}
+        isActive={editor.isActive("link")}
+        title="链接 (Ctrl+K)"
       >
-        <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="3" y="3" width="18" height="18" rx="2" strokeLinecap="round" strokeLinejoin="round"/>
-          <path d="M3 9h18M9 21V9" strokeLinecap="round" strokeLinejoin="round"/>
-        </svg>
+        <LinkIcon />
       </ToolbarButton>
-
-      {endSlot && (
-        <div className="ml-auto flex items-center">
-          {endSlot}
-        </div>
-      )}
+      <ToolbarButton
+        onClick={guardTableCell(editor, "嵌套表格", () =>
+          editor.chain().focus().insertTable({ rows: 3, cols: 2, withHeaderRow: true }).run(),
+        )}
+        isActive={editor.isActive("table")}
+        title="插入表格 (3×2)"
+      >
+        <TableIcon />
+      </ToolbarButton>
+      <ToolbarButton
+        onClick={() => {
+          const input = document.createElement("input");
+          input.type = "file";
+          input.accept = "image/*";
+          input.onchange = async (e) => {
+            const file = (e.target as HTMLInputElement).files?.[0];
+            if (file) {
+              window.dispatchEvent(
+                new CustomEvent("toolbar-image-upload", { detail: { file } }),
+              );
+            }
+          };
+          input.click();
+        }}
+        title="插入图片"
+      >
+        <ImageIcon />
+      </ToolbarButton>
+      <ToolbarButton
+        onClick={guardTableCell(editor, "分割线", () =>
+          editor.chain().focus().setHorizontalRule().run(),
+        )}
+        title="分割线"
+      >
+        <HorizontalRuleIcon />
+      </ToolbarButton>
     </div>
   );
 }
