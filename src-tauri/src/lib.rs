@@ -228,12 +228,6 @@ pub fn run() {
                 }
             });
 
-            // 禁用开发者工具（防止 Ctrl+Shift+I 打开 DevTools）
-            #[cfg(not(debug_assertions))]
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.set_devtools_enabled(false);
-            }
-
             // 显式设置 Windows 窗口标题栏图标为 32x32，避免系统选择过大尺寸
             #[cfg(target_os = "windows")]
             if let Some(window) = app.get_webview_window("main") {
