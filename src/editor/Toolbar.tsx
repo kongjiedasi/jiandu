@@ -14,6 +14,7 @@ interface ToolbarButtonProps {
   isActive?: boolean;
   disabled?: boolean;
   title: string;
+  tooltipOffset?: number;
   children: ReactNode;
 }
 
@@ -22,10 +23,11 @@ function ToolbarButton({
   isActive,
   disabled,
   title,
+  tooltipOffset,
   children,
 }: ToolbarButtonProps) {
   return (
-    <div className="group relative inline-flex">
+    <div className="group relative inline-flex z-0 group-hover:z-10">
       <button
         type="button"
         onClick={onClick}
@@ -43,7 +45,10 @@ function ToolbarButton({
       >
         {children}
       </button>
-      <span className="pointer-events-none absolute left-1/2 top-full mt-1.5 -translate-x-1/2 rounded bg-gray-800 dark:bg-neutral-700 px-2 py-0.5 text-[11px] text-white dark:text-neutral-100 opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-hover:delay-100 whitespace-nowrap z-[999]">
+      <span
+        className="pointer-events-none absolute left-1/2 top-full mt-1.5 rounded bg-gray-800 dark:bg-neutral-700 px-2 py-0.5 text-[11px] text-white dark:text-neutral-100 opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-hover:delay-100 whitespace-nowrap z-[60]"
+        style={{ transform: `translateX(calc(-50% + ${tooltipOffset ?? 0}px))` }}
+      >
         {title}
       </span>
     </div>
@@ -278,6 +283,7 @@ export default function Toolbar({ editor, onOpenLinkDialog }: ToolbarProps) {
         onClick={() => editor.chain().focus().undo().run()}
         disabled={!editor.can().undo()}
         title="撤销 (Ctrl+Z)"
+        tooltipOffset={7}
       >
         <UndoIcon />
       </ToolbarButton>
