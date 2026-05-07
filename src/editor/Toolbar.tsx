@@ -25,23 +25,28 @@ function ToolbarButton({
   children,
 }: ToolbarButtonProps) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      title={title}
-      className={[
-        "inline-flex items-center justify-center rounded p-1.5 text-sm transition-colors",
-        "min-w-[28px] min-h-[28px]",
-        disabled
-          ? "opacity-50 cursor-not-allowed text-gray-400 dark:text-neutral-500"
-          : isActive
-            ? "bg-gray-200 text-gray-900 dark:bg-neutral-700 dark:text-neutral-100"
-            : "text-gray-600 dark:text-neutral-300 hover:bg-gray-100 dark:hover:bg-neutral-700 hover:text-gray-900 dark:hover:text-neutral-100",
-      ].join(" ")}
-    >
-      {children}
-    </button>
+    <div className="group relative inline-flex">
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={disabled}
+        aria-label={title}
+        className={[
+          "inline-flex items-center justify-center rounded p-1.5 text-sm transition-colors",
+          "min-w-[28px] min-h-[28px]",
+          disabled
+            ? "opacity-50 cursor-not-allowed text-gray-400 dark:text-neutral-500"
+            : isActive
+              ? "bg-gray-200 text-gray-900 dark:bg-neutral-700 dark:text-neutral-100"
+              : "text-gray-600 dark:text-neutral-300 hover:bg-gray-100 dark:hover:bg-neutral-700 hover:text-gray-900 dark:hover:text-neutral-100",
+        ].join(" ")}
+      >
+        {children}
+      </button>
+      <span className="pointer-events-none absolute left-1/2 top-full mt-1.5 -translate-x-1/2 rounded bg-gray-800 dark:bg-neutral-700 px-2 py-0.5 text-[11px] text-white dark:text-neutral-100 opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-hover:delay-100 whitespace-nowrap z-[60]">
+        {title}
+      </span>
+    </div>
   );
 }
 
