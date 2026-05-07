@@ -182,25 +182,36 @@ const UnderlineIcon = () => (
 
 const StrikeIcon = () => (
   <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-    <text x="5.5" y="18" fontSize="17" fontWeight="600" fill="currentColor" stroke="none">S</text>
-    <line x1="4" y1="13" x2="20" y2="13" />
+    <text
+      x="6"
+      y="17"
+      fontSize="14"
+      fontWeight="700"
+      fill="currentColor"
+      stroke="none"
+      strokeWidth={0}
+      fontFamily="Arial, Helvetica, sans-serif"
+    >
+      S
+    </text>
+    <line x1="4" y1="11.5" x2="20" y2="11.5" />
   </svg>
 );
 
 const BulletListIcon = () => (
   <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-    <circle cx="5" cy="5" r="1.2" fill="currentColor" />
-    <circle cx="5" cy="12" r="1.2" fill="currentColor" />
-    <circle cx="5" cy="19" r="1.2" fill="currentColor" />
+    <circle cx="5" cy="5" r="1.5" fill="currentColor" />
+    <circle cx="5" cy="12" r="1.5" fill="currentColor" />
+    <circle cx="5" cy="19" r="1.5" fill="currentColor" />
     <path strokeLinecap="round" strokeLinejoin="round" d="M10 5h11M10 12h11M10 19h11" />
   </svg>
 );
 
 const OrderedListIcon = () => (
   <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-    <text x="1.5" y="7.5" fontSize="8" fontWeight="500" fill="currentColor" stroke="none">1</text>
-    <text x="1.5" y="14.5" fontSize="8" fontWeight="500" fill="currentColor" stroke="none">2</text>
-    <text x="1.5" y="21.5" fontSize="8" fontWeight="500" fill="currentColor" stroke="none">3</text>
+    <text x="1" y="8" fontSize="10" fontWeight="600" fill="currentColor" stroke="none" strokeWidth={0} fontFamily="Arial, Helvetica, sans-serif">1</text>
+    <text x="1" y="15" fontSize="10" fontWeight="600" fill="currentColor" stroke="none" strokeWidth={0} fontFamily="Arial, Helvetica, sans-serif">2</text>
+    <text x="1" y="22" fontSize="10" fontWeight="600" fill="currentColor" stroke="none" strokeWidth={0} fontFamily="Arial, Helvetica, sans-serif">3</text>
     <path strokeLinecap="round" strokeLinejoin="round" d="M11 5h10M11 12h10M11 19h10" />
   </svg>
 );
@@ -221,9 +232,8 @@ const InlineCodeIcon = () => (
 
 const CodeBlockIcon = () => (
   <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-    <path strokeLinecap="round" strokeLinejoin="round" d="M8 3C14 3 14 10 11 12C14 14 14 21 8 21" />
-    <path strokeLinecap="round" strokeLinejoin="round" d="M16 3C10 3 10 10 13 12C10 14 10 21 16 21" />
-    <line x1="12" y1="4" x2="12" y2="20" strokeDasharray="2 2" opacity="0.3" />
+    <path d="M9 3C14 3 14 9 11 12C14 15 14 21 9 21" />
+    <path d="M15 3C10 3 10 9 13 12C10 15 10 21 15 21" />
   </svg>
 );
 
