@@ -139,15 +139,15 @@ export default function BackupSection() {
   return (
     <div className="space-y-6">
       <header>
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-neutral-100">自动备份</h2>
-        <p className="text-sm text-gray-500 dark:text-neutral-400 mt-1">
+        <h3 className="text-sm font-semibold text-gray-900 dark:text-neutral-100">自动备份</h3>
+        <p className="text-xs text-gray-500 dark:text-neutral-400 mt-0.5">
           按设定频率将数据库 db.sqlite 复制到指定目录，超出保留份数自动清理。
         </p>
       </header>
 
       {message && (
         <div
-          className={`text-sm rounded px-3 py-2 ${
+          className={`text-xs rounded px-3 py-2 ${
             message.type === "ok"
               ? "bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400"
               : "bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400"
@@ -160,7 +160,7 @@ export default function BackupSection() {
       <section className="space-y-4">
         {/* 备份目录 */}
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-neutral-300 mb-1">
+          <label className="block text-xs font-medium text-gray-700 dark:text-neutral-300 mb-1">
             备份目录
           </label>
           <div className="flex gap-2">
@@ -169,7 +169,7 @@ export default function BackupSection() {
               readOnly
               value={config.backup_dir}
               placeholder="尚未选择"
-              className="flex-1 px-3 py-2 border border-gray-300 dark:border-neutral-600 rounded text-sm bg-gray-50 dark:bg-neutral-800 text-gray-700 dark:text-neutral-200"
+              className="flex-1 px-3 py-2 border border-gray-300 dark:border-neutral-600 rounded text-sm bg-gray-50 dark:bg-neutral-800 text-gray-700 dark:text-neutral-200 font-mono"
             />
             <button
               type="button"
@@ -192,7 +192,7 @@ export default function BackupSection() {
 
         {/* 备份频率 */}
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-neutral-300 mb-1">
+          <label className="block text-xs font-medium text-gray-700 dark:text-neutral-300 mb-1">
             备份频率
           </label>
           <div className="flex gap-4 items-center">
@@ -213,7 +213,7 @@ export default function BackupSection() {
 
         {/* 最多保留份数 */}
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-neutral-300 mb-1">
+          <label className="block text-xs font-medium text-gray-700 dark:text-neutral-300 mb-1">
             最多保留份数
           </label>
           <input
