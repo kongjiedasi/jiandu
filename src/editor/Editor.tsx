@@ -189,10 +189,28 @@ export default function Editor() {
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [linkDialogOpen, setLinkDialogOpen] = useState(false);
   const [tableDialogOpen, setTableDialogOpen] = useState(false);
   const uploadingRef = useRef(false);
   // Tauri Windows 上 drop 事件会重复触发，用 Set 防止同一条路径被并发重复处理
   const processingPathsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.key === "k" && !linkDialogOpen) {
+        e.preventDefault();
+        const ed = editorRef.current;
+        if (!ed) return;
+        if (ed.isActive("link")) {
+          ed.chain().focus().unsetLink().run();
+        } else {
+          setLinkDialogOpen(true);
+        }
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [linkDialogOpen]);
 
   // 监听表格插入对话框事件
   useEffect(() => {
