@@ -1,152 +1,153 @@
-# 简牍 Windows Release 构建脚本
-# 用法：以管理员身份运行 PowerShell，然后执行：
-#   .\scripts\build-release.ps1
+# Build Release Script for Jiandu (Windows)
+# Usage: Right-click -> "Run with PowerShell" (as Administrator for MSI)
 #
-# 前置条件：
-#   1. Rust + cargo（https://rustup.rs/）
-#   2. Node.js + pnpm（npm i -g pnpm）
-#   3. Windows: .NET Framework 3.5（MSI 安装包需要）
-#      安装命令（管理员 PowerShell）：
-#      Enable-WindowsOptionalFeature -Online -FeatureName NetFx3 -All
-#   4. Git
+# Prerequisites:
+#   1. Rust + cargo   (https://rustup.rs/)
+#   2. Node.js + pnpm (npm i -g pnpm)
+#   3. Git
+#   4. Windows: .NET Framework 3.5 (required for MSI bundle)
+#      Install (Admin PowerShell): Enable-WindowsOptionalFeature -Online -FeatureName NetFx3 -All
+#
+# Output: E:\jiandu\release\
 
 $ErrorActionPreference = "Stop"
 
-$productName = "简牍"
-$releaseDir = "$PSScriptRoot\..\release"
-$bundleDir = "$PSScriptRoot\..\src-tauri\target\release\bundle"
+$productName = "Jiandu"
+$releaseDir = Join-Path $PSScriptRoot ".." "release"
+$bundleDir  = Join-Path $PSScriptRoot ".." "src-tauri" "target" "release" "bundle"
 
 function Check-Command($cmd) {
     if (!(Get-Command $cmd -ErrorAction SilentlyContinue)) {
-        throw "缺少依赖：$cmd 未找到，请先安装。"
+        throw "Missing dependency: $cmd not found."
     }
 }
 
 Write-Host "========================================" -ForegroundColor Cyan
-Write-Host "  $productName Release 构建脚本" -ForegroundColor Cyan
+Write-Host "  $productName Release Build" -ForegroundColor Cyan
 Write-Host "========================================" -ForegroundColor Cyan
 
-# 1. 检查依赖
-Write-Host "`n[1/6] 检查依赖..." -ForegroundColor Yellow
+# 1. Check deps
+Write-Host "`n[1/6] Checking dependencies..." -ForegroundColor Yellow
 Check-Command "git"
 Check-Command "pnpm"
 Check-Command "cargo"
-Write-Host "依赖检查通过。" -ForegroundColor Green
+Write-Host "All dependencies found." -ForegroundColor Green
 
-# 2. 确认分支
-Write-Host "`n[2/6] 确认 Git 分支..." -ForegroundColor Yellow
+# 2. Check branch
+Write-Host "`n[2/6] Checking Git branch..." -ForegroundColor Yellow
 $branch = git rev-parse --abbrev-ref HEAD
 if ($branch -ne "main") {
-    throw "当前分支为 '$branch'，release 构建必须在 main 分支执行。请先切换：git checkout main"
+    throw "Current branch is '$branch'. Release builds must be on 'main'. Run: git checkout main"
 }
-Write-Host "当前分支：main ✓" -ForegroundColor Green
+Write-Host "Branch: main OK" -ForegroundColor Green
 
-# 3. 确认工作区干净
-Write-Host "`n[3/6] 确认工作区状态..." -ForegroundColor Yellow
+# 3. Check working tree
+Write-Host "`n[3/6] Checking working tree..." -ForegroundColor Yellow
 $status = git status --porcelain
 if ($status) {
-    Write-Host "警告：工作区存在未提交的更改：" -ForegroundColor Red
+    Write-Host "Warning: uncommitted changes detected:" -ForegroundColor Red
     Write-Host $status
-    $cont = Read-Host "是否继续构建？(y/N)"
+    $cont = Read-Host "Continue anyway? (y/N)"
     if ($cont -ne "y" -and $cont -ne "Y") {
         exit 1
     }
 } else {
-    Write-Host "工作区干净 ✓" -ForegroundColor Green
+    Write-Host "Working tree clean." -ForegroundColor Green
 }
 
-# 4. 读取版本号
-Write-Host "`n[4/6] 读取版本号..." -ForegroundColor Yellow
-$packageJson = Get-Content "$PSScriptRoot\..\package.json" | ConvertFrom-Json
+# 4. Read version
+Write-Host "`n[4/6] Reading version..." -ForegroundColor Yellow
+$packageJson = Get-Content (Join-Path $PSScriptRoot ".." "package.json") | ConvertFrom-Json
 $version = $packageJson.version
-Write-Host "构建版本：v$version" -ForegroundColor Green
+Write-Host "Version: v$version" -ForegroundColor Green
 
-# 5. 执行构建
-Write-Host "`n[5/6] 开始构建（耗时约 3-5 分钟）..." -ForegroundColor Yellow
-Write-Host "  构建前端 + Rust release + 打包..." -ForegroundColor Gray
+# 5. Build
+Write-Host "`n[5/6] Building (this takes 3-5 minutes)..." -ForegroundColor Yellow
 
+Push-Location (Join-Path $PSScriptRoot "..")
 try {
-    Push-Location "$PSScriptRoot\.."
     pnpm tauri build
-    Pop-Location
 } catch {
-    Write-Host "`n构建过程出错，但 .exe 可能已生成。继续收集产物..." -ForegroundColor Yellow
+    Write-Host "`nBuild script reported errors, but .exe may still be generated." -ForegroundColor Yellow
+    Write-Host "Collecting artifacts..." -ForegroundColor Yellow
 }
+Pop-Location
 
-# 6. 收集产物
-Write-Host "`n[6/6] 收集产物到 release/ ..." -ForegroundColor Yellow
+# 6. Collect artifacts
+Write-Host "`n[6/6] Collecting artifacts to release/ ..." -ForegroundColor Yellow
 
 if (!(Test-Path $releaseDir)) {
     New-Item -ItemType Directory -Path $releaseDir | Out-Null
 }
 
-# 6.1 便携版 exe
-$portableExe = "$PSScriptRoot\..\src-tauri\target\release\tauri-app.exe"
+# Portable exe
+$portableExe = Join-Path $PSScriptRoot ".." "src-tauri" "target" "release" "tauri-app.exe"
 if (Test-Path $portableExe) {
-    $dest = "$releaseDir\$productName-v$version.exe"
+    $dest = Join-Path $releaseDir "${productName}-v${version}.exe"
     Copy-Item $portableExe $dest -Force
-    Write-Host "  便携版 exe：$dest" -ForegroundColor Green
+    $sizeMB = [math]::Round((Get-Item $dest).Length / 1MB, 2)
+    Write-Host "  Portable exe: $dest ($sizeMB MB)" -ForegroundColor Green
 } else {
-    Write-Host "  警告：未找到便携版 exe" -ForegroundColor Red
+    Write-Host "  WARNING: portable exe not found" -ForegroundColor Red
 }
 
-# 6.2 MSI
-$msiPattern = "$bundleDir\msi\${productName}_${version}_x64_*.msi"
+# MSI
+$msiPattern = Join-Path $bundleDir "msi" "*_${version}_x64_*.msi"
 $msiFiles = Get-ChildItem $msiPattern -ErrorAction SilentlyContinue
 if ($msiFiles) {
     foreach ($f in $msiFiles) {
-        $dest = "$releaseDir\$($f.Name)"
+        $dest = Join-Path $releaseDir $f.Name
         Copy-Item $f.FullName $dest -Force
-        Write-Host "  MSI 安装包：$dest" -ForegroundColor Green
+        $sizeMB = [math]::Round($f.Length / 1MB, 2)
+        Write-Host "  MSI installer: $dest ($sizeMB MB)" -ForegroundColor Green
     }
 } else {
-    Write-Host "  警告：未找到 MSI 安装包（需要 .NET Framework 3.5）" -ForegroundColor Yellow
+    Write-Host "  WARNING: MSI not found (requires .NET Framework 3.5)" -ForegroundColor Yellow
 }
 
-# 6.3 NSIS
-$nsisPattern = "$bundleDir\nsis\${productName}_${version}_x64-setup.exe"
+# NSIS
+$nsisPattern = Join-Path $bundleDir "nsis" "*_${version}_x64-setup.exe"
 $nsisFiles = Get-ChildItem $nsisPattern -ErrorAction SilentlyContinue
 if ($nsisFiles) {
     foreach ($f in $nsisFiles) {
-        $dest = "$releaseDir\$($f.Name)"
+        $dest = Join-Path $releaseDir $f.Name
         Copy-Item $f.FullName $dest -Force
-        Write-Host "  NSIS 安装包：$dest" -ForegroundColor Green
+        $sizeMB = [math]::Round($f.Length / 1MB, 2)
+        Write-Host "  NSIS installer: $dest ($sizeMB MB)" -ForegroundColor Green
     }
 } else {
-    Write-Host "  警告：未找到 NSIS 安装包（需要下载 NSIS 工具链）" -ForegroundColor Yellow
+    Write-Host "  WARNING: NSIS installer not found (requires downloading NSIS toolchain)" -ForegroundColor Yellow
 }
 
-# 7. 生成 README
+# README
 $readme = @"
-$productName v$version
-============
+Jiandu v$version
+================
 
-绿色便携版 Windows 离线记事本。
+Offline portable notebook for Windows.
 
-文件说明
---------
-${productName}-v$version.exe       主程序（绿色便携，直接运行）
-*.msi                              Windows 安装包（如有）
-*-setup.exe                        NSIS 安装包（如有）
+Files
+-----
+${productName}-v$version.exe    Portable app (run directly)
+*.msi                            Windows Installer (if present)
+*-setup.exe                      NSIS Installer (if present)
 
-运行方式
---------
-直接双击便携版 exe 即可运行，无需安装。
-首次运行会在程序同级目录创建 data/ 文件夹存放数据。
+Usage
+-----
+Double-click the portable exe to run. No installation needed.
+On first run, a data/ folder will be created next to the exe.
 
-数据目录
---------
-- 便携模式：程序目录下的 data/
-- 若便携目录不可写，自动回退到系统用户目录
-
-系统要求
---------
-Windows 10/11 64位
+System Requirements
+-------------------
+Windows 10/11 64-bit
 "@
-$readme | Out-File "$releaseDir\README.txt" -Encoding utf8
-Write-Host "  README.txt 已生成" -ForegroundColor Green
+$readme | Out-File (Join-Path $releaseDir "README.txt") -Encoding utf8
+Write-Host "  README.txt generated" -ForegroundColor Green
 
 Write-Host "`n========================================" -ForegroundColor Cyan
-Write-Host "  构建完成！产物目录：$releaseDir" -ForegroundColor Cyan
+Write-Host "  Build complete! Output: $releaseDir" -ForegroundColor Cyan
 Write-Host "========================================" -ForegroundColor Cyan
-Get-ChildItem $releaseDir | ForEach-Object { Write-Host "  $($_.Name)  ($([math]::Round($_.Length/1MB, 2)) MB)" }
+Get-ChildItem $releaseDir | ForEach-Object {
+    $sizeMB = [math]::Round($_.Length / 1MB, 2)
+    Write-Host "  $($_.Name) ($sizeMB MB)"
+}
