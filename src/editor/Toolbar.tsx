@@ -183,36 +183,36 @@ const UnderlineIcon = () => (
 const StrikeIcon = () => (
   <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
     <text
-      x="6"
-      y="17"
-      fontSize="14"
+      x="5.5"
+      y="19"
+      fontSize="17"
       fontWeight="700"
       fill="currentColor"
       stroke="none"
       strokeWidth={0}
-      fontFamily="Arial, Helvetica, sans-serif"
+      fontFamily="Arial, Helvetica, 'Segoe UI', sans-serif"
     >
       S
     </text>
-    <line x1="4" y1="11.5" x2="20" y2="11.5" />
+    <line x1="4" y1="13" x2="20" y2="13" />
   </svg>
 );
 
 const BulletListIcon = () => (
   <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-    <circle cx="5" cy="5" r="1.5" fill="currentColor" />
-    <circle cx="5" cy="12" r="1.5" fill="currentColor" />
-    <circle cx="5" cy="19" r="1.5" fill="currentColor" />
-    <path strokeLinecap="round" strokeLinejoin="round" d="M10 5h11M10 12h11M10 19h11" />
+    <circle cx="5" cy="4" r="1" fill="currentColor" />
+    <circle cx="5" cy="12" r="1" fill="currentColor" />
+    <circle cx="5" cy="20" r="1" fill="currentColor" />
+    <path strokeLinecap="round" strokeLinejoin="round" d="M10 4h11M10 12h11M10 20h11" />
   </svg>
 );
 
 const OrderedListIcon = () => (
   <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-    <text x="1" y="8" fontSize="10" fontWeight="600" fill="currentColor" stroke="none" strokeWidth={0} fontFamily="Arial, Helvetica, sans-serif">1</text>
-    <text x="1" y="15" fontSize="10" fontWeight="600" fill="currentColor" stroke="none" strokeWidth={0} fontFamily="Arial, Helvetica, sans-serif">2</text>
-    <text x="1" y="22" fontSize="10" fontWeight="600" fill="currentColor" stroke="none" strokeWidth={0} fontFamily="Arial, Helvetica, sans-serif">3</text>
-    <path strokeLinecap="round" strokeLinejoin="round" d="M11 5h10M11 12h10M11 19h10" />
+    <text x="1" y="8" fontSize="9" fontWeight="600" fill="currentColor" stroke="none" strokeWidth={0} fontFamily="Arial, Helvetica, 'Segoe UI', sans-serif">1</text>
+    <text x="1" y="16" fontSize="9" fontWeight="600" fill="currentColor" stroke="none" strokeWidth={0} fontFamily="Arial, Helvetica, 'Segoe UI', sans-serif">2</text>
+    <text x="1" y="24" fontSize="9" fontWeight="600" fill="currentColor" stroke="none" strokeWidth={0} fontFamily="Arial, Helvetica, 'Segoe UI', sans-serif">3</text>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M11 4h10M11 12h10M11 20h10" />
   </svg>
 );
 
@@ -232,8 +232,8 @@ const InlineCodeIcon = () => (
 
 const CodeBlockIcon = () => (
   <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-    <path d="M9 3C14 3 14 9 11 12C14 15 14 21 9 21" />
-    <path d="M15 3C10 3 10 9 13 12C10 15 10 21 15 21" />
+    <path strokeLinecap="round" strokeLinejoin="round" d="M6 3C11 3 11 9 9 12C11 15 11 21 6 21" />
+    <path strokeLinecap="round" strokeLinejoin="round" d="M18 3C13 3 13 9 15 12C13 15 13 21 18 21" />
   </svg>
 );
 
