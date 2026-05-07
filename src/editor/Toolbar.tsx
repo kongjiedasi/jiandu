@@ -182,8 +182,8 @@ const UnderlineIcon = () => (
 
 const StrikeIcon = () => (
   <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-    <text x="5.5" y="16.5" fontSize="14" fontWeight="600" fill="currentColor" stroke="none">S</text>
-    <line x1="4" y1="12" x2="20" y2="12" />
+    <text x="5.5" y="18" fontSize="17" fontWeight="600" fill="currentColor" stroke="none">S</text>
+    <line x1="4" y1="13" x2="20" y2="13" />
   </svg>
 );
 
