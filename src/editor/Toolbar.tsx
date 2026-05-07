@@ -92,7 +92,7 @@ function HeadingDropdown({ editor }: { editor: Editor }) {
       <button
         type="button"
         onClick={() => setOpen(!open)}
-        className="flex items-center gap-0.5 rounded px-2 py-1 text-sm text-gray-600 dark:text-neutral-300 hover:bg-gray-100 dark:hover:bg-neutral-700 transition-colors"
+        className="flex items-center justify-center gap-0.5 rounded px-2 py-1 text-sm text-gray-600 dark:text-neutral-300 hover:bg-gray-100 dark:hover:bg-neutral-700 transition-colors min-w-[80px] h-[28px]"
       >
         {currentLabel}
         <svg
@@ -183,10 +183,10 @@ const UnderlineIcon = () => (
 const StrikeIcon = () => (
   <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
     <text
-      x="5.5"
-      y="19"
-      fontSize="22"
-      fontWeight="700"
+      x="3"
+      y="21"
+      fontSize="24"
+      fontWeight="lighter"
       fill="currentColor"
       stroke="none"
       strokeWidth={0}
@@ -194,7 +194,7 @@ const StrikeIcon = () => (
     >
       S
     </text>
-    <line x1="4" y1="13" x2="20" y2="13" />
+    <line x1="2" y1="12" x2="22" y2="12" />
   </svg>
 );
 
@@ -231,10 +231,10 @@ const InlineCodeIcon = () => (
 );
 
 const CodeBlockIcon = () => (
-  <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-    <path strokeLinecap="round" strokeLinejoin="round" d="M6 3C11 3 11 9 9 12C11 15 11 21 6 21" />
-    <path strokeLinecap="round" strokeLinejoin="round" d="M18 3C13 3 13 9 15 12C13 15 13 21 18 21" />
-  </svg>
+  <svg className="w-4 h-4" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M8 4.5c-1.5 0-2.5.8-2.5 2.5v2.8c0 .6-.4 1-1 1H3v2h1.5c.6 0 1 .4 1 1v2.8c0 1.7 1 2.5 2.5 2.5" />
+  <path d="M16 4.5c1.5 0 2.5.8 2.5 2.5v2.8c0 .6.4 1 1 1H21v2h-1.5c-.6 0-1 .4-1 1v2.8c0 1.7-1 2.5-2.5 2.5" />
+</svg>
 );
 
 const LinkIcon = () => (
