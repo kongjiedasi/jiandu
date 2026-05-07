@@ -12,6 +12,8 @@ import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import ImageWithHash, { setImageBasePath } from "./extensions/ImageWithHash";
 import { CodeBlockEnhanced } from "./extensions/CodeBlockEnhanced";
+import Underline from "@tiptap/extension-underline";
+import Link from "@tiptap/extension-link";
 import Toolbar from "./Toolbar";
 import TableToolbar from "./TableToolbar";
 import TableInsertDialog from "./components/TableInsertDialog";
@@ -107,6 +109,10 @@ export default function Editor() {
         heading: { levels: [1, 2, 3] },
         codeBlock: false,
         code: { HTMLAttributes: { class: "editor-inline-code" } },
+      }),
+      Underline,
+      Link.configure({
+        openOnClick: false,
       }),
       CodeBlockEnhanced,
       Placeholder.configure({
