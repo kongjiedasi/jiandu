@@ -17,6 +17,7 @@ import Link from "@tiptap/extension-link";
 import Toolbar from "./Toolbar";
 import TableToolbar from "./TableToolbar";
 import TableInsertDialog from "./components/TableInsertDialog";
+import LinkDialog from "./components/LinkDialog";
 import { SlashCommandExtension } from "./slash-command";
 import SaveStatus from "../components/SaveStatus";
 import EditorContextMenu from "../components/EditorContextMenu";
@@ -505,34 +506,34 @@ export default function Editor() {
       onDrop={handleDrop}
       onDragStart={handleDragStart}
     >
-      <div className="flex items-center justify-between border-b border-gray-200 dark:border-neutral-700 bg-gray-50 dark:bg-neutral-950 px-3 py-1.5 pr-[60px]">
-        <Toolbar editor={editor} />
-        <div className="ml-2 flex-shrink-0 flex items-center gap-2">
-          <SaveStatus
-            status={saveState.status}
-            savedAt={saveState.savedAt}
-            errorMessage={saveState.errorMessage}
-          />
-          <button
-            onClick={() => setHistoryOpen(true)}
-            disabled={!activeDocument}
-            title="历史版本"
-            className="rounded px-2 py-1 text-xs font-medium text-gray-600 dark:text-neutral-300 hover:bg-gray-100 dark:hover:bg-neutral-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            历史版本
-          </button>
-        </div>
+      <div className="flex items-center border-b border-gray-200 dark:border-neutral-700 bg-gray-50 dark:bg-neutral-950 px-3 py-1.5 pr-[60px]">
+        <Toolbar editor={editor} onOpenLinkDialog={() => setLinkDialogOpen(true)} />
       </div>
       <div className="relative flex-1 overflow-y-auto">
         <TableToolbar editor={editor} />
-        <div className="px-12 pt-10 pb-4">
+        <div className="px-12 pt-10 pb-4 flex items-center gap-4">
           <input
             type="text"
             value={activeDocument?.title ?? ""}
             onChange={(e) => updateTitle(e.target.value)}
             placeholder="无标题"
-            className="w-full border-none bg-transparent text-3xl font-bold text-gray-900 dark:text-neutral-100 outline-none placeholder:text-gray-300 dark:placeholder:text-neutral-600"
+            className="flex-1 border-none bg-transparent text-3xl font-bold text-gray-900 dark:text-neutral-100 outline-none placeholder:text-gray-300 dark:placeholder:text-neutral-600"
           />
+          <div className="flex items-center gap-2 flex-shrink-0">
+            <SaveStatus
+              status={saveState.status}
+              savedAt={saveState.savedAt}
+              errorMessage={saveState.errorMessage}
+            />
+            <button
+              onClick={() => setHistoryOpen(true)}
+              disabled={!activeDocument}
+              title="历史版本"
+              className="rounded px-2 py-1 text-xs font-medium text-gray-600 dark:text-neutral-300 hover:bg-gray-100 dark:hover:bg-neutral-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              历史版本
+            </button>
+          </div>
         </div>
         <EditorContent editor={editor} className="h-full" />
       </div>
@@ -551,6 +552,16 @@ export default function Editor() {
         <HistoryPanel
           docId={activeDocument.id}
           onClose={() => setHistoryOpen(false)}
+        />
+      )}
+
+      {linkDialogOpen && editor && (
+        <LinkDialog
+          isOpen={linkDialogOpen}
+          onClose={() => setLinkDialogOpen(false)}
+          onConfirm={(url) => {
+            editor.chain().focus().setLink({ href: url }).run();
+          }}
         />
       )}
 
