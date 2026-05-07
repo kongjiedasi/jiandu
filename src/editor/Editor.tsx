@@ -539,7 +539,7 @@ export default function Editor() {
       </div>
 
       {/* 右上角悬浮：保存状态 + 历史版本 */}
-      <div className="absolute top-10 right-4 z-20 flex items-center gap-2 rounded-md bg-gray-50/80 dark:bg-neutral-950/80 px-2 py-1 backdrop-blur-sm">
+      <div className="absolute top-14 right-4 z-20 flex items-center gap-2 rounded-md bg-gray-50/80 dark:bg-neutral-950/80 px-2 py-1 backdrop-blur-sm">
         <SaveStatus
           status={saveState.status}
           savedAt={saveState.savedAt}
