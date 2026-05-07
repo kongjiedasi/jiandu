@@ -512,7 +512,7 @@ export default function Editor() {
 
   return (
     <div
-      className={`flex flex-1 flex-col overflow-hidden bg-gray-50 dark:bg-neutral-950 transition-colors ${
+      className={`relative flex flex-1 flex-col overflow-hidden bg-gray-50 dark:bg-neutral-950 transition-colors ${
         isDragOver ? "ring-2 ring-inset ring-gray-300 dark:ring-neutral-700" : ""
       }`}
       onContextMenu={handleContextMenu}
@@ -534,23 +534,25 @@ export default function Editor() {
             placeholder="无标题"
             className="flex-1 border-none bg-transparent text-3xl font-bold text-gray-900 dark:text-neutral-100 outline-none placeholder:text-gray-300 dark:placeholder:text-neutral-600"
           />
-          <div className="flex items-center gap-2 flex-shrink-0">
-            <SaveStatus
-              status={saveState.status}
-              savedAt={saveState.savedAt}
-              errorMessage={saveState.errorMessage}
-            />
-            <button
-              onClick={() => setHistoryOpen(true)}
-              disabled={!activeDocument}
-              title="历史版本"
-              className="rounded px-2 py-1 text-xs font-medium text-gray-600 dark:text-neutral-300 hover:bg-gray-100 dark:hover:bg-neutral-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              历史版本
-            </button>
-          </div>
         </div>
         <EditorContent editor={editor} className="h-full" />
+      </div>
+
+      {/* 右上角悬浮：保存状态 + 历史版本 */}
+      <div className="absolute top-10 right-4 z-20 flex items-center gap-2 rounded-md bg-gray-50/80 dark:bg-neutral-950/80 px-2 py-1 backdrop-blur-sm">
+        <SaveStatus
+          status={saveState.status}
+          savedAt={saveState.savedAt}
+          errorMessage={saveState.errorMessage}
+        />
+        <button
+          onClick={() => setHistoryOpen(true)}
+          disabled={!activeDocument}
+          title="历史版本"
+          className="rounded px-2 py-1 text-xs font-medium text-gray-600 dark:text-neutral-300 hover:bg-gray-100 dark:hover:bg-neutral-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+        >
+          历史版本
+        </button>
       </div>
 
       {contextMenu && (
