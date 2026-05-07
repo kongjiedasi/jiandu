@@ -27,7 +27,7 @@ function ToolbarButton({
   children,
 }: ToolbarButtonProps) {
   return (
-    <div className="group relative inline-flex z-0 group-hover:z-10">
+    <div className="group relative inline-flex">
       <button
         type="button"
         onClick={onClick}
@@ -46,7 +46,7 @@ function ToolbarButton({
         {children}
       </button>
       <span
-        className="pointer-events-none absolute left-1/2 top-full mt-1.5 rounded bg-gray-800 dark:bg-neutral-700 px-2 py-0.5 text-[11px] text-white dark:text-neutral-100 opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-hover:delay-100 whitespace-nowrap z-[60]"
+        className="pointer-events-none absolute left-1/2 top-full mt-1.5 rounded bg-gray-800 dark:bg-neutral-700 px-2 py-0.5 text-[11px] text-white dark:text-neutral-100 opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-hover:delay-100 whitespace-nowrap z-[999]"
         style={{ transform: `translateX(calc(-50% + ${tooltipOffset ?? 0}px))` }}
       >
         {title}
@@ -283,7 +283,7 @@ export default function Toolbar({ editor, onOpenLinkDialog }: ToolbarProps) {
         onClick={() => editor.chain().focus().undo().run()}
         disabled={!editor.can().undo()}
         title="撤销 (Ctrl+Z)"
-        tooltipOffset={7}
+        tooltipOffset={10}
       >
         <UndoIcon />
       </ToolbarButton>
