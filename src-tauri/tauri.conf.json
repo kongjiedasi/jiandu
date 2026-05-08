@@ -39,7 +39,8 @@
     ],
     "windows": {
       "wix": {
-        "language": "zh-CN"
+        "language": "zh-CN",
+        "template": "wix/main.wxs"
       }
     }
   }

@@ -116,6 +116,10 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
           state.activeDocument?.id === id
             ? { ...state.activeDocument, title, content_json: contentJson }
             : state.activeDocument,
+        // 同步更新收藏列表中的标题
+        starredDocuments: state.starredDocuments.map((d) =>
+          d.id === id ? { ...d, title } : d
+        ),
       }));
     } catch (err) {
       console.error('[documentStore] saveDocument 失败:', err);
@@ -142,6 +146,9 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
           state.activeDocument?.id === id
             ? { ...state.activeDocument, title }
             : state.activeDocument,
+        starredDocuments: state.starredDocuments.map((d) =>
+          d.id === id ? { ...d, title } : d
+        ),
       }));
     } catch (err) {
       console.error('[documentStore] renameDocument 失败:', err);

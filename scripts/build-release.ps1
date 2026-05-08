@@ -81,7 +81,7 @@ if (!(Test-Path $releaseDir)) {
 }
 
 # Portable exe
-$portableExe = [System.IO.Path]::Combine($PSScriptRoot, "..", "src-tauri", "target", "release", "tauri-app.exe")
+$portableExe = [System.IO.Path]::Combine($PSScriptRoot, "..", "src-tauri", "target", "release", "jiandu.exe")
 if (Test-Path $portableExe) {
     $dest = Join-Path $releaseDir "${productName}-v${version}.exe"
     Copy-Item $portableExe $dest -Force
