@@ -92,7 +92,7 @@ if (Test-Path $portableExe) {
 }
 
 # MSI
-$msiPattern = Join-Path $bundleDir "msi" "*_${version}_x64_*.msi"
+$msiPattern = [System.IO.Path]::Combine($bundleDir, "msi", "*_${version}_x64_*.msi")
 $msiFiles = Get-ChildItem $msiPattern -ErrorAction SilentlyContinue
 if ($msiFiles) {
     foreach ($f in $msiFiles) {
@@ -106,7 +106,7 @@ if ($msiFiles) {
 }
 
 # NSIS
-$nsisPattern = Join-Path $bundleDir "nsis" "*_${version}_x64-setup.exe"
+$nsisPattern = [System.IO.Path]::Combine($bundleDir, "nsis", "*_${version}_x64-setup.exe")
 $nsisFiles = Get-ChildItem $nsisPattern -ErrorAction SilentlyContinue
 if ($nsisFiles) {
     foreach ($f in $nsisFiles) {
