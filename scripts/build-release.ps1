@@ -13,8 +13,8 @@
 $ErrorActionPreference = "Stop"
 
 $productName = "Jiandu"
-$releaseDir = Join-Path $PSScriptRoot ".." "release"
-$bundleDir  = Join-Path $PSScriptRoot ".." "src-tauri" "target" "release" "bundle"
+$releaseDir = [System.IO.Path]::Combine($PSScriptRoot, "..", "release")
+$bundleDir  = [System.IO.Path]::Combine($PSScriptRoot, "..", "src-tauri", "target", "release", "bundle")
 
 function Check-Command($cmd) {
     if (!(Get-Command $cmd -ErrorAction SilentlyContinue)) {
@@ -57,14 +57,14 @@ if ($status) {
 
 # 4. Read version
 Write-Host "`n[4/6] Reading version..." -ForegroundColor Yellow
-$packageJson = Get-Content (Join-Path $PSScriptRoot ".." "package.json") | ConvertFrom-Json
+$packageJson = Get-Content ([System.IO.Path]::Combine($PSScriptRoot, "..", "package.json")) | ConvertFrom-Json
 $version = $packageJson.version
 Write-Host "Version: v$version" -ForegroundColor Green
 
 # 5. Build
 Write-Host "`n[5/6] Building (this takes 3-5 minutes)..." -ForegroundColor Yellow
 
-Push-Location (Join-Path $PSScriptRoot "..")
+Push-Location ([System.IO.Path]::Combine($PSScriptRoot, ".."))
 try {
     pnpm tauri build
 } catch {
@@ -81,7 +81,7 @@ if (!(Test-Path $releaseDir)) {
 }
 
 # Portable exe
-$portableExe = Join-Path $PSScriptRoot ".." "src-tauri" "target" "release" "tauri-app.exe"
+$portableExe = [System.IO.Path]::Combine($PSScriptRoot, "..", "src-tauri", "target", "release", "tauri-app.exe")
 if (Test-Path $portableExe) {
     $dest = Join-Path $releaseDir "${productName}-v${version}.exe"
     Copy-Item $portableExe $dest -Force
