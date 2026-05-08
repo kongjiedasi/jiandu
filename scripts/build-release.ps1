@@ -27,14 +27,14 @@ Write-Host "  $productName Release Build" -ForegroundColor Cyan
 Write-Host "========================================" -ForegroundColor Cyan
 
 # 1. Check deps
-Write-Host "`n[1/6] Checking dependencies..." -ForegroundColor Yellow
+Write-Host "`n[1/5] Checking dependencies..." -ForegroundColor Yellow
 Check-Command "git"
 Check-Command "pnpm"
 Check-Command "cargo"
 Write-Host "All dependencies found." -ForegroundColor Green
 
 # 2. Check branch
-Write-Host "`n[2/6] Checking Git branch..." -ForegroundColor Yellow
+Write-Host "`n[2/5] Checking Git branch..." -ForegroundColor Yellow
 $branch = git rev-parse --abbrev-ref HEAD
 if ($branch -ne "main") {
     throw "Current branch is '$branch'. Release builds must be on 'main'. Run: git checkout main"
@@ -42,7 +42,7 @@ if ($branch -ne "main") {
 Write-Host "Branch: main OK" -ForegroundColor Green
 
 # 3. Check working tree
-Write-Host "`n[3/6] Checking working tree..." -ForegroundColor Yellow
+Write-Host "`n[3/5] Checking working tree..." -ForegroundColor Yellow
 $status = git status --porcelain
 if ($status) {
     Write-Host "Warning: uncommitted changes detected:" -ForegroundColor Red
@@ -56,13 +56,13 @@ if ($status) {
 }
 
 # 4. Read version
-Write-Host "`n[4/6] Reading version..." -ForegroundColor Yellow
+Write-Host "`n[4/5] Reading version..." -ForegroundColor Yellow
 $packageJson = Get-Content ([System.IO.Path]::Combine($PSScriptRoot, "..", "package.json")) | ConvertFrom-Json
 $version = $packageJson.version
 Write-Host "Version: v$version" -ForegroundColor Green
 
 # 5. Build
-Write-Host "`n[5/6] Building (this takes 3-5 minutes)..." -ForegroundColor Yellow
+Write-Host "`n[5/5] Building (this takes 3-5 minutes)..." -ForegroundColor Yellow
 
 Push-Location ([System.IO.Path]::Combine($PSScriptRoot, ".."))
 try {
@@ -73,8 +73,8 @@ try {
 }
 Pop-Location
 
-# 6. Collect artifacts
-Write-Host "`n[6/6] Collecting artifacts to release/ ..." -ForegroundColor Yellow
+# Collect artifacts
+Write-Host "`nCollecting artifacts to release/ ..." -ForegroundColor Yellow
 
 if (!(Test-Path $releaseDir)) {
     New-Item -ItemType Directory -Path $releaseDir | Out-Null
@@ -105,20 +105,6 @@ if ($msiFiles) {
     Write-Host "  WARNING: MSI not found (requires .NET Framework 3.5)" -ForegroundColor Yellow
 }
 
-# NSIS
-$nsisPattern = [System.IO.Path]::Combine($bundleDir, "nsis", "*_${version}_x64-setup.exe")
-$nsisFiles = Get-ChildItem $nsisPattern -ErrorAction SilentlyContinue
-if ($nsisFiles) {
-    foreach ($f in $nsisFiles) {
-        $dest = Join-Path $releaseDir $f.Name
-        Copy-Item $f.FullName $dest -Force
-        $sizeMB = [math]::Round($f.Length / 1MB, 2)
-        Write-Host "  NSIS installer: $dest ($sizeMB MB)" -ForegroundColor Green
-    }
-} else {
-    Write-Host "  WARNING: NSIS installer not found (requires downloading NSIS toolchain)" -ForegroundColor Yellow
-}
-
 # README
 $readme = @"
 Jiandu v$version
@@ -130,7 +116,6 @@ Files
 -----
 ${productName}-v$version.exe    Portable app (run directly)
 *.msi                            Windows Installer (if present)
-*-setup.exe                      NSIS Installer (if present)
 
 Usage
 -----
