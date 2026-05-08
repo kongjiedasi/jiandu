@@ -154,7 +154,7 @@ pub(crate) async fn export_document_internal(
 /// 把 image src 解析为 (源文件绝对路径, 文件名)
 ///
 /// 支持的来源：
-/// - `niaoque://attachment/{hash}/{filename}`
+/// - `jiandu://attachment/{hash}/{filename}`
 /// - `tauri://localhost/{...}` 或 `https://tauri.localhost/{...}`，路径片段后带 attachments/{prefix}/{hash}/{filename}
 /// - 相对路径 `attachments/{prefix}/{hash}/{filename}`（importer 生成）
 /// - 任意 file://... 或绝对路径
@@ -170,8 +170,8 @@ fn resolve_image_src(src: &str, data_dir: &Path) -> Option<(PathBuf, String)> {
         }
     }
 
-    // 1. niaoque://attachment/{hash}/{filename}
-    if let Some(rest) = src.strip_prefix("niaoque://attachment/") {
+    // 1. jiandu://attachment/{hash}/{filename}
+    if let Some(rest) = src.strip_prefix("jiandu://attachment/") {
         let mut parts = rest.splitn(2, '/');
         let hash = parts.next()?;
         let filename = parts.next()?;

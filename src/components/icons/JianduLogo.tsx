@@ -1,10 +1,10 @@
 import type { SVGProps } from 'react';
 
-interface NiaoqueLogoProps extends SVGProps<SVGSVGElement> {
+interface JianduLogoProps extends SVGProps<SVGSVGElement> {
   textClassName?: string;
 }
 
-export default function NiaoqueLogo({ textClassName, ...props }: NiaoqueLogoProps) {
+export default function JianduLogo({ textClassName, ...props }: JianduLogoProps) {
   return (
     <svg
       width="120"

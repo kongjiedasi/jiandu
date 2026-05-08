@@ -54,7 +54,7 @@ export async function syncTauriWindowTheme(theme: Theme): Promise<void> {
  * 启动期同步读取已持久化的主题设置，避免首屏闪烁。
  * 与 zustand persist 的 storage key 保持一致。
  */
-export const THEME_STORAGE_KEY = "niaoque-theme";
+export const THEME_STORAGE_KEY = "jiandu-theme";
 
 export function readPersistedTheme(): Theme {
   if (typeof localStorage === "undefined") return "light";

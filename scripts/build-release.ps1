@@ -106,28 +106,17 @@ if ($msiFiles) {
 }
 
 # README
-$readme = @"
-简牍 v$version
-================
-
-Windows 离线绿色便携记事本。
-
-文件说明
---------
-${productName}-v$version.exe    绿色便携版（双击直接运行）
-*.msi                            Windows 安装包（如存在）
-
-使用说明
---------
-双击便携版 exe 即可运行，无需安装。
-首次运行时，会在 exe 同级目录自动创建 data/ 文件夹用于存储数据。
-
-系统要求
---------
-Windows 10/11 64-bit
-"@
-$readme | Out-File (Join-Path $releaseDir "README.txt") -Encoding utf8
-Write-Host "  README.txt generated" -ForegroundColor Green
+$templatePath = [System.IO.Path]::Combine($PSScriptRoot, "README.template.txt")
+if (Test-Path $templatePath) {
+    $readmeContent = Get-Content $templatePath -Raw -Encoding UTF8
+    $readmeContent = $readmeContent -replace "\{\{VERSION\}\}", $version
+    $readmePath = Join-Path $releaseDir "README.txt"
+    $utf8Bom = New-Object System.Text.UTF8Encoding $true
+    [System.IO.File]::WriteAllText($readmePath, $readmeContent, $utf8Bom)
+    Write-Host "  README.txt generated" -ForegroundColor Green
+} else {
+    Write-Host "  WARNING: README.template.txt not found" -ForegroundColor Yellow
+}
 
 Write-Host "`n========================================" -ForegroundColor Cyan
 Write-Host "  Build complete! Output: $releaseDir" -ForegroundColor Cyan

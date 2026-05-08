@@ -10,7 +10,7 @@ export function setImageBasePath(path: string) {
 
 /**
  * 扩展 Tiptap Image 节点，附加 hash / filename / mime 属性，
- * 并在渲染时将 attachments/ 相对路径或 niaoque://attachment/ 协议路径
+ * 并在渲染时将 attachments/ 相对路径或 jiandu://attachment/ 协议路径
  * 转为 WebView 可加载的 convertFileSrc URL。
  */
 const ImageWithHash = Image.extend({
@@ -59,10 +59,10 @@ const ImageWithHash = Image.extend({
       }
     }
 
-    // 2. niaoque://attachment/{hash}/{filename} → 绝对路径 → asset URL
-    if (src && src.startsWith("niaoque://attachment/")) {
+    // 2. jiandu://attachment/{hash}/{filename} → 绝对路径 → asset URL
+    if (src && src.startsWith("jiandu://attachment/")) {
       if (imageBasePath) {
-        const rest = src.slice("niaoque://attachment/".length);
+        const rest = src.slice("jiandu://attachment/".length);
         const slashIdx = rest.indexOf("/");
         if (slashIdx > 0) {
           const hash = rest.slice(0, slashIdx);

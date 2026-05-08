@@ -1,4 +1,4 @@
-import { NiaoqueLogoIcon } from '../components/icons';
+import { JianduLogoIcon } from '../components/icons';
 
 interface EmptyStateProps {
   onCreateDoc: () => void;
@@ -9,7 +9,7 @@ export default function EmptyState({ onCreateDoc }: EmptyStateProps) {
     <div className="flex flex-1 flex-col items-center justify-center bg-gray-50 dark:bg-neutral-950 p-8">
       {/* Logo 插图 */}
       <div className="mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-gray-200 dark:bg-neutral-800/40">
-        <NiaoqueLogoIcon className="h-12 w-12 text-gray-400 dark:text-neutral-200" />
+        <JianduLogoIcon className="h-12 w-12 text-gray-400 dark:text-neutral-200" />
       </div>
 
       {/* 引导文案 */}

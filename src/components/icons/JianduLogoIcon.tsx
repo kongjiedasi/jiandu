@@ -1,6 +1,6 @@
 import type { SVGProps } from 'react';
 
-export default function NiaoqueLogoIcon(props: SVGProps<SVGSVGElement>) {
+export default function JianduLogoIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg
       width="20"

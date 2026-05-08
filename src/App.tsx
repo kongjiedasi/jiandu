@@ -8,7 +8,7 @@ import { Editor } from "./editor";
 
 const SearchPanel = lazy(() => import("./search/SearchPanel"));
 
-const LAYOUT_KEY = "niaoque_layout_state";
+const LAYOUT_KEY = "jiandu_layout_state";
 
 interface LayoutState {
   sidebar2Collapsed: boolean;
