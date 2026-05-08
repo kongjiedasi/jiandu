@@ -107,23 +107,23 @@ if ($msiFiles) {
 
 # README
 $readme = @"
-Jiandu v$version
+简牍 v$version
 ================
 
-Offline portable notebook for Windows.
+Windows 离线绿色便携记事本。
 
-Files
------
-${productName}-v$version.exe    Portable app (run directly)
-*.msi                            Windows Installer (if present)
+文件说明
+--------
+${productName}-v$version.exe    绿色便携版（双击直接运行）
+*.msi                            Windows 安装包（如存在）
 
-Usage
------
-Double-click the portable exe to run. No installation needed.
-On first run, a data/ folder will be created next to the exe.
+使用说明
+--------
+双击便携版 exe 即可运行，无需安装。
+首次运行时，会在 exe 同级目录自动创建 data/ 文件夹用于存储数据。
 
-System Requirements
--------------------
+系统要求
+--------
 Windows 10/11 64-bit
 "@
 $readme | Out-File (Join-Path $releaseDir "README.txt") -Encoding utf8
