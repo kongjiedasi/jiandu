@@ -65,6 +65,64 @@
   margin: 0.25rem 0;
 }
 
+/* 多层级无序列表样式 */
+.editor-content ul ul {
+  list-style-type: circle;
+}
+.editor-content ul ul ul {
+  list-style-type: square;
+}
+.editor-content ul ul ul ul {
+  list-style-type: disc;
+}
+.editor-content ul ul ul ul ul {
+  list-style-type: circle;
+}
+.editor-content ul ul ul ul ul ul {
+  list-style-type: square;
+}
+.editor-content ul ul ul ul ul ul ul {
+  list-style-type: disc;
+}
+.editor-content ul ul ul ul ul ul ul ul {
+  list-style-type: circle;
+}
+.editor-content ul ul ul ul ul ul ul ul ul {
+  list-style-type: square;
+}
+.editor-content ul ul ul ul ul ul ul ul ul ul {
+  list-style-type: disc;
+}
+
+/* 多层级有序列表样式 */
+.editor-content ol ol {
+  list-style-type: lower-alpha;
+}
+.editor-content ol ol ol {
+  list-style-type: lower-roman;
+}
+.editor-content ol ol ol ol {
+  list-style-type: decimal;
+}
+.editor-content ol ol ol ol ol {
+  list-style-type: lower-alpha;
+}
+.editor-content ol ol ol ol ol ol {
+  list-style-type: lower-roman;
+}
+.editor-content ol ol ol ol ol ol ol {
+  list-style-type: decimal;
+}
+.editor-content ol ol ol ol ol ol ol ol {
+  list-style-type: lower-alpha;
+}
+.editor-content ol ol ol ol ol ol ol ol ol {
+  list-style-type: lower-roman;
+}
+.editor-content ol ol ol ol ol ol ol ol ol ol {
+  list-style-type: decimal;
+}
+
 /* 行内代码 */
 .editor-content code,
 .editor-inline-code {
@@ -654,6 +712,11 @@
 }
 .dark .editor-content ul li::marker,
 .dark .editor-content ol li::marker {
+  color: #a3a3a3;
+}
+
+/* 深色模式下的多层级列表样式 */
+.dark .editor-content .multi-level-list li::marker {
   color: #a3a3a3;
 }
 

@@ -136,6 +136,74 @@ export default function Editor() {
       attributes: {
         class: "editor-content",
       },
+      handleKeyDown: (view, event) => {
+        if (event.key === "Tab") {
+          const { state } = view;
+          const { $from, empty } = state.selection;
+
+          // 检查是否在列表项中
+          let listItemDepth = -1;
+          for (let depth = $from.depth; depth > 0; depth--) {
+            const node = $from.node(depth);
+            if (node.type.name === 'listItem') {
+              listItemDepth = depth;
+              break;
+            }
+          }
+
+          if (listItemDepth !== -1) {
+            event.preventDefault();
+            const ed = editorRef.current;
+            if (!ed) return false;
+
+            // 检查光标是否在列表项的第一个可编辑位置
+            const listItemStart = $from.start(listItemDepth);
+
+            // 计算光标相对于列表项起始位置的偏移
+            const offsetFromListStart = $from.pos - listItemStart;
+
+            // 判断是否在第一个可编辑位置
+            // 第一个可编辑位置通常是列表项起始位置+1的位置
+            const isFirstEditablePosition = empty && offsetFromListStart === 1;
+
+            if (isFirstEditablePosition) {
+              // 计算列表项的实际嵌套层级
+              let listDepth = 0;
+              for (let depth = listItemDepth + 1; depth > 0; depth--) {
+                const node = $from.node(depth);
+                if (node.type.name === 'bulletList' || node.type.name === 'orderedList') {
+                  listDepth++;
+                }
+              }
+
+              // 在第一个可编辑位置，执行层级控制
+              if (event.shiftKey) {
+                // Shift+Tab：减少层级
+                ed.chain().focus().liftListItem('listItem').run();
+              } else {
+                // Tab：增加层级
+                if (listDepth < 9) {
+                  ed.chain().focus().sinkListItem('listItem').run();
+                }
+              }
+            } else {
+              // 在其他位置，插入tab字符
+              view.dispatch(
+                view.state.tr.insertText("\t")
+              );
+            }
+            return true;
+          } else {
+            // 非列表中的Tab键，插入制表符
+            event.preventDefault();
+            view.dispatch(
+              view.state.tr.insertText("\t")
+            );
+            return true;
+          }
+        }
+        return false;
+      },
       handlePaste: (_view, event) => {
         if (!activeDocRef.current) return false;
 
