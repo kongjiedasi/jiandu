@@ -140,9 +140,11 @@ pub async fn search_documents(pool: &SqlitePool, query: &str) -> Result<Vec<Sear
     }
 
     // 优先尝试 FTS5，使用 snippet() 生成纯文本摘要
-    let fts_result = sqlx::query_as::<_, SearchResult>(
+    // 注意：documents_fts 是外部内容表(content='documents')，不能直接 SELECT fts.content_text
+    // 因为 documents 表实际只有 content_json 列，没有 content_text 列
+    let fts_rows = sqlx::query_as::<_, (String, String, String, String, Option<String>)>(
         r#"
-        SELECT d.id, d.kb_id, d.title, fts.content_text,
+        SELECT d.id, d.kb_id, d.title, d.content_json,
                snippet(documents_fts, 1, '', '', '…', 20) as snippet
         FROM documents_fts fts
         JOIN documents d ON fts.rowid = d.rowid
@@ -156,10 +158,22 @@ pub async fn search_documents(pool: &SqlitePool, query: &str) -> Result<Vec<Sear
 
     let mut all_results: Vec<SearchResult> = Vec::new();
 
-    match fts_result {
-        Ok(results) => {
-            info!(query = %trimmed, count = results.len(), "FTS5 搜索完成");
-            all_results = results;
+    match fts_rows {
+        Ok(rows) => {
+            info!(query = %trimmed, count = rows.len(), "FTS5 搜索完成");
+            all_results = rows
+                .into_iter()
+                .map(|(id, kb_id, title, content_json, snippet)| {
+                    let content_text = extract_text_from_json(&content_json);
+                    SearchResult {
+                        id,
+                        kb_id,
+                        title,
+                        content_text,
+                        snippet,
+                    }
+                })
+                .collect();
         }
         Err(e) => {
             warn!(error = %e, "FTS5 搜索失败，降级为 LIKE 搜索");
