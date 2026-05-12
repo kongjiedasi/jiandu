@@ -6,7 +6,7 @@ Windows 离线绿色便携记事本。
 文件说明
 --------
 Jiandu-v{{VERSION}}.exe    绿色便携版（双击直接运行）
-*.msi                            Windows 安装包（如存在）
+*.msi                            Windows 安装包
 
 使用说明
 --------
