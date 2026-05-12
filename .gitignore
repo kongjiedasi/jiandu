@@ -30,3 +30,10 @@ dist-ssr
 .superpowers/
 
 .trae/
+
+# Release build artifacts
+/release/
+
+# Temporary commit message files
+.commit-msg.txt
+.commit-msg*.txt
