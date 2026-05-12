@@ -7,6 +7,7 @@ use sqlx::SqlitePool;
 use tauri::Emitter;
 
 use crate::services::document::{create_document, save_document};
+use crate::services::search::sync_document_to_fts;
 
 /// 导入结果报告
 #[derive(serde::Serialize, Clone)]
@@ -830,6 +831,11 @@ pub async fn import_markdown_folder(
             tracing::error!(doc_id = %doc.id, error = %e, "保存文档内容失败");
             report.failures.push(format!("{}: 保存内容失败 - {}", file_name, e));
             continue;
+        }
+
+        // 同步到 FTS5 索引
+        if let Err(e) = sync_document_to_fts(pool, &doc.id, &title, &content_json).await {
+            tracing::warn!(doc_id = %doc.id, error = %e, "导入后同步 FTS5 失败");
         }
 
         // 建立文档-附件关联，防止孤儿清理删除导入的图片

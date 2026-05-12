@@ -1,0 +1,8 @@
+fix: Markdown 导入后同步 FTS5 索引
+
+Markdown 文件夹导入流程直接调用 service 层的 save_document，
+绕过了 commands 层的 cmd_save_document（其中包含 FTS5 同步逻辑）。
+导致导入的文档无法通过 FTS5 搜索命中，只能降级为 LIKE 搜索。
+
+在 importer.rs 中保存文档内容后显式调用 sync_document_to_fts，
+确保导入的文档即时进入 FTS5 索引。
