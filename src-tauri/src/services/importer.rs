@@ -145,6 +145,18 @@ fn flush_inline(stack: &mut Vec<Value>, inline_buf: &mut Vec<Value>) {
     inline_buf.clear();
 }
 
+/// 栈顶节点是否为 paragraph。
+///
+/// 用于在嵌套列表场景中判断 Item 预 push 的 paragraph 是否仍在栈顶，
+/// 从而决定是否需要先收起 paragraph 再 push 嵌套 list / 退出 Item。
+fn is_paragraph_top(stack: &[Value]) -> bool {
+    stack
+        .last()
+        .and_then(|n| n.get("type"))
+        .and_then(|t| t.as_str())
+        == Some("paragraph")
+}
+
 /// 弹出栈顶节点，将其追加到倒数第二层（父节点）的 content 中
 fn pop_and_append(stack: &mut Vec<Value>) {
     if stack.len() >= 2 {
@@ -158,6 +170,80 @@ fn pop_and_append(stack: &mut Vec<Value>) {
     }
 }
 
+/// 判断节点是否为"实质内容"：非空文本或非 text 节点。
+///
+/// 用于剔除仅剩空白文本的 paragraph，避免产生空白行。
+fn inline_is_meaningful(node: &Value) -> bool {
+    let t = node.get("type").and_then(|v| v.as_str()).unwrap_or("");
+    if t == "text" {
+        node.get("text")
+            .and_then(|s| s.as_str())
+            .map(|s| !s.trim().is_empty())
+            .unwrap_or(false)
+    } else {
+        true
+    }
+}
+
+/// 将 paragraph 内的 image 节点提升到父级。
+///
+/// 背景：Tiptap 的 Image 默认是 block 节点（group=block），而 paragraph.content
+/// 表达式是 `inline*`。pulldown_cmark 解析 Markdown 时，无论图片是独立成段还是
+/// 内嵌文本，都会被包裹在 Paragraph 内，从而生成 `doc > paragraph > image` 的
+/// 不合法结构。ProseMirror 加载这种结构能渲染（view 层宽容），但 history 插件
+/// 在 undo 删除操作时无法正确恢复 image 节点 —— 这正是用户反馈"导入图片删除
+/// 后无法撤销"的根因。
+///
+/// 该函数递归遍历所有容器节点，把 paragraph 内的 image 节点提取出来，作为
+/// block 节点放回父容器的对应位置（紧随原 paragraph 之后）。
+fn promote_paragraph_images(node: &mut Value) {
+    let Some(content_arr) = node.get_mut("content").and_then(|c| c.as_array_mut()) else {
+        return;
+    };
+
+    let original = std::mem::take(content_arr);
+    let mut new_content: Vec<Value> = Vec::with_capacity(original.len());
+
+    for mut child in original {
+        let child_type = child.get("type").and_then(|t| t.as_str()).unwrap_or("");
+
+        if child_type == "paragraph" {
+            // 从 paragraph 内剥离 image 节点
+            let mut images: Vec<Value> = Vec::new();
+            if let Some(para_content) = child.get_mut("content").and_then(|c| c.as_array_mut()) {
+                let para_original = std::mem::take(para_content);
+                let mut retained: Vec<Value> = Vec::with_capacity(para_original.len());
+                for inline in para_original {
+                    if inline.get("type").and_then(|t| t.as_str()) == Some("image") {
+                        images.push(inline);
+                    } else {
+                        retained.push(inline);
+                    }
+                }
+                *para_content = retained;
+            }
+
+            // 仅保留仍有实质内容的 paragraph，避免空白行
+            let keep_paragraph = child
+                .get("content")
+                .and_then(|c| c.as_array())
+                .map(|arr| arr.iter().any(inline_is_meaningful))
+                .unwrap_or(false);
+
+            if keep_paragraph {
+                new_content.push(child);
+            }
+            new_content.extend(images);
+        } else {
+            // 其他容器（listItem、tableCell、blockquote 等）递归下钻
+            promote_paragraph_images(&mut child);
+            new_content.push(child);
+        }
+    }
+
+    *content_arr = new_content;
+}
+
 /// Markdown 转 Tiptap JSON
 pub(crate) fn markdown_to_tiptap(md: &str) -> Value {
     let opts = Options::all();
@@ -166,6 +252,9 @@ pub(crate) fn markdown_to_tiptap(md: &str) -> Value {
     let mut stack: Vec<Value> = vec![json!({"type": "doc", "content": []})];
     let mut inline_buf: Vec<Value> = Vec::new();
     let mut marks: Vec<Value> = Vec::new();
+    // pulldown_cmark 解析图片时会在 Start(Image)..End(Image) 之间发出 Text 事件携带 alt 文本，
+    // 用计数器在该范围内将 Text 改写到 image 的 attrs.alt，避免把 alt 当作普通段落文字插入。
+    let mut image_depth: usize = 0;
 
     for event in parser {
         match event {
@@ -178,9 +267,30 @@ pub(crate) fn markdown_to_tiptap(md: &str) -> Value {
                 }));
             }
             Event::Start(Tag::Paragraph) => {
+                // 兼容松散列表：Item 已预 push 了一个空 paragraph，此时 pulldown_cmark
+                // 仍会发送 Start(Paragraph)。若栈顶是空 paragraph 且 inline_buf 为空，
+                // 直接复用，避免产生 paragraph 嵌套 paragraph 的非法结构。
+                let absorb = is_paragraph_top(&stack)
+                    && stack
+                        .last()
+                        .and_then(|n| n.get("content"))
+                        .and_then(|c| c.as_array())
+                        .map(|a| a.is_empty())
+                        .unwrap_or(false)
+                    && inline_buf.is_empty();
+                if absorb {
+                    continue;
+                }
                 stack.push(json!({"type": "paragraph", "content": []}));
             }
             Event::Start(Tag::List(ordered)) => {
+                // 嵌套列表：Item 预 push 的 paragraph 还在栈顶时，先 flush + pop，
+                // 把外层 inline 文本归位到 paragraph 后收起来，让嵌套 list 成为
+                // listItem 的直属子节点（而不是错位嵌入 paragraph 内）。
+                if is_paragraph_top(&stack) {
+                    flush_inline(&mut stack, &mut inline_buf);
+                    pop_and_append(&mut stack);
+                }
                 let list_type = if ordered.is_some() { "orderedList" } else { "bulletList" };
                 stack.push(json!({"type": list_type, "content": []}));
             }
@@ -224,8 +334,13 @@ pub(crate) fn markdown_to_tiptap(md: &str) -> Value {
                 pop_and_append(&mut stack);
             }
             Event::End(TagEnd::Item) => {
+                // 紧凑列表中 Item 直接持有 inline 文本：先 flush 进栈顶 paragraph。
                 flush_inline(&mut stack, &mut inline_buf);
-                pop_and_append(&mut stack);
+                // 仅当 paragraph 仍在栈顶时才收起；嵌套场景中 paragraph 已在
+                // Start(Tag::List) 处被提前 pop，这里需要保护 listItem 不被误弹。
+                if is_paragraph_top(&stack) {
+                    pop_and_append(&mut stack);
+                }
                 pop_and_append(&mut stack);
             }
             Event::End(TagEnd::List(_)) => {
@@ -266,15 +381,43 @@ pub(crate) fn markdown_to_tiptap(md: &str) -> Value {
             }
 
             Event::Start(Tag::Image { dest_url, .. }) => {
+                image_depth += 1;
                 let node = json!({
                     "type": "image",
                     "attrs": { "src": dest_url.as_ref() }
                 });
                 inline_buf.push(node);
             }
-            Event::End(TagEnd::Image) => {}
+            Event::End(TagEnd::Image) => {
+                image_depth = image_depth.saturating_sub(1);
+            }
 
             Event::Text(text) => {
+                if image_depth > 0 {
+                    // 把 alt 文本写到刚刚 push 的 image 节点 attrs.alt 上，避免污染段落
+                    if let Some(last) = inline_buf.last_mut() {
+                        if last.get("type").and_then(|t| t.as_str()) == Some("image") {
+                            let existing = last
+                                .get("attrs")
+                                .and_then(|a| a.get("alt"))
+                                .and_then(|s| s.as_str())
+                                .map(|s| s.to_string())
+                                .unwrap_or_default();
+                            let combined = if existing.is_empty() {
+                                text.as_ref().to_string()
+                            } else {
+                                format!("{}{}", existing, text.as_ref())
+                            };
+                            if let Some(attrs) = last
+                                .get_mut("attrs")
+                                .and_then(|a| a.as_object_mut())
+                            {
+                                attrs.insert("alt".to_string(), json!(combined));
+                            }
+                        }
+                    }
+                    continue;
+                }
                 let node = if marks.is_empty() {
                     json!({"type": "text", "text": text.as_ref()})
                 } else {
@@ -304,7 +447,9 @@ pub(crate) fn markdown_to_tiptap(md: &str) -> Value {
         }
     }
 
-    stack.pop().unwrap_or_else(|| json!({"type": "doc", "content": []}))
+    let mut doc = stack.pop().unwrap_or_else(|| json!({"type": "doc", "content": []}));
+    promote_paragraph_images(&mut doc);
+    doc
 }
 
 fn process_images_node<'a>(
@@ -504,6 +649,7 @@ fn process_images_node<'a>(
                         node["attrs"]["src"] = json!(rel_path);
                         node["attrs"]["hash"] = json!(hash);
                         node["attrs"]["filename"] = json!(filename);
+                        node["attrs"]["mime"] = json!(mime_type);
                         tracing::info!(src = %src, dest = %rel_path, "图片已导入为附件");
                     }
                 }
@@ -834,6 +980,152 @@ mod tests {
         let val = markdown_to_tiptap(md);
         let content = val["content"].as_array().unwrap();
         assert!(content.is_empty());
+    }
+
+    #[test]
+    fn standalone_image_is_promoted_out_of_paragraph() {
+        // 独立成段的图片应被提升为 block 级节点（doc 直属），且原空 paragraph 被剔除。
+        let md = "![alt](foo.png)";
+        let val = markdown_to_tiptap(md);
+        let content = val["content"].as_array().unwrap();
+        assert_eq!(content.len(), 1, "应仅保留 image，丢弃只剩 image 的空 paragraph");
+        assert_eq!(content[0]["type"], "image");
+        assert_eq!(content[0]["attrs"]["src"], "foo.png");
+    }
+
+    #[test]
+    fn inline_image_promoted_paragraph_retains_text() {
+        // 内嵌在文字中的图片应被提升为 block,原 paragraph 仅保留文字内容。
+        let md = "before ![alt](bar.png) after";
+        let val = markdown_to_tiptap(md);
+        let content = val["content"].as_array().unwrap();
+        // 期望结构: doc > [paragraph(text), image]
+        assert_eq!(content.len(), 2);
+        assert_eq!(content[0]["type"], "paragraph");
+        assert_eq!(content[1]["type"], "image");
+        assert_eq!(content[1]["attrs"]["src"], "bar.png");
+
+        let para_content = content[0]["content"].as_array().unwrap();
+        assert!(
+            para_content.iter().all(|n| n["type"] != "image"),
+            "paragraph 内不应残留 image 节点"
+        );
+        assert!(
+            para_content.iter().any(|n| n["type"] == "text"),
+            "paragraph 应保留原有文字"
+        );
+    }
+
+    #[test]
+    fn image_inside_list_item_is_promoted_within_item() {
+        // 列表项内的图片也应被提升到 listItem 直属位置。
+        let md = "- ![alt](in-list.png)\n";
+        let val = markdown_to_tiptap(md);
+        let bullet = &val["content"][0];
+        assert_eq!(bullet["type"], "bulletList");
+        let item = &bullet["content"][0];
+        assert_eq!(item["type"], "listItem");
+        let item_content = item["content"].as_array().unwrap();
+        // listItem 直属应有 image 节点
+        assert!(
+            item_content.iter().any(|n| n["type"] == "image"),
+            "listItem 直属应该包含 image"
+        );
+    }
+
+    #[test]
+    fn tight_nested_list_keeps_parent_as_sibling_of_sublist() {
+        // 紧凑嵌套列表：父项文本与子列表应是同一 listItem 的兄弟节点，
+        // 不应出现"父项文字被并入子项第一个 item"或"父项另起空 bullet"的情况。
+        let md = "- top\n    - child 1\n    - child 2\n";
+        let val = markdown_to_tiptap(md);
+        let outer_list = &val["content"][0];
+        assert_eq!(outer_list["type"], "bulletList");
+
+        let outer_items = outer_list["content"].as_array().unwrap();
+        assert_eq!(
+            outer_items.len(),
+            1,
+            "外层只应有一个 listItem(top)，子列表不应另起一项"
+        );
+
+        let outer_item = &outer_items[0];
+        assert_eq!(outer_item["type"], "listItem");
+        let outer_item_content = outer_item["content"].as_array().unwrap();
+        assert_eq!(outer_item_content.len(), 2, "listItem 直属应有 paragraph + 嵌套 bulletList");
+        assert_eq!(outer_item_content[0]["type"], "paragraph");
+        assert_eq!(outer_item_content[1]["type"], "bulletList");
+
+        // 父项 paragraph 文字应为 "top"，未被吞入子项
+        let para_text = outer_item_content[0]["content"][0]["text"].as_str().unwrap();
+        assert_eq!(para_text, "top");
+
+        // 子列表两项各自承载独立文字
+        let inner_items = outer_item_content[1]["content"].as_array().unwrap();
+        assert_eq!(inner_items.len(), 2);
+        let c1 = inner_items[0]["content"][0]["content"][0]["text"]
+            .as_str()
+            .unwrap();
+        let c2 = inner_items[1]["content"][0]["content"][0]["text"]
+            .as_str()
+            .unwrap();
+        assert_eq!(c1, "child 1");
+        assert_eq!(c2, "child 2");
+    }
+
+    #[test]
+    fn tight_nested_list_with_bold_parent_label() {
+        // 用户场景复现：父项带 bold + 中文冒号，紧跟两个紧凑子项。
+        let md = "+ **特点**：\n    - 客户端主动发起数据连接\n    - 适用于客户端处于防火墙或NAT环境\n";
+        let val = markdown_to_tiptap(md);
+        let outer_list = &val["content"][0];
+        assert_eq!(outer_list["type"], "bulletList");
+        let outer_items = outer_list["content"].as_array().unwrap();
+        assert_eq!(outer_items.len(), 1, "外层只应保留一个'特点'项");
+
+        let outer_item = &outer_items[0];
+        let parts = outer_item["content"].as_array().unwrap();
+        assert_eq!(parts[0]["type"], "paragraph");
+        assert_eq!(parts[1]["type"], "bulletList");
+
+        // 父项 paragraph 内应包含 bold("特点") 和文字"："
+        let para_inline = parts[0]["content"].as_array().unwrap();
+        let has_bold_feature = para_inline.iter().any(|n| {
+            n["type"] == "text"
+                && n["text"] == "特点"
+                && n["marks"].as_array().map(|m| {
+                    m.iter().any(|mk| mk["type"] == "bold")
+                }).unwrap_or(false)
+        });
+        assert!(has_bold_feature, "父项应保留加粗的'特点'文本");
+
+        let inner_items = parts[1]["content"].as_array().unwrap();
+        assert_eq!(inner_items.len(), 2);
+    }
+
+    #[test]
+    fn loose_list_item_does_not_nest_paragraphs() {
+        // 松散列表 Item 内的 Paragraph 事件应复用 Item 预 push 的 paragraph，
+        // 不应产生 paragraph 嵌套 paragraph 的结构。
+        let md = "- first\n\n- second\n";
+        let val = markdown_to_tiptap(md);
+        let list = &val["content"][0];
+        assert_eq!(list["type"], "bulletList");
+        let items = list["content"].as_array().unwrap();
+        assert_eq!(items.len(), 2);
+        for (idx, expected) in [(0usize, "first"), (1, "second")] {
+            let item = &items[idx];
+            let item_content = item["content"].as_array().unwrap();
+            assert_eq!(item_content.len(), 1, "松散列表 item 不应嵌套 paragraph");
+            assert_eq!(item_content[0]["type"], "paragraph");
+            // paragraph 内只应是 text，不应再嵌套 paragraph
+            let inner_type = item_content[0]["content"][0]["type"].as_str().unwrap();
+            assert_eq!(inner_type, "text");
+            assert_eq!(
+                item_content[0]["content"][0]["text"].as_str().unwrap(),
+                expected
+            );
+        }
     }
 
     #[test]

@@ -90,6 +90,49 @@ function removePlaceholder(ed: ReturnType<typeof useEditor>): boolean {
   return false;
 }
 
+/**
+ * 把 paragraph 内的 image 节点提升到父级 block，修复早期导入文档的 schema 不合法问题。
+ *
+ * Tiptap 的 Image 默认是 block 节点，但旧版导入流程把 image 放在了 paragraph 内
+ * （schema 不允许），导致 ProseMirror 的 history 插件在 undo 删除操作时无法
+ * 恢复 image。新版导入已修复，本函数兼容已落库的旧数据。
+ */
+function normalizeImageNodes<T extends { type?: string; content?: T[]; text?: string }>(
+  node: T
+): T {
+  if (!node || !Array.isArray(node.content)) return node;
+
+  const newContent: T[] = [];
+  for (const child of node.content) {
+    if (child && child.type === "paragraph" && Array.isArray(child.content)) {
+      const images: T[] = [];
+      const retained: T[] = [];
+      for (const inline of child.content) {
+        if (inline && inline.type === "image") {
+          images.push(inline);
+        } else {
+          retained.push(inline);
+        }
+      }
+
+      const isMeaningful = retained.some((n) => {
+        if (!n) return false;
+        if (n.type === "text") return (n.text || "").trim() !== "";
+        return true;
+      });
+
+      if (isMeaningful) {
+        newContent.push({ ...child, content: retained });
+      }
+      newContent.push(...images);
+    } else {
+      newContent.push(normalizeImageNodes(child));
+    }
+  }
+
+  return { ...node, content: newContent };
+}
+
 export default function Editor() {
   const { activeDocument, setDirty, updateTitle } = useDocumentStore();
   // 用 ref 穿透 useEditor 闭包，确保拖拽/粘贴时总能读到最新的 activeDocument
@@ -300,7 +343,9 @@ export default function Editor() {
       return;
     }
     try {
-      const content = JSON.parse(activeDocument.content_json);
+      const rawContent = JSON.parse(activeDocument.content_json);
+      // 兼容旧版导入文档：把 paragraph 内的 image 提升为 block，避免 undo 失效
+      const content = normalizeImageNodes(rawContent);
 
       // 确保图片根目录已设置(只需要设置一次)
       (async () => {
