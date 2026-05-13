@@ -5,6 +5,7 @@ import { useNotebookStore } from "./stores";
 import Layout from "./components/Layout";
 import EmptyState from "./notebook/EmptyState";
 import { Editor } from "./editor";
+import { resyncTauriWindowTheme } from "./utils/theme";
 
 const SearchPanel = lazy(() => import("./search/SearchPanel"));
 
@@ -98,6 +99,14 @@ function AppContent() {
     const handleOpenSearch = () => setSearchOpen(true);
     window.addEventListener('openSearchPanel', handleOpenSearch);
     return () => window.removeEventListener('openSearchPanel', handleOpenSearch);
+  }, []);
+
+  useEffect(() => {
+    const handleWindowFocus = () => {
+      void resyncTauriWindowTheme();
+    };
+    window.addEventListener('focus', handleWindowFocus);
+    return () => window.removeEventListener('focus', handleWindowFocus);
   }, []);
 
   async function handleCreateDoc() {

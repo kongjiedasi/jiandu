@@ -69,3 +69,8 @@ export function readPersistedTheme(): Theme {
     return "light";
   }
 }
+
+export async function resyncTauriWindowTheme(): Promise<void> {
+  const theme = readPersistedTheme();
+  await syncTauriWindowTheme(theme);
+}
