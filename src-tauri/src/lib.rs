@@ -1,6 +1,6 @@
 use std::sync::{Arc, Mutex};
 use std::sync::atomic::AtomicBool;
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 
 mod commands;
 mod db;
@@ -103,7 +103,11 @@ pub fn run() {
     let data_dir_for_db = data_dir_service.active_path.clone();
 
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            // 如果通过 .md 文件路径启动第二个实例，通知前端打开文件
+            if let Some(file_path) = argv.iter().find(|a| a.ends_with(".md")) {
+                let _ = app.emit("open-external-file", file_path);
+            }
             let _ = app
                 .get_webview_window("main")
                 .expect("no main window")

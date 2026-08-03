@@ -1,8 +1,11 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { listen } from '@tauri-apps/api/event';
+import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { UIProvider, useUIStore } from "./stores/uiStore";
 import { useDocumentStore } from "./stores";
 import { useNotebookStore } from "./stores";
 import { useExternalFileStore } from "./stores/externalFileStore";
+import { useExternalFile } from "./hooks/useExternalFile";
 import Layout from "./components/Layout";
 import EmptyState from "./notebook/EmptyState";
 import { Editor } from "./editor";
@@ -39,6 +42,7 @@ function AppContent() {
   const { activeDocument, createDocument, openDocument, refreshStarred } = useDocumentStore();
   const { activeKbId, fetchKnowledgeBases, setActiveKb } = useNotebookStore();
   const { loadRecentFiles } = useExternalFileStore();
+  const { openFile } = useExternalFile();
   const [sidebar2Collapsed, setSidebar2Collapsed] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [showTrash, setShowTrash] = useState(false);
@@ -104,6 +108,42 @@ function AppContent() {
     window.addEventListener('openSearchPanel', handleOpenSearch);
     return () => window.removeEventListener('openSearchPanel', handleOpenSearch);
   }, []);
+
+  // 监听来自 Rust 后端的 "open-external-file" 事件（第二个实例启动）
+  useEffect(() => {
+    const setup = async () => {
+      const unlisten = await listen<string>('open-external-file', async (event) => {
+        const result = await openFile(event.payload);
+        if (result) {
+          setExternalContentJson(result.tiptap_json);
+        }
+      });
+      return unlisten;
+    };
+    const promise = setup();
+    return () => { promise.then((fn) => fn()); };
+  }, [openFile]);
+
+  // 拖拽 .md 文件到窗口时打开
+  useEffect(() => {
+    const setup = async () => {
+      const unlisten = await getCurrentWebviewWindow().onDragDropEvent(async (event) => {
+        if (event.payload.type === 'drop') {
+          for (const path of event.payload.paths) {
+            if (path.endsWith('.md')) {
+              const result = await openFile(path);
+              if (result) {
+                setExternalContentJson(result.tiptap_json);
+              }
+            }
+          }
+        }
+      });
+      return unlisten;
+    };
+    const promise = setup();
+    return () => { promise.then((fn) => fn()); };
+  }, [openFile]);
 
   async function handleCreateDoc() {
     if (!activeKbId) return;
