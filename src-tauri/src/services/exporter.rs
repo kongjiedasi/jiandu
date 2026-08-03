@@ -332,6 +332,25 @@ fn rewrite_image_srcs(node: &mut Value, map: &std::collections::HashMap<String, 
 // Tiptap JSON -> GFM Markdown
 // ============================================================
 
+/// 将 Tiptap JSON 字符串转换为 GFM Markdown 字符串。
+/// 不做附件复制，图片保持原始 src。
+pub fn tiptap_json_to_markdown(tiptap_json: &str) -> Result<String, String> {
+    let doc: Value = serde_json::from_str(tiptap_json)
+        .map_err(|e| format!("解析 Tiptap JSON 失败: {}", e))?;
+
+    let mut md = String::new();
+    if let Some(content) = doc.get("content").and_then(|c| c.as_array()) {
+        for node in content {
+            let ctx = RenderCtx { list_depth: 0 };
+            render_node(node, &mut md, &ctx);
+        }
+    }
+    if !md.is_empty() && !md.ends_with('\n') {
+        md.push('\n');
+    }
+    Ok(md)
+}
+
 /// 将 Tiptap JSON 根节点转成 GFM Markdown
 pub fn tiptap_json_to_md(node: &Value) -> String {
     let mut out = String::new();
@@ -383,6 +402,13 @@ fn render_node(node: &Value, out: &mut String, ctx: &RenderCtx) {
         }
         "listItem" => {
             // 一般由父 list 直接处理，不应单独走这里；兜底当段落渲染
+            render_block_children(node, out, ctx);
+        }
+        "taskList" => {
+            render_task_list(node, out, ctx);
+        }
+        "taskItem" => {
+            // 一般由父 taskList 直接处理，不应单独走这里；兜底当段落渲染
             render_block_children(node, out, ctx);
         }
         "blockquote" => {
@@ -529,6 +555,70 @@ fn render_list(node: &Value, out: &mut String, ctx: &RenderCtx, ordered: bool) {
     }
 
     // 顶层列表后空一行
+    if ctx.list_depth == 0 {
+        out.push('\n');
+    }
+}
+
+/// 渲染 taskList（GFM task list items）
+fn render_task_list(node: &Value, out: &mut String, ctx: &RenderCtx) {
+    let items = node.get("content").and_then(|c| c.as_array());
+    let Some(items) = items else { return };
+
+    let indent_str = "  ".repeat(ctx.list_depth);
+
+    for item in items {
+        let checked = item
+            .get("attrs")
+            .and_then(|a| a.get("checked"))
+            .and_then(|c| c.as_bool())
+            .unwrap_or(false);
+        let checkbox = if checked { "[x]" } else { "[ ]" };
+
+        let mut item_buf = String::new();
+        let inner_ctx = RenderCtx {
+            list_depth: ctx.list_depth + 1,
+        };
+        if let Some(children) = item.get("content").and_then(|c| c.as_array()) {
+            for (ci, child) in children.iter().enumerate() {
+                let mut child_buf = String::new();
+                render_node(child, &mut child_buf, &inner_ctx);
+                let trimmed = child_buf.trim_end_matches('\n');
+                if ci == 0 {
+                    item_buf.push_str(trimmed);
+                    item_buf.push('\n');
+                } else {
+                    let pad = "  ".repeat(inner_ctx.list_depth);
+                    for line in trimmed.split('\n') {
+                        if line.is_empty() {
+                            item_buf.push('\n');
+                        } else {
+                            item_buf.push_str(&pad);
+                            item_buf.push_str(line);
+                            item_buf.push('\n');
+                        }
+                    }
+                }
+            }
+        }
+
+        let mut lines = item_buf.split('\n');
+        let first = lines.next().unwrap_or("");
+        out.push_str(&indent_str);
+        out.push_str("- ");
+        out.push_str(checkbox);
+        out.push(' ');
+        out.push_str(first);
+        out.push('\n');
+        for line in lines {
+            if line.is_empty() {
+                continue;
+            }
+            out.push_str(line);
+            out.push('\n');
+        }
+    }
+
     if ctx.list_depth == 0 {
         out.push('\n');
     }

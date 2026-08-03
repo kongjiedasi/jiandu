@@ -67,3 +67,28 @@ pub async fn cmd_export_notebook_md(
     let out_dir = PathBuf::from(&output_dir);
     exporter::export_notebook_to_md(pool.inner(), &kb_id, &out_dir, &data_dir).await
 }
+
+/// 将 Tiptap JSON 字符串转换为 GFM Markdown 并写入磁盘文件。
+///
+/// - `path`: 目标 .md 文件的绝对路径
+/// - `tiptap_json`: Tiptap JSON 字符串
+#[tauri::command]
+pub fn cmd_save_markdown_file(
+    path: String,
+    tiptap_json: String,
+) -> Result<(), String> {
+    let path = path.trim().to_string();
+    if path.is_empty() {
+        return Err("文件路径不能为空".to_string());
+    }
+    if tiptap_json.is_empty() {
+        return Err("文档内容不能为空".to_string());
+    }
+
+    let markdown = crate::services::exporter::tiptap_json_to_markdown(&tiptap_json)?;
+
+    std::fs::write(&path, &markdown)
+        .map_err(|e| format!("写入文件失败: {}", e))?;
+
+    Ok(())
+}

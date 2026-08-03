@@ -295,6 +295,7 @@ pub fn run() {
             // Export
             commands::exporter::cmd_export_document_md,
             commands::exporter::cmd_export_notebook_md,
+            commands::exporter::cmd_save_markdown_file,
             // Backup
             commands::backup::cmd_get_backup_config,
             commands::backup::cmd_set_backup_config,
