@@ -112,37 +112,47 @@ function AppContent() {
   // 监听来自 Rust 后端的 "open-external-file" 事件（第二个实例启动）
   useEffect(() => {
     const setup = async () => {
-      const unlisten = await listen<string>('open-external-file', async (event) => {
-        const result = await openFile(event.payload);
-        if (result) {
-          setExternalContentJson(result.tiptap_json);
-        }
-      });
-      return unlisten;
+      try {
+        const unlisten = await listen<string>('open-external-file', async (event) => {
+          const result = await openFile(event.payload);
+          if (result) {
+            setExternalContentJson(result.tiptap_json);
+          }
+        });
+        return unlisten;
+      } catch {
+        // 非 Tauri 环境（浏览器），忽略
+        return () => {};
+      }
     };
     const promise = setup();
-    return () => { promise.then((fn) => fn()); };
+    return () => { promise.then((fn) => { try { fn(); } catch { /* ignore */ } }); };
   }, [openFile]);
 
   // 拖拽 .md 文件到窗口时打开
   useEffect(() => {
     const setup = async () => {
-      const unlisten = await getCurrentWebviewWindow().onDragDropEvent(async (event) => {
-        if (event.payload.type === 'drop') {
-          for (const path of event.payload.paths) {
-            if (path.endsWith('.md')) {
-              const result = await openFile(path);
-              if (result) {
-                setExternalContentJson(result.tiptap_json);
+      try {
+        const unlisten = await getCurrentWebviewWindow().onDragDropEvent(async (event) => {
+          if (event.payload.type === 'drop') {
+            for (const path of event.payload.paths) {
+              if (path.endsWith('.md')) {
+                const result = await openFile(path);
+                if (result) {
+                  setExternalContentJson(result.tiptap_json);
+                }
               }
             }
           }
-        }
-      });
-      return unlisten;
+        });
+        return unlisten;
+      } catch {
+        // 非 Tauri 环境（浏览器），忽略
+        return () => {};
+      }
     };
     const promise = setup();
-    return () => { promise.then((fn) => fn()); };
+    return () => { promise.then((fn) => { try { fn(); } catch { /* ignore */ } }); };
   }, [openFile]);
 
   async function handleCreateDoc() {
