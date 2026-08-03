@@ -4,7 +4,6 @@ import type { Theme } from "../utils/theme";
 const labels: Record<Theme, string> = {
   light: "浅色模式",
   dark: "深色模式",
-  system: "跟随系统",
 };
 
 function Icon({ theme }: { theme: Theme }) {
@@ -24,21 +23,6 @@ function Icon({ theme }: { theme: Theme }) {
       </svg>
     );
   }
-  if (theme === "dark") {
-    return (
-      <svg
-        className="w-4 h-4"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-      </svg>
-    );
-  }
   return (
     <svg
       className="w-4 h-4"
@@ -49,8 +33,7 @@ function Icon({ theme }: { theme: Theme }) {
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      <rect x="3" y="4" width="18" height="13" rx="2" />
-      <path d="M8 21h8M12 17v4" />
+      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
     </svg>
   );
 }

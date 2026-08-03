@@ -3,7 +3,6 @@ import { persist, createJSONStorage } from "zustand/middleware";
 import {
   applyTheme,
   syncTauriWindowTheme,
-  subscribeSystemTheme,
   THEME_STORAGE_KEY,
   type Theme,
 } from "../utils/theme";
@@ -19,7 +18,7 @@ const order: Theme[] = ["light", "dark"];
 export const useThemeStore = create<ThemeState>()(
   persist(
     (set, get) => ({
-      theme: "system",
+      theme: "light",
       setTheme: (theme) => {
         set({ theme });
         applyTheme(theme);
@@ -37,22 +36,8 @@ export const useThemeStore = create<ThemeState>()(
       name: THEME_STORAGE_KEY,
       storage: createJSONStorage(() => localStorage),
       onRehydrateStorage: () => (state) => {
-        // rehydrate 完成后应用一次 DOM 主题（与启动期同步应用呼应，幂等）
         if (state) applyTheme(state.theme);
       },
     },
   ),
 );
-
-// 订阅系统主题变化：仅当当前模式为 system 时重新应用
-let systemUnsub: (() => void) | null = null;
-export function initThemeSystemSubscription(): void {
-  if (systemUnsub) return;
-  systemUnsub = subscribeSystemTheme(() => {
-    const { theme } = useThemeStore.getState();
-    if (theme === "system") {
-      applyTheme("system");
-      void syncTauriWindowTheme("system");
-    }
-  });
-}

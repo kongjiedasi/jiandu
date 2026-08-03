@@ -103,6 +103,12 @@ pub fn run() {
     let data_dir_for_db = data_dir_service.active_path.clone();
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            let _ = app
+                .get_webview_window("main")
+                .expect("no main window")
+                .set_focus();
+        }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
@@ -227,12 +233,6 @@ pub fn run() {
                     }
                 }
             });
-
-            // 禁用开发者工具（防止 Ctrl+Shift+I 打开 DevTools）
-            #[cfg(not(debug_assertions))]
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.set_devtools_enabled(false);
-            }
 
             // 显式设置 Windows 窗口标题栏图标为 32x32，避免系统选择过大尺寸
             #[cfg(target_os = "windows")]

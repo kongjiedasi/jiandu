@@ -3,23 +3,16 @@ import { invoke } from "@tauri-apps/api/core";
 
 /**
  * 主题工具：根据当前主题设置切换 <html> 上的 .dark 类。
- * 支持 light / dark / system 三种模式，system 模式下读取 prefers-color-scheme。
+ * 支持 light / dark 两种模式。
  */
 
-export type Theme = "light" | "dark" | "system";
-
-const DARK_QUERY = "(prefers-color-scheme: dark)";
-
-export function isSystemDark(): boolean {
-  if (typeof window === "undefined" || !window.matchMedia) return false;
-  return window.matchMedia(DARK_QUERY).matches;
-}
+export type Theme = "light" | "dark";
 
 /**
  * 计算当前是否应该使用深色模式。
  */
 export function shouldBeDark(theme: Theme): boolean {
-  return theme === "dark" || (theme === "system" && isSystemDark());
+  return theme === "dark";
 }
 
 /**
@@ -58,34 +51,21 @@ export async function syncTauriWindowTheme(theme: Theme): Promise<void> {
 }
 
 /**
- * 监听系统主题变化，返回取消订阅函数。
- */
-export function subscribeSystemTheme(cb: (isDark: boolean) => void): () => void {
-  if (typeof window === "undefined" || !window.matchMedia) {
-    return () => {};
-  }
-  const mql = window.matchMedia(DARK_QUERY);
-  const handler = (e: MediaQueryListEvent) => cb(e.matches);
-  mql.addEventListener("change", handler);
-  return () => mql.removeEventListener("change", handler);
-}
-
-/**
  * 启动期同步读取已持久化的主题设置，避免首屏闪烁。
  * 与 zustand persist 的 storage key 保持一致。
  */
 export const THEME_STORAGE_KEY = "niaoque-theme";
 
 export function readPersistedTheme(): Theme {
-  if (typeof localStorage === "undefined") return "system";
+  if (typeof localStorage === "undefined") return "light";
   try {
     const raw = localStorage.getItem(THEME_STORAGE_KEY);
-    if (!raw) return "system";
-    const parsed = JSON.parse(raw) as { state?: { theme?: Theme } };
+    if (!raw) return "light";
+    const parsed = JSON.parse(raw) as { state?: { theme?: string } };
     const t = parsed?.state?.theme;
-    if (t === "light" || t === "dark" || t === "system") return t;
-    return "system";
+    if (t === "light" || t === "dark") return t;
+    return "light";
   } catch {
-    return "system";
+    return "light";
   }
 }
