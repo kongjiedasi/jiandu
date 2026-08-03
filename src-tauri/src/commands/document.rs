@@ -215,7 +215,7 @@ pub struct OpenMarkdownResult {
 }
 
 #[tauri::command]
-pub async fn cmd_open_markdown_file(path: String) -> Result<OpenMarkdownResult, String> {
+pub fn cmd_open_markdown_file(path: String) -> Result<OpenMarkdownResult, String> {
     let path = path.trim().to_string();
     if path.is_empty() {
         return Err("文件路径不能为空".to_string());
