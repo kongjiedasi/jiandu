@@ -158,11 +158,8 @@ fn pop_and_append(stack: &mut Vec<Value>) {
     }
 }
 
-/// Markdown 转 Tiptap JSON
-pub(crate) fn markdown_to_tiptap(md: &str) -> Value {
-    let opts = Options::all();
-    let parser = Parser::new_ext(md, opts);
-
+/// 将 pulldown-cmark 事件流转换为 Tiptap JSON (doc 节点)
+fn markdown_to_tiptap_json(parser: Parser<'_>) -> Value {
     let mut stack: Vec<Value> = vec![json!({"type": "doc", "content": []})];
     let mut inline_buf: Vec<Value> = Vec::new();
     let mut marks: Vec<Value> = Vec::new();
@@ -305,6 +302,31 @@ pub(crate) fn markdown_to_tiptap(md: &str) -> Value {
     }
 
     stack.pop().unwrap_or_else(|| json!({"type": "doc", "content": []}))
+}
+
+/// Markdown 转 Tiptap JSON
+pub(crate) fn markdown_to_tiptap(md: &str) -> Value {
+    let opts = Options::all();
+    let parser = Parser::new_ext(md, opts);
+    markdown_to_tiptap_json(parser)
+}
+
+/// 解析磁盘上的 .md 文件，返回 Tiptap JSON 字符串。
+/// 不做图片下载，不做附件处理，不入库。
+pub fn parse_markdown_file(path: &Path) -> Result<String, String> {
+    let content = std::fs::read_to_string(path)
+        .map_err(|e| format!("读取文件失败: {}", e))?;
+
+    let mut options = Options::empty();
+    options.insert(Options::ENABLE_TABLES);
+    options.insert(Options::ENABLE_FOOTNOTES);
+    options.insert(Options::ENABLE_STRIKETHROUGH);
+    options.insert(Options::ENABLE_TASKLISTS);
+
+    let parser = Parser::new_ext(&content, options);
+    let tiptap_json = markdown_to_tiptap_json(parser);
+    serde_json::to_string(&tiptap_json)
+        .map_err(|e| format!("序列化 Tiptap JSON 失败: {}", e))
 }
 
 fn process_images_node<'a>(

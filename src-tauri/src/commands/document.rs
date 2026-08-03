@@ -1,3 +1,6 @@
+use std::path::PathBuf;
+
+use serde::Serialize;
 use sqlx::SqlitePool;
 use tauri::State;
 
@@ -203,4 +206,34 @@ pub async fn cmd_list_starred(
     svc::list_starred(&pool, kb_id.as_deref())
         .await
         .map_err(|e| e.to_string())
+}
+
+#[derive(Serialize)]
+pub struct OpenMarkdownResult {
+    pub tiptap_json: String,
+    pub title: String,
+}
+
+#[tauri::command]
+pub async fn cmd_open_markdown_file(path: String) -> Result<OpenMarkdownResult, String> {
+    let path = path.trim().to_string();
+    if path.is_empty() {
+        return Err("文件路径不能为空".to_string());
+    }
+    let file_path = PathBuf::from(&path);
+    if !file_path.exists() {
+        return Err("文件不存在".to_string());
+    }
+    if file_path.extension().map(|e| e != "md").unwrap_or(true) {
+        return Err("仅支持 .md 文件".to_string());
+    }
+
+    let title = file_path
+        .file_stem()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_else(|| "未命名".to_string());
+
+    let tiptap_json = crate::services::importer::parse_markdown_file(&file_path)?;
+
+    Ok(OpenMarkdownResult { tiptap_json, title })
 }

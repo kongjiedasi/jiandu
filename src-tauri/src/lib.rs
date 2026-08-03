@@ -281,6 +281,7 @@ pub fn run() {
             commands::document::cmd_permanently_delete_document,
             commands::document::cmd_toggle_star,
             commands::document::cmd_list_starred,
+            commands::document::cmd_open_markdown_file,
             // Attachment
             commands::attachment::cmd_save_attachment,
             commands::attachment::cmd_save_attachment_from_path,
