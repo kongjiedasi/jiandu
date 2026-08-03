@@ -11,6 +11,8 @@ interface LayoutProps {
   onSidebar2CollapseRequest?: () => void;
   showTrash?: boolean;
   onToggleTrash?: (show: boolean) => void;
+  onExternalFileClick?: () => void;
+  onExternalFileOpened?: (tiptapJson: string) => void;
 }
 
 function SidebarToggle({
@@ -109,6 +111,8 @@ export default function Layout({
   onSidebar2CollapseRequest,
   showTrash = false,
   onToggleTrash,
+  onExternalFileClick,
+  onExternalFileOpened,
 }: LayoutProps) {
   const [s2ResizableWidth, setS2ResizableWidth] = useState(240);
   const s2Width = showTrash ? 0 : (sidebar2Collapsed ? 0 : s2ResizableWidth);
@@ -125,6 +129,7 @@ export default function Layout({
       >
         <KnowledgeBasePanel
           onToggleTrash={onToggleTrash}
+          onExternalFileClick={onExternalFileClick}
         />
       </aside>
 
@@ -136,6 +141,7 @@ export default function Layout({
           collapsed={sidebar2Collapsed}
           onCollapseRequest={onSidebar2CollapseRequest}
           showTrash={showTrash}
+          onExternalFileOpened={onExternalFileOpened}
         />
       </aside>
 

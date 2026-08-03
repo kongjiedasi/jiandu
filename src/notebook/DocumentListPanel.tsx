@@ -10,14 +10,17 @@ import StarredSection from '../components/StarredSection';
 import ImportProgressDialog from '../components/ImportProgressDialog';
 import { exportDocumentInteractive } from '../utils/exportHelpers';
 import type { DocumentSummary } from '../types';
-import { DocumentIcon } from '../components/icons';
+import { DocumentIcon, FolderIcon } from '../components/icons';
 import { pushToast } from '../stores/toastStore';
+import { useExternalFileStore } from '../stores/externalFileStore';
+import { useExternalFile } from '../hooks/useExternalFile';
 import type { ImportProgress, ImportReport } from '../types/importer';
 
 interface DocumentListPanelProps {
   collapsed?: boolean;
   onCollapseRequest?: () => void;
   showTrash?: boolean;
+  onExternalFileOpened?: (tiptapJson: string) => void;
 }
 
 type DocMenuTarget = { kind: 'doc'; doc: DocumentSummary } | { kind: 'blank' };
@@ -28,7 +31,7 @@ interface ContextMenuState {
   target: DocMenuTarget;
 }
 
-export default function DocumentListPanel({ collapsed = false }: DocumentListPanelProps) {
+export default function DocumentListPanel({ collapsed = false, onExternalFileOpened }: DocumentListPanelProps) {
   const { knowledgeBases, activeKbId } = useNotebookStore();
   const {
     documents,
@@ -41,6 +44,9 @@ export default function DocumentListPanel({ collapsed = false }: DocumentListPan
     refreshStarred,
     toggleStar,
   } = useDocumentStore();
+
+  const { openFile } = useExternalFile();
+  const { recentFiles, currentExternalPath, isDirty, removeRecentFile } = useExternalFileStore();
 
   const [plusMenuOpen, setPlusMenuOpen] = useState(false);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
@@ -195,6 +201,24 @@ export default function DocumentListPanel({ collapsed = false }: DocumentListPan
     }
   }, [activeKbId]);
 
+  const handleOpenMarkdownFile = useCallback(async () => {
+    setPlusMenuOpen(false);
+    try {
+      const selected = await open({
+        filters: [{ name: 'Markdown', extensions: ['md'] }],
+        multiple: false,
+      });
+      if (selected) {
+        const result = await openFile(selected);
+        if (result) {
+          onExternalFileOpened?.(result.tiptap_json);
+        }
+      }
+    } catch (err) {
+      console.error('[DocumentListPanel] 打开 Markdown 文件失败:', err);
+    }
+  }, [openFile, onExternalFileOpened]);
+
   const runImport = useCallback(async () => {
     setImportConfirmOpen(false);
     const folderPath = pendingImportFolder;
@@ -335,6 +359,12 @@ export default function DocumentListPanel({ collapsed = false }: DocumentListPan
                 >
                   导入 Markdown
                 </button>
+                <button
+                  className="w-full text-left px-3 py-1.5 text-sm text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-900/20 font-medium transition-colors"
+                  onClick={handleOpenMarkdownFile}
+                >
+                  打开 Markdown 文件
+                </button>
               </div>
             </>
           )}
@@ -429,6 +459,45 @@ export default function DocumentListPanel({ collapsed = false }: DocumentListPan
           );
         })}
       </div>
+
+      {/* 外部文件区域 */}
+      {recentFiles.length > 0 && (
+        <>
+          <div className="mx-3 h-px bg-gray-200 dark:bg-neutral-700" />
+          <div className="shrink-0 max-h-36 overflow-y-auto py-1">
+            <div className="px-3 py-1 text-[11px] text-gray-400 dark:text-neutral-500 uppercase tracking-wide flex items-center gap-1">
+              <FolderIcon className="w-3 h-3" />
+              外部文件
+            </div>
+            {recentFiles.map((file) => (
+              <button
+                key={file.path}
+                className="w-full text-left px-3 py-1.5 text-xs text-gray-700 dark:text-neutral-200 hover:bg-gray-100 dark:hover:bg-neutral-700 transition-colors flex items-center gap-1.5"
+                onClick={async () => {
+                  const result = await openFile(file.path);
+                  if (result) onExternalFileOpened?.(result.tiptap_json);
+                }}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  if (window.confirm('从列表中移除？')) {
+                    removeRecentFile(file.path);
+                  }
+                }}
+                title={file.path}
+              >
+                <DocumentIcon className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                <span className="truncate flex-1">{file.title}.md</span>
+                {currentExternalPath === file.path && isDirty && (
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                )}
+                <span className="text-[10px] text-gray-400 truncate max-w-[80px] shrink-0">
+                  {file.path.split(/[/\\]/).slice(-2, -1)[0] ?? ''}
+                </span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
 
       {/* 右键菜单 */}
       {contextMenu && (

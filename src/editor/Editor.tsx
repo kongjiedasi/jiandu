@@ -24,6 +24,9 @@ import EditorContextMenu from "../components/EditorContextMenu";
 import HistoryPanel from "../components/HistoryPanel";
 import { useSaveDocument } from "../hooks/useSaveDocument";
 import { useDocumentStore } from "../stores";
+import { useExternalFileStore } from "../stores/externalFileStore";
+import { useExternalFile } from "../hooks/useExternalFile";
+import { DocumentIcon } from "../components/icons";
 import "./editor.css";
 
 interface Attachment {
@@ -90,11 +93,19 @@ function removePlaceholder(ed: ReturnType<typeof useEditor>): boolean {
   return false;
 }
 
-export default function Editor() {
+interface EditorProps {
+  externalContentJson?: string;
+}
+
+export default function Editor({ externalContentJson }: EditorProps = {}) {
   const { activeDocument, setDirty, updateTitle } = useDocumentStore();
+  const { currentExternalPath, isDirty: isExternalDirty } = useExternalFileStore();
+  const { saveFile, setDirty: setExternalDirty } = useExternalFile();
   // 用 ref 穿透 useEditor 闭包，确保拖拽/粘贴时总能读到最新的 activeDocument
   const activeDocRef = useRef(activeDocument);
   activeDocRef.current = activeDocument;
+  const currentExternalPathRef = useRef(currentExternalPath);
+  currentExternalPathRef.current = currentExternalPath;
 
   // 供 useEditor 闭包访问最新 editor 实例
   const editorRef = useRef<ReturnType<typeof useEditor>>(null);
@@ -180,13 +191,25 @@ export default function Editor() {
     },
     onUpdate: () => {
       setDirty(true);
+      if (currentExternalPathRef.current) {
+        setExternalDirty(true);
+      }
     },
   });
 
   // 保持 editorRef 始终指向最新 editor
   editorRef.current = editor;
 
-  const { saveState } = useSaveDocument({ editor });
+  const { saveState } = useSaveDocument({
+    editor,
+    hasExternalFile: !!currentExternalPath,
+    onSaveExternal: async () => {
+      const ed = editorRef.current;
+      if (!ed) return false;
+      const json = JSON.stringify(ed.getJSON());
+      return await saveFile(json);
+    },
+  });
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -294,6 +317,18 @@ export default function Editor() {
     // editor 实例初始化后稳定，只依赖 activeDocument.id 变化
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeDocument?.id, editor]);
+
+  // 加载外部文件内容到编辑器
+  useEffect(() => {
+    if (externalContentJson && editor) {
+      try {
+        const json = JSON.parse(externalContentJson);
+        editor.commands.setContent(json);
+      } catch (e) {
+        console.error('Failed to load external content:', e);
+      }
+    }
+  }, [externalContentJson, editor]);
 
   // Tauri 原生窗口级拖拽监听（WebView2 中标准 HTML5 dataTransfer 经常拿不到本地文件）
   useEffect(() => {
@@ -521,6 +556,17 @@ export default function Editor() {
       onDrop={handleDrop}
       onDragStart={handleDragStart}
     >
+      {currentExternalPath && (
+        <div className="flex items-center gap-2 px-3 py-1 bg-amber-50 dark:bg-amber-950/30 border-b border-amber-200 dark:border-amber-800 text-[11px] text-amber-800 dark:text-amber-200 shrink-0">
+          <DocumentIcon className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate flex-1">{currentExternalPath}</span>
+          {isExternalDirty && (
+            <span className="text-amber-600 dark:text-amber-400 font-medium text-[10px] shrink-0">
+              ● 未保存
+            </span>
+          )}
+        </div>
+      )}
       <div className="flex items-center border-b border-gray-200 dark:border-neutral-700 bg-gray-50 dark:bg-neutral-950 px-3 py-1.5 pr-[60px]">
         <Toolbar editor={editor} onOpenLinkDialog={() => setLinkDialogOpen(true)} />
       </div>

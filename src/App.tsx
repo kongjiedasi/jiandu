@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { UIProvider, useUIStore } from "./stores/uiStore";
 import { useDocumentStore } from "./stores";
 import { useNotebookStore } from "./stores";
+import { useExternalFileStore } from "./stores/externalFileStore";
 import Layout from "./components/Layout";
 import EmptyState from "./notebook/EmptyState";
 import { Editor } from "./editor";
@@ -37,14 +38,18 @@ function AppContent() {
   const { state, dispatch } = useUIStore();
   const { activeDocument, createDocument, openDocument, refreshStarred } = useDocumentStore();
   const { activeKbId, fetchKnowledgeBases, setActiveKb } = useNotebookStore();
+  const { loadRecentFiles } = useExternalFileStore();
   const [sidebar2Collapsed, setSidebar2Collapsed] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [showTrash, setShowTrash] = useState(false);
+  const [externalContentJson, setExternalContentJson] = useState<string | null>(null);
   const initializedRef = useRef(false);
 
   useEffect(() => {
     if (initializedRef.current) return;
     initializedRef.current = true;
+
+    loadRecentFiles();
 
     const saved = loadLayoutState();
     if (!saved) return;
@@ -72,7 +77,7 @@ function AppContent() {
     };
 
     void restore();
-  }, [fetchKnowledgeBases, setActiveKb, openDocument]);
+  }, [fetchKnowledgeBases, setActiveKb, openDocument, loadRecentFiles]);
 
   useEffect(() => {
     void refreshStarred();
@@ -113,6 +118,15 @@ function AppContent() {
     setSidebar2Collapsed(false);
   };
 
+  const handleExternalFileClick = () => {
+    setShowTrash(false);
+    setExternalContentJson(null);
+  };
+
+  const handleExternalFileOpened = (tiptapJson: string) => {
+    setExternalContentJson(tiptapJson);
+  };
+
   return (
     <Layout
       sidebar2Collapsed={sidebar2Collapsed}
@@ -120,11 +134,13 @@ function AppContent() {
       onSidebar2CollapseRequest={handleCollapseSidebar2}
       showTrash={showTrash}
       onToggleTrash={setShowTrash}
+      onExternalFileClick={handleExternalFileClick}
+      onExternalFileOpened={handleExternalFileOpened}
     >
       {state.view === "empty" ? (
         <EmptyState onCreateDoc={() => { void handleCreateDoc(); }} />
       ) : (
-        <Editor />
+        <Editor externalContentJson={externalContentJson ?? undefined} />
       )}
       {searchOpen && (
         <Suspense fallback={null}>
