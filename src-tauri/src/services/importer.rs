@@ -692,7 +692,40 @@ pub async fn import_markdown_folder(
     window: &tauri::WebviewWindow,
     cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
 ) -> Result<ImportReport, String> {
-    let files = collect_md_files(folder_path, &cancel);
+    let paths: Vec<&Path> = vec![folder_path];
+    import_markdown_paths(pool, &paths, kb_id, data_dir, window, cancel).await
+}
+
+/// 导入多个路径（文件和目录混合）下的 Markdown 文件到指定文档库
+pub async fn import_markdown_paths(
+    pool: &SqlitePool,
+    paths: &[&Path],
+    kb_id: &str,
+    data_dir: &Path,
+    window: &tauri::WebviewWindow,
+    cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
+) -> Result<ImportReport, String> {
+    // 从混合路径列表中收集所有 .md 文件
+    let mut files: Vec<PathBuf> = Vec::new();
+    for path in paths {
+        if !path.exists() {
+            tracing::warn!(path = %path.display(), "路径不存在，跳过");
+            continue;
+        }
+        if path.is_dir() {
+            files.extend(collect_md_files(path, &cancel));
+        } else if path.extension().map(|e| e.eq_ignore_ascii_case("md")).unwrap_or(false) {
+            files.push(path.to_path_buf());
+        } else {
+            tracing::warn!(path = %path.display(), "非 .md 文件，跳过");
+        }
+    }
+    // 去重
+    files.sort();
+    files.dedup();
+    // 排序后确保跨平台顺序一致
+    files.sort();
+
     if cancel.load(std::sync::atomic::Ordering::Relaxed) {
         return Ok(ImportReport {
             success_count: 0,
@@ -702,6 +735,11 @@ pub async fn import_markdown_folder(
             cancelled: true,
         });
     }
+
+    if files.is_empty() {
+        return Err("所选路径中未找到任何 .md 文件".to_string());
+    }
+
     let _ = window.emit("import-progress", ImportProgress::Scanning { total: files.len() });
 
     let client = match crate::services::external_image::build_client() {
@@ -710,7 +748,6 @@ pub async fn import_markdown_folder(
     };
 
     tracing::info!(
-        folder = %folder_path.display(),
         total = files.len(),
         "开始导入 Markdown 文件"
     );
@@ -766,7 +803,7 @@ pub async fn import_markdown_folder(
             break;
         }
         let mut tiptap = markdown_to_tiptap(&md_content);
-        let md_dir = file_path.parent().unwrap_or(folder_path);
+        let md_dir = file_path.parent().unwrap_or(data_dir);
         let img_total = count_external_images(&tiptap);
         process_images(
             &mut tiptap,

@@ -295,7 +295,7 @@ pub fn run() {
             // Search
             commands::search::cmd_search_documents,
             // Import
-            commands::import::cmd_import_markdown_folder,
+            commands::import::cmd_import_markdown_paths,
             commands::import::cmd_cancel_import,
             // Export
             commands::exporter::cmd_export_document_md,

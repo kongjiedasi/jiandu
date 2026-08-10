@@ -8,6 +8,7 @@ import PromptModal from '../components/PromptModal';
 import ConfirmModal from '../components/ConfirmModal';
 import StarredSection from '../components/StarredSection';
 import ImportProgressDialog from '../components/ImportProgressDialog';
+import ImportMarkdownDialog from '../components/ImportMarkdownDialog';
 import { exportDocumentInteractive } from '../utils/exportHelpers';
 import type { DocumentSummary } from '../types';
 import { DocumentIcon, FolderIcon } from '../components/icons';
@@ -58,8 +59,7 @@ export default function DocumentListPanel({ collapsed = false, externalFilesOnly
   const [docPromptOpen, setDocPromptOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirmDoc, setConfirmDoc] = useState<DocumentSummary | null>(null);
-  const [importConfirmOpen, setImportConfirmOpen] = useState(false);
-  const [pendingImportFolder, setPendingImportFolder] = useState<string | null>(null);
+  const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [importProgress, setImportProgress] = useState<ImportProgress | null>(null);
   const [externalRemoveConfirm, setExternalRemoveConfirm] = useState<{ path: string; isDirty: boolean } | null>(null);
   const externalRemovePathRef = useRef<string | null>(null);
@@ -291,18 +291,10 @@ export default function DocumentListPanel({ collapsed = false, externalFilesOnly
     [activeKbId, createDocument, openDocument]
   );
 
-  const handleImportMarkdown = useCallback(async () => {
+  const handleImportMarkdown = useCallback(() => {
     setPlusMenuOpen(false);
     if (!activeKbId) return;
-    try {
-      const selected = await open({ directory: true });
-      if (!selected || (Array.isArray(selected) && selected.length === 0)) return;
-      const folderPath = Array.isArray(selected) ? selected[0] : selected;
-      setPendingImportFolder(folderPath);
-      setImportConfirmOpen(true);
-    } catch (err) {
-      console.error('[DocumentListPanel] 选择导入目录失败:', err);
-    }
+    setImportDialogOpen(true);
   }, [activeKbId]);
 
   const handleOpenMarkdownFile = useCallback(async () => {
@@ -310,10 +302,13 @@ export default function DocumentListPanel({ collapsed = false, externalFilesOnly
     try {
       const selected = await open({
         filters: [{ name: 'Markdown', extensions: ['md'] }],
-        multiple: false,
+        multiple: true,
       });
-      if (selected) {
-        const result = await openFile(selected);
+      if (!selected) return;
+      const paths = Array.isArray(selected) ? selected : [selected];
+      for (const filePath of paths) {
+        if (!filePath) continue;
+        const result = await openFile(filePath);
         if (result) {
           onExternalFileOpened?.(result.tiptap_json);
         }
@@ -323,17 +318,15 @@ export default function DocumentListPanel({ collapsed = false, externalFilesOnly
     }
   }, [openFile, onExternalFileOpened]);
 
-  const runImport = useCallback(async () => {
-    setImportConfirmOpen(false);
-    const folderPath = pendingImportFolder;
-    if (!folderPath || !activeKbId) return;
-    setPendingImportFolder(null);
+  const runImport = useCallback(async (paths: string[]) => {
+    setImportDialogOpen(false);
+    if (paths.length === 0 || !activeKbId) return;
     setImportProgress(null);
     setImporting(true);
 
     try {
-      const report = await invoke<ImportReport>('cmd_import_markdown_folder', {
-        folderPath,
+      const report = await invoke<ImportReport>('cmd_import_markdown_paths', {
+        paths,
         kbId: activeKbId,
       });
       showImportResultToast(report);
@@ -345,7 +338,7 @@ export default function DocumentListPanel({ collapsed = false, externalFilesOnly
       setImporting(false);
       setImportProgress(null);
     }
-  }, [activeKbId, pendingImportFolder, fetchDocuments]);
+  }, [activeKbId, fetchDocuments]);
 
   const cancelImport = useCallback(() => {
     void invoke('cmd_cancel_import').catch((err) => {
@@ -800,17 +793,10 @@ export default function DocumentListPanel({ collapsed = false, externalFilesOnly
         onConfirm={batchDeleteDocs}
         onCancel={() => setBatchDeleteOpen(false)}
       />
-      <ConfirmModal
-        isOpen={importConfirmOpen}
-        title="导入提示"
-        message={'文件夹中的外链图片将被下载并保存到本地,以保证离线可见。\n请确保当前已联网。是否继续?'}
-        confirmText="开始导入"
-        cancelText="取消"
-        onConfirm={runImport}
-        onCancel={() => {
-          setImportConfirmOpen(false);
-          setPendingImportFolder(null);
-        }}
+      <ImportMarkdownDialog
+        isOpen={importDialogOpen}
+        onClose={() => setImportDialogOpen(false)}
+        onImport={runImport}
       />
       {/* 外部文件移除确认 */}
       <ConfirmModal
