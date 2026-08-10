@@ -1,0 +1,80 @@
+diff --git a/dist/index.cjs b/dist/index.cjs
+index c73fc2d89e2e0d0232c58bf8716d13b125a85b65..76dd5d24f1838349e5406a62f6af09bd61e6fe02 100644
+--- a/dist/index.cjs
++++ b/dist/index.cjs
+@@ -693,7 +693,6 @@ var import_react8 = __toESM(require("react"), 1);
+ 
+ // src/ReactRenderer.tsx
+ var import_react7 = require("react");
+-var import_react_dom2 = require("react-dom");
+ var import_jsx_runtime5 = require("react/jsx-runtime");
+ function isClassComponent(Component) {
+   return !!(typeof Component === "function" && Component.prototype && Component.prototype.isReactComponent);
+@@ -749,7 +748,11 @@ var ReactRenderer = class {
+       this.element.classList.add(...className.split(" "));
+     }
+     if (this.editor.isEditorContentInitialized) {
+-      (0, import_react_dom2.flushSync)(() => {
++      // flushSync replaced with queueMicrotask via patch
++      queueMicrotask(() => {
++        if (this.destroyed) {
++          return;
++        }
+         this.render();
+       });
+     } else {
+diff --git a/dist/index.js b/dist/index.js
+index 51af198ec8bbe33caeb9c9378ccdb3590e6ffa2e..58a2ab5867c71827df07c1b04607a08f8dca46ec 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -631,7 +631,6 @@ import React4 from "react";
+ 
+ // src/ReactRenderer.tsx
+ import { version as reactVersion } from "react";
+-import { flushSync } from "react-dom";
+ import { jsx as jsx5 } from "react/jsx-runtime";
+ function isClassComponent(Component) {
+   return !!(typeof Component === "function" && Component.prototype && Component.prototype.isReactComponent);
+@@ -687,7 +686,11 @@ var ReactRenderer = class {
+       this.element.classList.add(...className.split(" "));
+     }
+     if (this.editor.isEditorContentInitialized) {
+-      flushSync(() => {
++      // flushSync replaced with queueMicrotask via patch
++      queueMicrotask(() => {
++        if (this.destroyed) {
++          return;
++        }
+         this.render();
+       });
+     } else {
+diff --git a/src/ReactRenderer.tsx b/src/ReactRenderer.tsx
+index d5edbbe5554c7e38ad2fc33336b1daa827f03f6c..952b84e2af3b0bc1453317105ed6032da2e8905d 100644
+--- a/src/ReactRenderer.tsx
++++ b/src/ReactRenderer.tsx
+@@ -8,7 +8,6 @@ import type {
+   RefAttributes,
+ } from 'react'
+ import { version as reactVersion } from 'react'
+-import { flushSync } from 'react-dom'
+ 
+ import type { EditorWithContentComponent } from './Editor.js'
+ 
+@@ -188,9 +187,14 @@ export class ReactRenderer<R = unknown, P extends Record<string, any> = object>
+     }
+ 
+     if (this.editor.isEditorContentInitialized) {
+-      // If EditorContent is mounted, flush synchronously to maintain cursor positioning consistency.
+-      // Subsequent renders can be async without affecting cursor behavior.
+-      flushSync(() => {
++      // If EditorContent is mounted, render synchronously to maintain cursor positioning consistency.
++      // Use queueMicrotask instead of flushSync to avoid React 18 warning:
++      // "flushSync was called from inside a lifecycle method"
++      // This happens particularly in StrictMode where components mount twice.
++      queueMicrotask(() => {
++        if (this.destroyed) {
++          return
++        }
+         this.render()
+       })
+     } else {

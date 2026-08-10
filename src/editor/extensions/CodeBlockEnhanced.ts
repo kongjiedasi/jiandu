@@ -49,6 +49,7 @@ export const CodeBlockEnhanced = CodeBlock.extend({
       languageClassPrefix: parent?.languageClassPrefix ?? "language-",
       exitOnTripleEnter: parent?.exitOnTripleEnter ?? true,
       exitOnArrowDown: parent?.exitOnArrowDown ?? true,
+      exitOnArrowUp: parent?.exitOnArrowUp ?? true,
       defaultLanguage: parent?.defaultLanguage ?? null,
       enableTabIndentation: true,
       tabSize: parent?.tabSize ?? 4,

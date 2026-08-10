@@ -171,6 +171,8 @@ export default function Editor({ externalContentJson }: EditorProps = {}) {
         heading: { levels: [1, 2, 3] },
         codeBlock: false,
         code: { HTMLAttributes: { class: "editor-inline-code" } },
+        link: false,
+        underline: false,
       }),
       HistoryReset,
       Underline,

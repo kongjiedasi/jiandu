@@ -255,7 +255,7 @@ const InlineCodeIcon = () => (
 );
 
 const CodeBlockIcon = () => (
-  <svg className="w-4 h-4" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+  <svg className="w-4 h-4" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
   <path d="M8 4.5c-1.5 0-2.5.8-2.5 2.5v2.8c0 .6-.4 1-1 1H3v2h1.5c.6 0 1 .4 1 1v2.8c0 1.7 1 2.5 2.5 2.5" />
   <path d="M16 4.5c1.5 0 2.5.8 2.5 2.5v2.8c0 .6.4 1 1 1H21v2h-1.5c-.6 0-1 .4-1 1v2.8c0 1.7-1 2.5-2.5 2.5" />
 </svg>
