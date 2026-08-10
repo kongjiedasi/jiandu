@@ -1,5 +1,7 @@
 import Image from "@tiptap/extension-image";
+import { ReactNodeViewRenderer } from "@tiptap/react";
 import { convertFileSrc } from "@tauri-apps/api/core";
+import ImageView from "./ImageView";
 
 let imageBasePath: string | null = null;
 
@@ -18,6 +20,65 @@ export function buildAttachmentPath(hash: string, filename: string): string | nu
   if (!imageBasePath || !hash || !filename) return null;
   const base = imageBasePath.replace(/\\/g, "/");
   return `${base}/attachments/${hash.slice(0, 2)}/${hash}/${filename}`;
+}
+
+/**
+ * 解析图片 src，处理 attachments/ jiandu://attachment/ 等协议路径，
+ * 转为 WebView 可加载的 asset URL。若 src 为空或 hash+filename 可用，
+ * 则优先从 hash+filename 重建（避免跨会话 asset URL 失效）。
+ */
+export function resolveImageSrc(
+  src: string | undefined,
+  hash?: string | null,
+  filename?: string | null,
+): string {
+  // 1. attachments/ 相对路径 → 绝对路径 → asset URL
+  if (src && src.startsWith("attachments/") && imageBasePath) {
+    const abs = imageBasePath.replace(/\\/g, "/") + "/" + src;
+    try {
+      return convertFileSrc(abs);
+    } catch {
+      // 转换失败，保留原路径
+    }
+  }
+
+  // 2. jiandu://attachment/{hash}/{filename} → 绝对路径 → asset URL
+  if (src && src.startsWith("jiandu://attachment/") && imageBasePath) {
+    const rest = src.slice("jiandu://attachment/".length);
+    const slashIdx = rest.indexOf("/");
+    if (slashIdx > 0) {
+      const h = rest.slice(0, slashIdx);
+      const f = rest.slice(slashIdx + 1);
+      const abs =
+        imageBasePath.replace(/\\/g, "/") +
+        "/attachments/" +
+        h.slice(0, 2) +
+        "/" +
+        h +
+        "/" +
+        f;
+      try {
+        return convertFileSrc(abs);
+      } catch {
+        // 保留原路径
+      }
+    }
+  }
+
+  // 3. 有 hash + filename 时，从附件路径重建（最可靠，避免了跨会话 asset URL 失效）
+  if (hash && filename) {
+    const abs = buildAttachmentPath(hash, filename);
+    if (abs) {
+      try {
+        return convertFileSrc(abs);
+      } catch {
+        // 转换失败，继续往下
+      }
+    }
+  }
+
+  // 4. 兜底：返回原 src 或空字符串
+  return src || "";
 }
 
 /** 将 attachments/ 相对路径或 niaoque:// 协议转为 file:// URL（供剪贴板使用） */
@@ -84,51 +145,39 @@ const ImageWithHash = Image.extend({
     };
   },
 
+  addNodeView() {
+    return ReactNodeViewRenderer(ImageView);
+  },
+
   renderHTML({ HTMLAttributes }) {
-    let src: string = HTMLAttributes.src;
     let fileUrl = "";
 
-    // 1. attachments/ 相对路径 → 绝对路径 → asset URL
-    if (src && src.startsWith("attachments/")) {
-      if (imageBasePath) {
-        const abs = imageBasePath.replace(/\\/g, "/") + "/" + src;
+    // 使用共享函数解析可显示的 src
+    const src = resolveImageSrc(HTMLAttributes.src);
+
+    // 额外计算 file:// 格式路径（供 data-file-url 属性，用于剪贴板等场景）
+    const rawSrc = HTMLAttributes.src;
+    if (rawSrc && rawSrc.startsWith("attachments/") && imageBasePath) {
+      const abs = imageBasePath.replace(/\\/g, "/") + "/" + rawSrc;
+      fileUrl = "file:///" + abs.replace(/\\/g, "/");
+    }
+    if (rawSrc && rawSrc.startsWith("jiandu://attachment/") && imageBasePath) {
+      const rest = rawSrc.slice("jiandu://attachment/".length);
+      const slashIdx = rest.indexOf("/");
+      if (slashIdx > 0) {
+        const hash = rest.slice(0, slashIdx);
+        const filename = rest.slice(slashIdx + 1);
+        const abs =
+          imageBasePath.replace(/\\/g, "/") +
+          "/attachments/" +
+          hash.slice(0, 2) +
+          "/" +
+          hash +
+          "/" +
+          filename;
         fileUrl = "file:///" + abs.replace(/\\/g, "/");
-        try {
-          src = convertFileSrc(abs);
-        } catch {
-          // 转换失败时保留原路径,让浏览器自然报错
-        }
       }
     }
-
-    // 2. jiandu://attachment/{hash}/{filename} → 绝对路径 → asset URL
-    if (src && src.startsWith("jiandu://attachment/")) {
-      if (imageBasePath) {
-        const rest = src.slice("jiandu://attachment/".length);
-        const slashIdx = rest.indexOf("/");
-        if (slashIdx > 0) {
-          const hash = rest.slice(0, slashIdx);
-          const filename = rest.slice(slashIdx + 1);
-          const abs =
-            imageBasePath.replace(/\\/g, "/") +
-            "/attachments/" +
-            hash.slice(0, 2) +
-            "/" +
-            hash +
-            "/" +
-            filename;
-          fileUrl = "file:///" + abs.replace(/\\/g, "/");
-          try {
-            src = convertFileSrc(abs);
-          } catch {
-            // 保留原路径
-          }
-        }
-      }
-    }
-
-    // 3. 已经是 convertFileSrc 生成的 asset URL（粘贴/拖拽插入的图片）
-    //    通过 data-hash + data-filename 重建 fileUrl
     if (!fileUrl && HTMLAttributes.hash && HTMLAttributes.filename) {
       const fUrl = buildAttachmentPath(HTMLAttributes.hash, HTMLAttributes.filename);
       if (fUrl) {
@@ -141,7 +190,6 @@ const ImageWithHash = Image.extend({
       src,
     };
 
-    // 仅在渲染时附加 data-file-url（不存入 node attrs）
     if (fileUrl) {
       result["data-file-url"] = fileUrl;
     }
