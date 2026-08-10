@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDocumentStore } from '../stores';
+import { pushToast } from '../stores/toastStore';
 import type { useEditor } from '@tiptap/react';
 
 interface UseSaveDocumentOptions {
   editor: ReturnType<typeof useEditor> | null;
+  /** 外部文件保存回调，返回 true 表示已处理（拦截保存） */
+  onSaveExternal?: () => Promise<boolean>;
+  /** 当前是否有外部文件打开 */
+  hasExternalFile?: boolean;
 }
 
 export interface SaveState {
@@ -12,7 +17,7 @@ export interface SaveState {
   errorMessage: string | null;
 }
 
-export function useSaveDocument({ editor }: UseSaveDocumentOptions) {
+export function useSaveDocument({ editor, onSaveExternal, hasExternalFile }: UseSaveDocumentOptions) {
   const [saveState, setSaveState] = useState<SaveState>({
     status: 'idle',
     savedAt: null,
@@ -88,6 +93,7 @@ export function useSaveDocument({ editor }: UseSaveDocumentOptions) {
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       setSaveState({ status: 'error', savedAt: null, errorMessage: message });
+      pushToast({ type: 'error', title: '保存失败', message, duration: 5000 });
     } finally {
       // 无论成功或失败，始终释放互斥锁
       isSavingRef.current = false;
@@ -118,9 +124,20 @@ export function useSaveDocument({ editor }: UseSaveDocumentOptions) {
 
   // Ctrl+S 快捷键监听
   useEffect(() => {
+    // 用 ref 持有最新回调，避免 effect 重新注册
+    const onSaveExternalRef = { current: onSaveExternal };
+    onSaveExternalRef.current = onSaveExternal;
+    const hasExternalFileRef = { current: hasExternalFile };
+    hasExternalFileRef.current = hasExternalFile;
+
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.ctrlKey && event.key === 's') {
+      if ((event.ctrlKey || event.metaKey) && event.key === 's') {
         event.preventDefault();
+        // 外部文件优先
+        if (hasExternalFileRef.current && onSaveExternalRef.current) {
+          void onSaveExternalRef.current();
+          return;
+        }
         if (activeDocumentRef.current) {
           clearDebounce();
           void executeSave();
@@ -132,7 +149,7 @@ export function useSaveDocument({ editor }: UseSaveDocumentOptions) {
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [executeSave, clearDebounce]); // activeDocument 改为走 ref，不做 dep
+  }, [executeSave, clearDebounce]); // onSaveExternal/hasExternalFile 走 ref，不做 dep
 
   // 卸载时清理所有 timer
   useEffect(() => {

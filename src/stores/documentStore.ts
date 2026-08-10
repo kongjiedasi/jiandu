@@ -14,6 +14,10 @@ interface DocumentState {
   starredDocuments: DocumentSummary[];
   /** 从搜索面板点击打开文档时，携带的待定位关键词 */
   pendingSearchKeyword: string | null;
+  /** 按文档 ID 缓存的 history 插件状态，切换文档时保存/恢复 */
+  historyStates: Record<string, any>;
+  /** 按文档 ID 缓存的未保存编辑器内容（切换走时存、切回时取、保存成功后清） */
+  dirtyContents: Record<string, string>;
 
   fetchDocuments: (kbId: string) => Promise<void>;
   openDocument: (id: string) => Promise<void>;
@@ -27,6 +31,10 @@ interface DocumentState {
   deleteDocument: (id: string) => Promise<void>;
   clearActiveDocument: () => void;
   setDirty: (dirty: boolean) => void;
+  saveHistoryState: (id: string, state: any) => void;
+  clearHistoryState: (id: string) => void;
+  saveDirtyContent: (id: string, json: string) => void;
+  clearDirtyContent: (id: string) => void;
   updateTitle: (title: string) => void;
   fetchTrashedDocuments: () => Promise<void>;
   restoreDocument: (id: string) => Promise<void>;
@@ -44,6 +52,8 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
   trashedDocuments: [],
   starredDocuments: [],
   pendingSearchKeyword: null,
+  historyStates: {},
+  dirtyContents: {},
 
   fetchDocuments: async (kbId: string) => {
     try {
@@ -63,7 +73,14 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
         console.error('[documentStore] openDocument: 文档不存在', id);
         return;
       }
-      set({ activeDocument: doc, isDirty: false });
+      // 若之前切换离开时缓存了脏内容，用缓存覆盖数据库中的旧版本
+      const cachedContent = get().dirtyContents[id];
+      set({
+        activeDocument: cachedContent
+          ? { ...doc, content_json: cachedContent }
+          : doc,
+        isDirty: false,
+      });
     } catch (err) {
       console.error('[documentStore] openDocument 失败:', err);
       throw err;
@@ -105,22 +122,26 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
   saveDocument: async (id: string, title: string, contentJson: string) => {
     try {
       await invoke<void>('cmd_save_document', { id, title, contentJson });
-      set((state) => ({
-        isDirty: false,
-        // 同步更新列表中对应摘要的标题
-        documents: state.documents.map((d) =>
-          d.id === id ? { ...d, title } : d
-        ),
-        // 同步更新 activeDocument（若当前打开的就是该文档）
-        activeDocument:
-          state.activeDocument?.id === id
-            ? { ...state.activeDocument, title, content_json: contentJson }
-            : state.activeDocument,
-        // 同步更新收藏列表中的标题
-        starredDocuments: state.starredDocuments.map((d) =>
-          d.id === id ? { ...d, title } : d
-        ),
-      }));
+      set((state) => {
+        const { [id]: _, ...restDirty } = state.dirtyContents;
+        return {
+          isDirty: false,
+          dirtyContents: restDirty,
+          // 同步更新列表中对应摘要的标题
+          documents: state.documents.map((d) =>
+            d.id === id ? { ...d, title } : d
+          ),
+          // 同步更新 activeDocument（若当前打开的就是该文档）
+          activeDocument:
+            state.activeDocument?.id === id
+              ? { ...state.activeDocument, title, content_json: contentJson }
+              : state.activeDocument,
+          // 同步更新收藏列表中的标题
+          starredDocuments: state.starredDocuments.map((d) =>
+            d.id === id ? { ...d, title } : d
+          ),
+        };
+      });
     } catch (err) {
       console.error('[documentStore] saveDocument 失败:', err);
       throw err;
@@ -183,6 +204,32 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
 
   setDirty: (dirty: boolean) => {
     set({ isDirty: dirty });
+  },
+
+  saveHistoryState: (id: string, histState: any) => {
+    set((state) => ({
+      historyStates: { ...state.historyStates, [id]: histState },
+    }));
+  },
+
+  clearHistoryState: (id: string) => {
+    set((state) => {
+      const { [id]: _, ...rest } = state.historyStates;
+      return { historyStates: rest };
+    });
+  },
+
+  saveDirtyContent: (id: string, json: string) => {
+    set((state) => ({
+      dirtyContents: { ...state.dirtyContents, [id]: json },
+    }));
+  },
+
+  clearDirtyContent: (id: string) => {
+    set((state) => {
+      const { [id]: _, ...rest } = state.dirtyContents;
+      return { dirtyContents: rest };
+    });
   },
 
   updateTitle: (title: string) => {

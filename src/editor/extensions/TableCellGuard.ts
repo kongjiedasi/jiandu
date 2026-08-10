@@ -2,7 +2,6 @@ import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/core";
 import type { Node as ProseMirrorNode, ResolvedPos } from "@tiptap/pm/model";
-import { pushToast } from "../../stores/toastStore";
 
 const TABLE_CELL_GUARD_KEY = new PluginKey("tableCellGuard");
 
@@ -17,23 +16,13 @@ const RESTRICTED_NODE_TYPES = new Set([
 
 const RESTRICTED_INPUT_RULE_PATTERNS: {
   pattern: RegExp;
-  name: string;
 }[] = [
-  { pattern: /^#{1,3}\s$/, name: "标题" },
-  { pattern: /^>\s$/, name: "引用" },
-  { pattern: /^[-*]\s$/, name: "无序列表" },
-  { pattern: /^\d+\.\s$/, name: "有序列表" },
-  { pattern: /^```([a-z]*)?\s$/, name: "代码块" },
+  { pattern: /^#{1,3}\s$/ },
+  { pattern: /^>\s$/ },
+  { pattern: /^[-*]\s$/ },
+  { pattern: /^\d+\.\s$/ },
+  { pattern: /^```([a-z]*)?\s$/ },
 ];
-
-const NODE_TYPE_TO_LABEL: Record<string, string> = {
-  heading: "标题",
-  blockquote: "引用",
-  bulletList: "无序列表",
-  orderedList: "有序列表",
-  codeBlock: "代码块",
-  table: "嵌套表格",
-};
 
 export function isInTableCell(editor: Editor): boolean {
   return editor.isActive("tableCell") || editor.isActive("tableHeader");
@@ -45,20 +34,6 @@ function resolveCellDepth($pos: ResolvedPos): number {
     if (name === "tableCell" || name === "tableHeader") return d;
   }
   return 0;
-}
-
-let lastToastTime = 0;
-const TOAST_THROTTLE_MS = 1500;
-
-function showRestrictionToast(operationName: string) {
-  const now = Date.now();
-  if (now - lastToastTime < TOAST_THROTTLE_MS) return;
-  lastToastTime = now;
-  pushToast({
-    type: "warning",
-    message: `表格单元格内不支持${operationName}格式`,
-    duration: 2000,
-  });
 }
 
 export const TableCellGuard = Extension.create({
@@ -84,11 +59,10 @@ export const TableCellGuard = Extension.create({
             );
             const fullText = textBefore + text;
 
-            for (const { pattern, name } of RESTRICTED_INPUT_RULE_PATTERNS) {
+            for (const { pattern } of RESTRICTED_INPUT_RULE_PATTERNS) {
               if (pattern.test(fullText)) {
                 const tr = view.state.tr.insertText(text, from);
                 view.dispatch(tr);
-                showRestrictionToast(name);
                 return true;
               }
             }
@@ -153,12 +127,6 @@ export const TableCellGuard = Extension.create({
           }
 
           if (tr.steps.length > 0) {
-            const labels = [
-              ...new Set(
-                newRestricted.map((op) => NODE_TYPE_TO_LABEL[op.node.type.name] || op.node.type.name)
-              ),
-            ];
-            showRestrictionToast(labels.join("、"));
             return tr;
           }
 

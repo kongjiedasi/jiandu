@@ -99,7 +99,7 @@ export default function ToastContainer() {
   if (toasts.length === 0) return null;
 
   return (
-    <div className="pointer-events-none fixed top-4 right-4 z-[100] flex flex-col gap-2">
+    <div className="pointer-events-none absolute top-[50px] left-1/2 -translate-x-1/2 z-[100] flex flex-col items-center gap-2">
       {toasts.map((t) => (
         <ToastItem key={t.id} toast={t} onClose={removeToast} />
       ))}

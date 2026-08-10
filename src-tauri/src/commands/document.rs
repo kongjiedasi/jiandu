@@ -1,3 +1,6 @@
+use std::path::PathBuf;
+
+use serde::Serialize;
 use sqlx::SqlitePool;
 use tauri::State;
 
@@ -203,4 +206,71 @@ pub async fn cmd_list_starred(
     svc::list_starred(&pool, kb_id.as_deref())
         .await
         .map_err(|e| e.to_string())
+}
+
+#[derive(Serialize)]
+pub struct OpenMarkdownResult {
+    pub tiptap_json: String,
+    pub title: String,
+}
+
+#[tauri::command]
+pub fn cmd_open_markdown_file(path: String) -> Result<OpenMarkdownResult, String> {
+    let path = path.trim().to_string();
+    if path.is_empty() {
+        return Err("文件路径不能为空".to_string());
+    }
+    let file_path = PathBuf::from(&path);
+    if !file_path.exists() {
+        return Err("文件不存在".to_string());
+    }
+    if file_path.extension().map(|e| e != "md").unwrap_or(true) {
+        return Err("仅支持 .md 文件".to_string());
+    }
+
+    let title = file_path
+        .file_stem()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_else(|| "未命名".to_string());
+
+    let tiptap_json = crate::services::importer::parse_markdown_file(&file_path)?;
+
+    Ok(OpenMarkdownResult { tiptap_json, title })
+}
+
+/// 在系统文件管理器中打开并选中指定文件
+#[tauri::command]
+pub fn cmd_reveal_file(path: String) -> Result<(), String> {
+    let path = std::path::PathBuf::from(path.trim());
+    if !path.exists() {
+        return Err("文件不存在".to_string());
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("explorer")
+            .args(["/select,", &path.to_string_lossy()])
+            .spawn()
+            .map_err(|e| format!("打开失败: {}", e))?;
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .args(["-R", &path.to_string_lossy()])
+            .spawn()
+            .map_err(|e| format!("打开失败: {}", e))?;
+    }
+
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    {
+        if let Some(parent) = path.parent() {
+            std::process::Command::new("xdg-open")
+                .arg(parent)
+                .spawn()
+                .map_err(|e| format!("打开失败: {}", e))?;
+        }
+    }
+
+    Ok(())
 }

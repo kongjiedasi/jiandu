@@ -38,3 +38,4 @@ pub async fn cmd_open_log_dir(
 pub fn cmd_log_frontend_error(detail: String) {
     tracing::error!(target: "frontend", "{}", detail);
 }
+

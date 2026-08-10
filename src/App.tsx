@@ -1,7 +1,12 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { listen } from '@tauri-apps/api/event';
+import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
+import { open } from '@tauri-apps/plugin-dialog';
 import { UIProvider, useUIStore } from "./stores/uiStore";
 import { useDocumentStore } from "./stores";
 import { useNotebookStore } from "./stores";
+import { useExternalFileStore } from "./stores/externalFileStore";
+import { useExternalFile } from "./hooks/useExternalFile";
 import Layout from "./components/Layout";
 import EmptyState from "./notebook/EmptyState";
 import { Editor } from "./editor";
@@ -38,14 +43,20 @@ function AppContent() {
   const { state, dispatch } = useUIStore();
   const { activeDocument, createDocument, openDocument, refreshStarred } = useDocumentStore();
   const { activeKbId, fetchKnowledgeBases, setActiveKb } = useNotebookStore();
+  const { loadRecentFiles } = useExternalFileStore();
+  const { openFile } = useExternalFile();
   const [sidebar2Collapsed, setSidebar2Collapsed] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [showTrash, setShowTrash] = useState(false);
+  const [showExternalFiles, setShowExternalFiles] = useState(false);
+  const [externalContentJson, setExternalContentJson] = useState<string | null>(null);
   const initializedRef = useRef(false);
 
   useEffect(() => {
     if (initializedRef.current) return;
     initializedRef.current = true;
+
+    loadRecentFiles();
 
     const saved = loadLayoutState();
     if (!saved) return;
@@ -73,7 +84,7 @@ function AppContent() {
     };
 
     void restore();
-  }, [fetchKnowledgeBases, setActiveKb, openDocument]);
+  }, [fetchKnowledgeBases, setActiveKb, openDocument, loadRecentFiles]);
 
   useEffect(() => {
     void refreshStarred();
@@ -109,6 +120,52 @@ function AppContent() {
     return () => window.removeEventListener('focus', handleWindowFocus);
   }, []);
 
+  // 监听来自 Rust 后端的 "open-external-file" 事件（第二个实例启动）
+  useEffect(() => {
+    const setup = async () => {
+      try {
+        const unlisten = await listen<string>('open-external-file', async (event) => {
+          const result = await openFile(event.payload);
+          if (result) {
+            setExternalContentJson(result.tiptap_json);
+          }
+        });
+        return unlisten;
+      } catch {
+        // 非 Tauri 环境（浏览器），忽略
+        return () => {};
+      }
+    };
+    const promise = setup();
+    return () => { promise.then((fn) => { try { fn(); } catch { /* ignore */ } }); };
+  }, [openFile]);
+
+  // 拖拽 .md 文件到窗口时打开
+  useEffect(() => {
+    const setup = async () => {
+      try {
+        const unlisten = await getCurrentWebviewWindow().onDragDropEvent(async (event) => {
+          if (event.payload.type === 'drop') {
+            for (const path of event.payload.paths) {
+              if (path.endsWith('.md')) {
+                const result = await openFile(path);
+                if (result) {
+                  setExternalContentJson(result.tiptap_json);
+                }
+              }
+            }
+          }
+        });
+        return unlisten;
+      } catch {
+        // 非 Tauri 环境（浏览器），忽略
+        return () => {};
+      }
+    };
+    const promise = setup();
+    return () => { promise.then((fn) => { try { fn(); } catch { /* ignore */ } }); };
+  }, [openFile]);
+
   async function handleCreateDoc() {
     if (!activeKbId) return;
     await createDocument(activeKbId, "无标题");
@@ -122,6 +179,59 @@ function AppContent() {
     setSidebar2Collapsed(false);
   };
 
+  const handleExternalFileClick = () => {
+    setShowTrash(false);
+    setShowExternalFiles((prev) => {
+      // 已激活则不重复加载，仅允许通过点击文档库切回
+      if (prev) return true;
+      // 切换到外部文件视图：展开第二栏，加载外部文件内容
+      if (sidebar2Collapsed) {
+        setSidebar2Collapsed(false);
+      }
+      const { currentExternalPath, recentFiles } = useExternalFileStore.getState();
+      const targetPath = currentExternalPath ?? recentFiles[0]?.path;
+      if (targetPath) {
+        openFile(targetPath).then((result) => {
+          if (result) setExternalContentJson(result.tiptap_json);
+        });
+      }
+      return true;
+    });
+  };
+
+  const handleDocumentLibraryClick = () => {
+    setShowTrash(false);
+    // 切回文档库视图，关闭外部文件面板和外部内容
+    setShowExternalFiles(false);
+    setExternalContentJson(null);
+    useExternalFileStore.getState().closeExternalFile();
+  };
+
+  const handleExternalFileOpened = (tiptapJson: string) => {
+    setExternalContentJson(tiptapJson);
+  };
+
+  const handleExternalFileClosed = () => {
+    setExternalContentJson(null);
+  };
+
+  const handleOpenExternalFileDialog = async () => {
+    try {
+      const selected = await open({
+        filters: [{ name: 'Markdown', extensions: ['md'] }],
+        multiple: false,
+      });
+      if (selected) {
+        const result = await openFile(selected);
+        if (result) {
+          setExternalContentJson(result.tiptap_json);
+        }
+      }
+    } catch (err) {
+      console.error('[App] 打开外部文件失败:', err);
+    }
+  };
+
   return (
     <Layout
       sidebar2Collapsed={sidebar2Collapsed}
@@ -129,11 +239,20 @@ function AppContent() {
       onSidebar2CollapseRequest={handleCollapseSidebar2}
       showTrash={showTrash}
       onToggleTrash={setShowTrash}
+      showExternalFiles={showExternalFiles}
+      onExternalFileClick={handleExternalFileClick}
+      onDocumentLibraryClick={handleDocumentLibraryClick}
+      onExternalFileOpened={handleExternalFileOpened}
+      onExternalFileClosed={handleExternalFileClosed}
     >
-      {state.view === "empty" ? (
-        <EmptyState onCreateDoc={() => { void handleCreateDoc(); }} />
+      {(state.view === "empty" || showExternalFiles) && !externalContentJson ? (
+        <EmptyState
+          onCreateDoc={() => { void handleCreateDoc(); }}
+          externalFileMode={showExternalFiles}
+          onOpenExternalFile={handleOpenExternalFileDialog}
+        />
       ) : (
-        <Editor />
+        <Editor externalContentJson={externalContentJson ?? undefined} />
       )}
       {searchOpen && (
         <Suspense fallback={null}>
