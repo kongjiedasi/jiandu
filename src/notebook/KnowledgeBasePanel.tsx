@@ -11,6 +11,8 @@ import { useExternalFileStore } from '../stores/externalFileStore';
 interface KnowledgeBasePanelProps {
   onToggleTrash?: (show: boolean) => void;
   onExternalFileClick?: () => void;
+  onDocumentLibraryClick?: () => void;
+  externalFilesActive?: boolean;
 }
 
 type MenuTarget = { kind: 'kb'; id: string; name: string };
@@ -21,7 +23,7 @@ interface ContextMenuState {
   target: MenuTarget;
 }
 
-export default function KnowledgeBasePanel({ onToggleTrash, onExternalFileClick }: KnowledgeBasePanelProps) {
+export default function KnowledgeBasePanel({ onToggleTrash, onExternalFileClick, onDocumentLibraryClick, externalFilesActive = false }: KnowledgeBasePanelProps) {
   const {
     knowledgeBases,
     activeKbId,
@@ -33,7 +35,7 @@ export default function KnowledgeBasePanel({ onToggleTrash, onExternalFileClick 
   } = useNotebookStore();
 
   const openSettings = useSettingsPanelStore((s) => s.open);
-  const hasDirtyExternal = useExternalFileStore((s) => s.isDirty);
+  const hasDirtyExternal = useExternalFileStore((s) => Object.keys(s.dirtyFiles).length > 0);
 
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
@@ -197,9 +199,11 @@ export default function KnowledgeBasePanel({ onToggleTrash, onExternalFileClick 
             'w-10 h-10 rounded-lg flex items-center justify-center cursor-pointer transition-colors',
             dropdownOpen
               ? 'bg-gray-300 text-gray-900 dark:bg-neutral-600 dark:text-neutral-100'
-              : activeKbId
-                ? 'bg-gray-200 text-gray-800 dark:bg-neutral-700 dark:text-neutral-200'
-                : 'bg-white text-gray-600 hover:bg-gray-200 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700',
+              : externalFilesActive
+                ? 'text-gray-600 hover:bg-gray-200 dark:text-neutral-300 dark:hover:bg-neutral-700'
+                : activeKbId
+                  ? 'bg-gray-200 text-gray-800 dark:bg-neutral-700 dark:text-neutral-200'
+                  : 'bg-white text-gray-600 hover:bg-gray-200 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700',
           ].join(' ')}
           title="文档库"
         >
@@ -240,6 +244,7 @@ export default function KnowledgeBasePanel({ onToggleTrash, onExternalFileClick 
                   onClick={() => {
                     setActiveKb(kb.id);
                     onToggleTrash?.(false);
+                    onDocumentLibraryClick?.();
                     setDropdownOpen(false);
                   }}
                   onContextMenu={(e) => {
@@ -270,7 +275,12 @@ export default function KnowledgeBasePanel({ onToggleTrash, onExternalFileClick 
       {/* 外部文件按钮 */}
       <button
         onClick={() => onExternalFileClick?.()}
-        className="w-10 h-10 rounded-lg flex items-center justify-center cursor-pointer text-gray-500 hover:bg-gray-200 hover:text-gray-800 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-neutral-200 transition-colors relative"
+        className={[
+          'w-10 h-10 rounded-lg flex items-center justify-center cursor-pointer transition-colors relative',
+          externalFilesActive
+            ? 'bg-gray-300 text-gray-900 dark:bg-neutral-600 dark:text-neutral-100'
+            : 'text-gray-500 hover:bg-gray-200 hover:text-gray-800 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-neutral-200',
+        ].join(' ')}
         title="外部文件"
       >
         <FolderIcon className="w-5 h-5" />

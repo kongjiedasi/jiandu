@@ -16,6 +16,8 @@ pub struct ImportReport {
     /// 格式："文件名: 错误原因"
     pub failures: Vec<String>,
     pub failures_image: Vec<ImageFailure>,
+    /// 导入是否被用户取消
+    pub cancelled: bool,
 }
 
 #[derive(serde::Serialize, Clone)]
@@ -78,8 +80,8 @@ fn collect_image_hashes(node: &Value, hashes: &mut Vec<String>) {
     }
 }
 
-/// 递归收集目录下所有 .md 文件路径
-fn collect_md_files(dir: &Path) -> Vec<PathBuf> {
+/// 递归收集目录下所有 .md 文件路径，每扫描 200 条检查一次取消标志
+fn collect_md_files(dir: &Path, cancel: &std::sync::Arc<std::sync::atomic::AtomicBool>) -> Vec<PathBuf> {
     let mut result = Vec::new();
     let rd = match std::fs::read_dir(dir) {
         Ok(rd) => rd,
@@ -88,10 +90,13 @@ fn collect_md_files(dir: &Path) -> Vec<PathBuf> {
             return result;
         }
     };
-    for entry in rd.flatten() {
+    for (i, entry) in rd.flatten().enumerate() {
+        if i % 200 == 0 && cancel.load(std::sync::atomic::Ordering::Relaxed) {
+            return result;
+        }
         let path = entry.path();
         if path.is_dir() {
-            result.extend(collect_md_files(&path));
+            result.extend(collect_md_files(&path, cancel));
         } else if path.extension().map(|e| e.eq_ignore_ascii_case("md")).unwrap_or(false) {
             result.push(path);
         }
@@ -158,15 +163,58 @@ fn pop_and_append(stack: &mut Vec<Value>) {
     }
 }
 
+/// 若栈顶是未关闭的 paragraph，flush 行内内容并弹出。
+/// pulldown-cmark 在列表/代码块等块级元素中断段落时，可能不先发出 End(Paragraph)，
+/// 导致这些块级节点被错误地嵌套在 paragraph 内部。
+///
+/// 特殊处理：若 paragraph 为空（无 content），直接丢弃而不追加到父节点。
+/// 这可避免图片块级节点前出现空段落（pulldown-cmark 为 `![alt](url)` 生成
+/// Start(Paragraph) + Start(Image) 事件序列，此处的 paragraph 实际是图片的占位容器）。
+fn close_open_paragraph(stack: &mut Vec<Value>, inline_buf: &mut Vec<Value>) {
+    let is_paragraph = stack
+        .last()
+        .map(|top| top.get("type").and_then(|t| t.as_str()) == Some("paragraph"))
+        .unwrap_or(false);
+    if !is_paragraph {
+        return;
+    }
+    // 在 flush_inline 之前检查 paragraph 是否为空（移出 borrow 冲突）
+    let has_content = stack
+        .last()
+        .and_then(|top| top.get("content"))
+        .and_then(|c| c.as_array())
+        .map(|a| !a.is_empty())
+        .unwrap_or(false);
+
+    flush_inline(stack, inline_buf);
+
+    if has_content {
+        pop_and_append(stack);
+    } else {
+        // 空段落直接丢弃（例如图片触发的 paragraph 包裹层）
+        stack.pop();
+    }
+}
+
 /// 将 pulldown-cmark 事件流转换为 Tiptap JSON (doc 节点)
+///
+/// **图片处理说明**：TipTap v3 的 Image 扩展默认 `inline: false`（块级节点），
+/// 因此图片应作为 doc 的直接子块，而非嵌套在 paragraph 内部。
+/// 导入时将 `![alt](url)` 解析为独立的块级 image 节点，alt 文本存入 `attrs.alt`。
 fn markdown_to_tiptap_json(parser: Parser<'_>) -> Value {
     let mut stack: Vec<Value> = vec![json!({"type": "doc", "content": []})];
     let mut inline_buf: Vec<Value> = Vec::new();
     let mut marks: Vec<Value> = Vec::new();
 
+    // 图片解析状态：pulldown-cmark 将 alt 文本作为 Text 事件发出，
+    // 需要跨事件捕获 src+alt，在 End(Image) 时才创建节点。
+    let mut pending_image_src: Option<String> = None;
+    let mut pending_image_alt: String = String::new();
+
     for event in parser {
         match event {
             Event::Start(Tag::Heading { level, .. }) => {
+                close_open_paragraph(&mut stack, &mut inline_buf);
                 let lvl = heading_level_to_u8(level);
                 stack.push(json!({
                     "type": "heading",
@@ -175,9 +223,13 @@ fn markdown_to_tiptap_json(parser: Parser<'_>) -> Value {
                 }));
             }
             Event::Start(Tag::Paragraph) => {
+                // 如果正在解析图片的 alt 文本，说明图片是行内图片（不应出现但做防御）
+                // 正常情况下 pulldown-cmark 的 `![alt](url)` 不会先发 Start(Paragraph)
+                // 但某些 Markdown 变体可能不同
                 stack.push(json!({"type": "paragraph", "content": []}));
             }
             Event::Start(Tag::List(ordered)) => {
+                close_open_paragraph(&mut stack, &mut inline_buf);
                 let list_type = if ordered.is_some() { "orderedList" } else { "bulletList" };
                 stack.push(json!({"type": list_type, "content": []}));
             }
@@ -186,6 +238,7 @@ fn markdown_to_tiptap_json(parser: Parser<'_>) -> Value {
                 stack.push(json!({"type": "paragraph", "content": []}));
             }
             Event::Start(Tag::CodeBlock(kind)) => {
+                close_open_paragraph(&mut stack, &mut inline_buf);
                 let lang = match &kind {
                     pulldown_cmark::CodeBlockKind::Fenced(lang) => lang.as_ref().to_string(),
                     pulldown_cmark::CodeBlockKind::Indented => String::new(),
@@ -197,9 +250,11 @@ fn markdown_to_tiptap_json(parser: Parser<'_>) -> Value {
                 }));
             }
             Event::Start(Tag::BlockQuote(_)) => {
+                close_open_paragraph(&mut stack, &mut inline_buf);
                 stack.push(json!({"type": "blockquote", "content": []}));
             }
             Event::Start(Tag::Table(_)) => {
+                close_open_paragraph(&mut stack, &mut inline_buf);
                 stack.push(json!({"type": "table", "content": []}));
             }
             Event::Start(Tag::TableHead) => {
@@ -262,26 +317,49 @@ fn markdown_to_tiptap_json(parser: Parser<'_>) -> Value {
                 inline_buf.push(node);
             }
 
+            // 图片开始：关闭当前段落，记录 src 并准备捕获 alt 文本
             Event::Start(Tag::Image { dest_url, .. }) => {
-                let node = json!({
-                    "type": "image",
-                    "attrs": { "src": dest_url.as_ref() }
-                });
-                inline_buf.push(node);
+                close_open_paragraph(&mut stack, &mut inline_buf);
+                pending_image_src = Some(dest_url.as_ref().to_string());
+                pending_image_alt.clear();
             }
-            Event::End(TagEnd::Image) => {}
+            // 图片结束：创建块级 image 节点，追加到父节点
+            Event::End(TagEnd::Image) => {
+                if let Some(src) = pending_image_src.take() {
+                    let alt = std::mem::take(&mut pending_image_alt);
+                    let mut attrs = json!({ "src": src });
+                    if !alt.is_empty() {
+                        attrs["alt"] = json!(alt);
+                    }
+                    let node = json!({
+                        "type": "image",
+                        "attrs": attrs
+                    });
+                    // 作为块级节点，直接追加到栈顶（doc 或 blockquote 等容器）的 content 中
+                    if let Some(parent) = stack.last_mut() {
+                        if let Some(content) = parent.get_mut("content").and_then(|c| c.as_array_mut()) {
+                            content.push(node);
+                        }
+                    }
+                }
+            }
 
             Event::Text(text) => {
-                let node = if marks.is_empty() {
-                    json!({"type": "text", "text": text.as_ref()})
+                // 图片 alt 文本不进入段落，存入 image 的 alt 属性
+                if pending_image_src.is_some() {
+                    pending_image_alt.push_str(text.as_ref());
                 } else {
-                    json!({
-                        "type": "text",
-                        "text": text.as_ref(),
-                        "marks": marks.clone()
-                    })
-                };
-                inline_buf.push(node);
+                    let node = if marks.is_empty() {
+                        json!({"type": "text", "text": text.as_ref()})
+                    } else {
+                        json!({
+                            "type": "text",
+                            "text": text.as_ref(),
+                            "marks": marks.clone()
+                        })
+                    };
+                    inline_buf.push(node);
+                }
             }
             Event::SoftBreak => {
                 inline_buf.push(json!({"type": "text", "text": " "}));
@@ -614,7 +692,16 @@ pub async fn import_markdown_folder(
     window: &tauri::WebviewWindow,
     cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
 ) -> Result<ImportReport, String> {
-    let files = collect_md_files(folder_path);
+    let files = collect_md_files(folder_path, &cancel);
+    if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+        return Ok(ImportReport {
+            success_count: 0,
+            skip_count: 0,
+            failures: vec![],
+            failures_image: vec![],
+            cancelled: true,
+        });
+    }
     let _ = window.emit("import-progress", ImportProgress::Scanning { total: files.len() });
 
     let client = match crate::services::external_image::build_client() {
@@ -633,11 +720,17 @@ pub async fn import_markdown_folder(
         skip_count: 0,
         failures: Vec::new(),
         failures_image: Vec::new(),
+        cancelled: false,
     };
+
+    // 追踪本批次已成功导入的文档 ID，用于取消时回滚
+    let mut imported_doc_ids: Vec<String> = Vec::new();
+    let mut was_cancelled = false;
 
     for (doc_index, file_path) in files.iter().enumerate() {
         if cancel.load(std::sync::atomic::Ordering::Relaxed) {
             tracing::info!("导入已取消,跳出文档循环");
+            was_cancelled = true;
             break;
         }
 
@@ -666,6 +759,12 @@ pub async fn import_markdown_folder(
             },
         );
 
+        // 图像处理前再检查一次取消标志（大文件下载耗时，中途取消应快速响应）
+        if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+            tracing::info!("导入已取消,跳出文档循环(图片处理前)");
+            was_cancelled = true;
+            break;
+        }
         let mut tiptap = markdown_to_tiptap(&md_content);
         let md_dir = file_path.parent().unwrap_or(folder_path);
         let img_total = count_external_images(&tiptap);
@@ -742,6 +841,7 @@ pub async fn import_markdown_folder(
             }
         }
 
+        imported_doc_ids.push(doc.id.clone());
         tracing::info!(
             file = %file_path.display(),
             doc_id = %doc.id,
@@ -749,6 +849,35 @@ pub async fn import_markdown_folder(
             "Markdown 文件导入成功"
         );
         report.success_count += 1;
+    }
+
+    // 导入被取消：回滚本批次已导入的文档及其附件关联
+    if was_cancelled && !imported_doc_ids.is_empty() {
+        tracing::info!(count = imported_doc_ids.len(), "导入取消，开始回滚已导入的文档");
+        for doc_id in &imported_doc_ids {
+            // 先解除文档-附件关联
+            if let Err(e) = sqlx::query(
+                "DELETE FROM document_attachments WHERE document_id = ?",
+            )
+            .bind(doc_id)
+            .execute(pool)
+            .await
+            {
+                tracing::warn!(doc_id = %doc_id, error = %e, "回滚：删除附件关联失败");
+            }
+            // 删除文档本身
+            if let Err(e) = sqlx::query("DELETE FROM documents WHERE id = ?")
+                .bind(doc_id)
+                .execute(pool)
+                .await
+            {
+                tracing::warn!(doc_id = %doc_id, error = %e, "回滚：删除文档失败");
+            }
+        }
+        // 触发孤儿附件清理，删除本批次下载的图片
+        tracing::info!(count = imported_doc_ids.len(), "回滚完成，已删除导入的文档");
+        report.cancelled = true;
+        report.success_count = 0;
     }
 
     let _ = window.emit("import-progress", ImportProgress::Done { report: report.clone() });
@@ -856,6 +985,71 @@ mod tests {
         let val = markdown_to_tiptap(md);
         let content = val["content"].as_array().unwrap();
         assert!(content.is_empty());
+    }
+
+    /// 段落紧跟列表（无空行分隔）时，列表应是段落的兄弟节点，而非被嵌套在段落内。
+    /// 这是 pulldown-cmark 不发出 End(Paragraph) 直接进入 Start(List) 的边界情况。
+    #[test]
+    fn test_markdown_to_tiptap_paragraph_then_list_no_blank_line() {
+        let md = "**异常提示**：\n- 项目1\n- 项目2";
+        let val = markdown_to_tiptap(md);
+        let content = val["content"].as_array().unwrap();
+        // 应该有两个顶层节点：paragraph 和 bulletList
+        assert_eq!(content.len(), 2, "段落和列表应为兄弟节点，而非嵌套");
+        assert_eq!(content[0]["type"], "paragraph");
+        assert_eq!(content[1]["type"], "bulletList");
+        // 确保列表 items 正常
+        let items = content[1]["content"].as_array().unwrap();
+        assert_eq!(items.len(), 2);
+    }
+
+    /// 段落紧跟代码块（无空行分隔）
+    #[test]
+    fn test_markdown_to_tiptap_paragraph_then_codeblock_no_blank_line() {
+        let md = "说明如下：\n```rust\nlet x = 1;\n```";
+        let val = markdown_to_tiptap(md);
+        let content = val["content"].as_array().unwrap();
+        assert_eq!(content.len(), 2, "段落和代码块应为兄弟节点");
+        assert_eq!(content[0]["type"], "paragraph");
+        assert_eq!(content[1]["type"], "codeBlock");
+    }
+
+    /// 图片应作为 doc 的直接子块节点，而非嵌套在 paragraph 内部。
+    /// TipTap v3 Image 扩展默认 inline: false，块级节点必须在 doc 级别。
+    #[test]
+    fn test_markdown_to_tiptap_image_as_block() {
+        let md = "![screenshot](images/pic.png)";
+        let val = markdown_to_tiptap(md);
+        let content = val["content"].as_array().unwrap();
+        assert_eq!(content.len(), 1, "应该只有一个顶层块节点");
+        assert_eq!(content[0]["type"], "image", "图片应是块级节点，而非 paragraph");
+        assert_eq!(content[0]["attrs"]["src"], "images/pic.png");
+        assert_eq!(content[0]["attrs"]["alt"], "screenshot", "alt 文本应存入 attrs.alt");
+    }
+
+    /// 图片 alt 文本不应进入任何段落的 content 中
+    #[test]
+    fn test_markdown_to_tiptap_image_alt_not_in_paragraph() {
+        let md = "![alt text](url)";
+        let val = markdown_to_tiptap(md);
+        let content = val["content"].as_array().unwrap();
+        // 确保只有一个 image 节点，没有多余的 paragraph
+        let image_nodes: Vec<_> = content.iter().filter(|n| n["type"] == "image").collect();
+        assert_eq!(image_nodes.len(), 1);
+        // alt 应该在 image 的 attrs 中
+        assert_eq!(image_nodes[0]["attrs"]["alt"], "alt text");
+    }
+
+    /// 图片前后有文字时，图片应是独立的块节点
+    #[test]
+    fn test_markdown_to_tiptap_image_between_text() {
+        let md = "before\n\n![img](pic.png)\n\nafter";
+        let val = markdown_to_tiptap(md);
+        let content = val["content"].as_array().unwrap();
+        assert_eq!(content.len(), 3, "应该有 3 个顶层节点: paragraph, image, paragraph");
+        assert_eq!(content[0]["type"], "paragraph");
+        assert_eq!(content[1]["type"], "image");
+        assert_eq!(content[2]["type"], "paragraph");
     }
 
     #[test]

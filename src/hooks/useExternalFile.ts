@@ -18,13 +18,25 @@ export function useExternalFile() {
     removeRecentFile,
   } = useExternalFileStore();
 
-  /** 打开一个 .md 文件，返回解析后的 Tiptap JSON */
+  /** 打开一个 .md 文件，返回解析后的 Tiptap JSON（优先使用缓存） */
   const openFile = useCallback(
     async (filePath: string): Promise<OpenMarkdownResult | null> => {
       try {
-        const result = await invoke<OpenMarkdownResult>('cmd_open_markdown_file', {
-          path: filePath,
-        });
+        const store = useExternalFileStore.getState();
+        const cached = store.dirtyFiles[filePath];
+
+        let result: OpenMarkdownResult;
+        if (cached) {
+          // 有未保存缓存，直接用缓存内容
+          const filename = filePath.split(/[/\\]/).pop() ?? '';
+          result = { tiptap_json: cached, title: filename.replace(/\.md$/, '') };
+        } else {
+          result = await invoke<OpenMarkdownResult>('cmd_open_markdown_file', { path: filePath });
+          // 从磁盘全新读取，确保该路径的脏记录和基线都被清掉，
+          // 以磁盘内容为唯一基准，openExternalFile 会据此设置 isDirty: false
+          useExternalFileStore.getState().clearDirtyFile(filePath);
+        }
+
         openExternalFile(filePath, result.title);
         return result;
       } catch (err) {
@@ -50,7 +62,9 @@ export function useExternalFile() {
           path: currentExternalPath,
           tiptapJson,
         });
-        setDirty(false);
+        const store = useExternalFileStore.getState();
+        store.setOriginalContent(currentExternalPath, tiptapJson);
+        store.clearDirtyFile(currentExternalPath);
         pushToast({ type: 'success', title: '已保存', message: currentExternalPath });
         return true;
       } catch (err) {
@@ -58,7 +72,7 @@ export function useExternalFile() {
         return false;
       }
     },
-    [currentExternalPath, setDirty]
+    [currentExternalPath]
   );
 
   /** 关闭当前外部文件 */

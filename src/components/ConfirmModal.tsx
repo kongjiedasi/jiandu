@@ -4,6 +4,8 @@ interface ConfirmModalProps {
   message: string;
   confirmText?: string;
   cancelText?: string;
+  secondaryText?: string;
+  onSecondary?: () => void;
   danger?: boolean;
   alert?: boolean;
   onConfirm: () => void;
@@ -16,6 +18,8 @@ export default function ConfirmModal({
   message,
   confirmText = '确认',
   cancelText = '取消',
+  secondaryText,
+  onSecondary,
   danger = false,
   alert = false,
   onConfirm,
@@ -41,6 +45,14 @@ export default function ConfirmModal({
               className="rounded px-4 py-1.5 text-sm text-gray-600 dark:text-neutral-300 hover:bg-gray-100 dark:hover:bg-neutral-700 transition-colors"
             >
               {cancelText}
+            </button>
+          )}
+          {secondaryText && onSecondary && (
+            <button
+              onClick={onSecondary}
+              className="rounded px-4 py-1.5 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20 transition-colors"
+            >
+              {secondaryText}
             </button>
           )}
           <button

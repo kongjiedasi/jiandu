@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { Editor } from "@tiptap/core";
+import { NodeSelection } from "@tiptap/pm/state";
 import { invoke } from "@tauri-apps/api/core";
 import { openPath } from "@tauri-apps/plugin-opener";
 import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
@@ -29,6 +30,13 @@ function getSelectedText(editor: Editor): string {
   const { from, to, empty } = editor.state.selection;
   if (empty) return "";
   return editor.state.doc.textBetween(from, to);
+}
+
+/** 判断当前选区是否为单张图片的 NodeSelection */
+function isImageSelection(editor: Editor): boolean {
+  const sel = editor.state.selection;
+  if (!(sel instanceof NodeSelection)) return false;
+  return sel.node?.type?.name === "image";
 }
 
 export default function EditorContextMenu({
@@ -70,10 +78,30 @@ export default function EditorContextMenu({
     {
       label: "剪切",
       action: async () => {
-        const text = getSelectedText(editor);
-        if (text) {
-          await writeText(text);
-          editor.chain().focus().deleteSelection().run();
+        if (isImageSelection(editor)) {
+          // 图片节点：先聚焦编辑器，再用 execCommand('cut') 触发 ProseMirror 原生剪切
+          // execCommand 会将图片序列化为 HTML 放入剪贴板，然后删除节点
+          editor.commands.focus();
+          const ok = document.execCommand("cut");
+          if (!ok) {
+            // 降级：复制图片路径到剪贴板，然后手动删除
+            const node = (editor.state.selection as NodeSelection).node;
+            const hash = node.attrs.hash as string | undefined;
+            const filename = node.attrs.filename as string | undefined;
+            if (hash && filename) {
+              try {
+                const path = await invoke<string>("cmd_get_attachment_path", { hash, filename });
+                await writeText(path);
+              } catch { /* 忽略 */ }
+            }
+            editor.chain().focus().deleteSelection().run();
+          }
+        } else {
+          const text = getSelectedText(editor);
+          if (text) {
+            await writeText(text);
+            editor.chain().focus().deleteSelection().run();
+          }
         }
       },
       disabled: !hasSelection,
@@ -81,9 +109,27 @@ export default function EditorContextMenu({
     {
       label: "复制",
       action: async () => {
-        const text = getSelectedText(editor);
-        if (text) {
-          await writeText(text);
+        if (isImageSelection(editor)) {
+          // 图片节点：先聚焦编辑器，再用 execCommand('copy') 触发 ProseMirror 原生复制
+          editor.commands.focus();
+          const ok = document.execCommand("copy");
+          if (!ok) {
+            // 降级：复制图片文件路径到剪贴板
+            const node = (editor.state.selection as NodeSelection).node;
+            const hash = node.attrs.hash as string | undefined;
+            const filename = node.attrs.filename as string | undefined;
+            if (hash && filename) {
+              try {
+                const path = await invoke<string>("cmd_get_attachment_path", { hash, filename });
+                await writeText(path);
+              } catch { /* 忽略 */ }
+            }
+          }
+        } else {
+          const text = getSelectedText(editor);
+          if (text) {
+            await writeText(text);
+          }
         }
       },
       disabled: !hasSelection,

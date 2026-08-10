@@ -20,10 +20,12 @@ interface DocumentListPanelProps {
   collapsed?: boolean;
   onCollapseRequest?: () => void;
   showTrash?: boolean;
+  externalFilesOnly?: boolean;
   onExternalFileOpened?: (tiptapJson: string) => void;
+  onExternalFileClosed?: () => void;
 }
 
-type DocMenuTarget = { kind: 'doc'; doc: DocumentSummary } | { kind: 'blank' };
+type DocMenuTarget = { kind: 'doc'; doc: DocumentSummary } | { kind: 'external'; path: string } | { kind: 'blank' };
 
 interface ContextMenuState {
   x: number;
@@ -31,7 +33,7 @@ interface ContextMenuState {
   target: DocMenuTarget;
 }
 
-export default function DocumentListPanel({ collapsed = false, onExternalFileOpened }: DocumentListPanelProps) {
+export default function DocumentListPanel({ collapsed = false, externalFilesOnly = false, onExternalFileOpened, onExternalFileClosed }: DocumentListPanelProps) {
   const { knowledgeBases, activeKbId } = useNotebookStore();
   const {
     documents,
@@ -46,7 +48,7 @@ export default function DocumentListPanel({ collapsed = false, onExternalFileOpe
   } = useDocumentStore();
 
   const { openFile } = useExternalFile();
-  const { recentFiles, currentExternalPath, isDirty, removeRecentFile } = useExternalFileStore();
+  const { recentFiles, currentExternalPath, dirtyFiles, removeRecentFile } = useExternalFileStore();
 
   const [plusMenuOpen, setPlusMenuOpen] = useState(false);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
@@ -59,9 +61,72 @@ export default function DocumentListPanel({ collapsed = false, onExternalFileOpe
   const [importConfirmOpen, setImportConfirmOpen] = useState(false);
   const [pendingImportFolder, setPendingImportFolder] = useState<string | null>(null);
   const [importProgress, setImportProgress] = useState<ImportProgress | null>(null);
+  const [externalRemoveConfirm, setExternalRemoveConfirm] = useState<{ path: string; isDirty: boolean } | null>(null);
+  const externalRemovePathRef = useRef<string | null>(null);
   const [importing, setImporting] = useState(false);
+  // 批量多选
+  const [selectedDocIds, setSelectedDocIds] = useState<Set<string>>(new Set());
+  const [selectedExtPaths, setSelectedExtPaths] = useState<Set<string>>(new Set());
+  const lastClickedIndexRef = useRef<number | null>(null);
   const editingInputRef = useRef<HTMLInputElement>(null);
   const plusButtonRef = useRef<HTMLButtonElement>(null);
+
+  // 多选辅助
+  const clearDocSelection = useCallback(() => setSelectedDocIds(new Set()), []);
+  const clearExtSelection = useCallback(() => setSelectedExtPaths(new Set()), []);
+  const toggleDocSelection = useCallback((id: string) => {
+    setSelectedDocIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  }, []);
+  const toggleExtSelection = useCallback((path: string) => {
+    setSelectedExtPaths((prev) => {
+      const next = new Set(prev);
+      if (next.has(path)) next.delete(path); else next.add(path);
+      return next;
+    });
+  }, []);
+
+  const handleDocClick = useCallback((e: React.MouseEvent, doc: DocumentSummary, index: number) => {
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      toggleDocSelection(doc.id);
+      lastClickedIndexRef.current = index;
+      return;
+    }
+    if (e.shiftKey && lastClickedIndexRef.current != null) {
+      e.preventDefault();
+      const start = Math.min(lastClickedIndexRef.current, index);
+      const end = Math.max(lastClickedIndexRef.current, index);
+      const ids = documents.slice(start, end + 1).map(d => d.id);
+      setSelectedDocIds(new Set(ids));
+      return;
+    }
+    clearDocSelection();
+    lastClickedIndexRef.current = index;
+    void openDocument(doc.id);
+  }, [toggleDocSelection, clearDocSelection, openDocument, documents]);
+
+  const handleExtClick = useCallback((e: React.MouseEvent, path: string, index: number) => {
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      toggleExtSelection(path);
+      lastClickedIndexRef.current = index;
+      return;
+    }
+    if (e.shiftKey && lastClickedIndexRef.current != null) {
+      e.preventDefault();
+      const start = Math.min(lastClickedIndexRef.current, index);
+      const end = Math.max(lastClickedIndexRef.current, index);
+      const paths = recentFiles.slice(start, end + 1).map(f => f.path);
+      setSelectedExtPaths(new Set(paths));
+      return;
+    }
+    clearExtSelection();
+    lastClickedIndexRef.current = index;
+  }, [toggleExtSelection, clearExtSelection, recentFiles]);
 
   const currentKb = knowledgeBases.find((kb) => kb.id === activeKbId) ?? null;
 
@@ -111,6 +176,45 @@ export default function DocumentListPanel({ collapsed = false, onExternalFileOpe
       editingInputRef.current.select();
     }
   }, [editingId]);
+
+  const doRemoveExternalFile = useCallback((path: string) => {
+    // 记录移除前列表，用于确定顺延文件
+    const filesBefore = useExternalFileStore.getState().recentFiles;
+    const removedIdx = filesBefore.findIndex((f) => f.path === path);
+
+    removeRecentFile(path);
+
+    // 如果移除的是当前正在查看的文件，自动打开上一个文件
+    if (currentExternalPath === path) {
+      const remaining = filesBefore.filter((f) => f.path !== path);
+      // 优先选中上方文件，若没有则选下方（即新列表同位置）
+      const nextIdx = removedIdx > 0 ? removedIdx - 1 : 0;
+      const nextFile = remaining[nextIdx];
+      if (nextFile) {
+        openFile(nextFile.path).then((result) => {
+          if (result) onExternalFileOpened?.(result.tiptap_json);
+        });
+      } else {
+        onExternalFileClosed?.();
+      }
+    }
+  }, [removeRecentFile, currentExternalPath, onExternalFileClosed, openFile, onExternalFileOpened]);
+
+  const doRemoveExternalFileRef = useRef(doRemoveExternalFile);
+  doRemoveExternalFileRef.current = doRemoveExternalFile;
+
+  // 监听 Editor 保存完成事件（脏外部文件移除时触发保存）
+  useEffect(() => {
+    const handler = () => {
+      const pending = externalRemovePathRef.current;
+      if (pending) {
+        externalRemovePathRef.current = null;
+        doRemoveExternalFileRef.current(pending);
+      }
+    };
+    window.addEventListener('save-external-complete', handler);
+    return () => window.removeEventListener('save-external-complete', handler);
+  }, []);
 
   const handleContextMenu = useCallback(
     (e: React.MouseEvent, target: DocMenuTarget) => {
@@ -276,6 +380,29 @@ export default function DocumentListPanel({ collapsed = false, onExternalFileOpe
     setConfirmDoc(null);
   }, [confirmDoc, deleteDocument]);
 
+  // 批量删除选中的文档
+  const [batchDeleteOpen, setBatchDeleteOpen] = useState(false);
+  const batchDeleteDocs = useCallback(async () => {
+    if (selectedDocIds.size === 0) return;
+    setBatchDeleteOpen(false);
+    const ids = [...selectedDocIds];
+    for (const id of ids) {
+      try { await deleteDocument(id); } catch { /* 继续删下一个 */ }
+    }
+    clearDocSelection();
+  }, [selectedDocIds, deleteDocument, clearDocSelection]);
+
+  // 批量移除选中的外部文件
+  const batchRemoveExternals = useCallback(() => {
+    if (selectedExtPaths.size === 0) return;
+    for (const path of selectedExtPaths) {
+      // 脏外部文件跳过（需要单独确认保存）
+      if (dirtyFiles[path]) continue;
+      doRemoveExternalFile(path);
+    }
+    clearExtSelection();
+  }, [selectedExtPaths, dirtyFiles, doRemoveExternalFile, clearExtSelection]);
+
   const handleMenuAction = useCallback(
     async (action: string) => {
       if (!contextMenu) return;
@@ -294,10 +421,26 @@ export default function DocumentListPanel({ collapsed = false, onExternalFileOpe
           }
         } else if (action === 'export-md') {
           await exportDocumentInteractive(target.doc.id, target.doc.title || '无标题');
+        } else if (action === 'batch-delete-docs') {
+          setBatchDeleteOpen(true);
+        }
+      } else if (target.kind === 'external') {
+        if (action === 'open-location') {
+          try { await invoke('cmd_reveal_file', { path: target.path }); } catch { /* ignore */ }
+        } else if (action === 'remove') {
+          const isCurrentAndDirty = currentExternalPath === target.path && !!dirtyFiles[target.path];
+          if (isCurrentAndDirty) {
+            // 脏文件：弹确认框
+            setExternalRemoveConfirm({ path: target.path, isDirty: true });
+          } else {
+            doRemoveExternalFile(target.path);
+          }
+        } else if (action === 'batch-remove-externals') {
+          batchRemoveExternals();
         }
       }
     },
-    [contextMenu, startEditing, handleDelete, toggleStar]
+    [contextMenu, startEditing, handleDelete, toggleStar, removeRecentFile, currentExternalPath, dirtyFiles, selectedDocIds, selectedExtPaths, batchRemoveExternals]
   );
 
   const handleToggleStar = useCallback(
@@ -315,7 +458,138 @@ export default function DocumentListPanel({ collapsed = false, onExternalFileOpe
   if (collapsed) {
     return (
       <div className="flex h-full flex-col items-center py-3 gap-3 select-none">
-        <span className="text-xs text-gray-400 dark:text-neutral-500 rotate-90 whitespace-nowrap mt-2">文档</span>
+        <span className="text-xs text-gray-400 dark:text-neutral-500 rotate-90 whitespace-nowrap mt-2">
+          {externalFilesOnly ? '外部文件' : '文档'}
+        </span>
+      </div>
+    );
+  }
+
+  // 外部文件独立视图：仅显示外部文件列表，无文档库/收藏/文档列表
+  if (externalFilesOnly) {
+    return (
+      <div className="flex h-full flex-col select-none bg-gray-50 dark:bg-neutral-950">
+        {/* 顶部标题：选中时变为操作栏 */}
+        <div className="flex items-center justify-between px-3 py-2 border-b border-gray-200 dark:border-neutral-700 shrink-0 bg-gray-50 dark:bg-neutral-950 min-h-[41px]">
+          {selectedExtPaths.size > 0 ? (
+            <>
+              <span className="text-sm text-gray-600 dark:text-neutral-400">已选 {selectedExtPaths.size} 项</span>
+              <div className="flex items-center gap-2 text-sm">
+                <button
+                  className="text-red-600 dark:text-red-400 font-medium hover:underline"
+                  onClick={batchRemoveExternals}
+                >
+                  删除
+                </button>
+                <button
+                  className="text-gray-500 hover:text-gray-700 dark:text-neutral-400 dark:hover:text-neutral-200"
+                  onClick={clearExtSelection}
+                >
+                  取消
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <span className="font-semibold text-gray-700 dark:text-neutral-200 text-sm truncate flex items-center gap-1.5">
+                <FolderIcon className="w-4 h-4 shrink-0" />
+                外部文件
+              </span>
+              <button
+                onClick={handleOpenMarkdownFile}
+                className="w-6 h-6 flex items-center justify-center rounded text-gray-500 hover:bg-gray-100 hover:text-gray-800 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-200 transition-colors text-lg leading-none"
+                title="打开 Markdown 文件"
+              >
+                +
+              </button>
+            </>
+          )}
+        </div>
+
+        {/* 外部文件列表（占满剩余空间） */}
+        <div className="flex-1 overflow-y-auto py-1">
+          {recentFiles.length === 0 ? (
+            <div className="px-3 py-4 text-xs text-gray-400 dark:text-neutral-500 text-center">
+              暂无外部文件，点击 + 打开
+            </div>
+          ) : (
+            recentFiles.map((file, idx) => (
+              <button
+                key={file.path}
+                className={[
+                  'w-full text-left px-3 py-1.5 text-sm transition-colors flex items-center gap-1.5',
+                  currentExternalPath === file.path
+                    ? 'bg-gray-300 text-gray-900 dark:bg-neutral-600 dark:text-neutral-100'
+                    : 'text-gray-700 hover:bg-gray-100 dark:text-neutral-200 dark:hover:bg-neutral-700',
+                  selectedExtPaths.has(file.path) && currentExternalPath !== file.path ? 'bg-gray-200 dark:bg-neutral-700 ring-1 ring-gray-400 dark:ring-neutral-500' : '',
+                  selectedExtPaths.has(file.path) && currentExternalPath === file.path ? 'ring-1 ring-blue-400' : '',
+                ].join(' ')}
+                onClick={(e) => {
+                  handleExtClick(e, file.path, idx);
+                  if (!e.ctrlKey && !e.metaKey && !e.shiftKey) {
+                    void openFile(file.path).then((result) => {
+                      if (result) onExternalFileOpened?.(result.tiptap_json);
+                    });
+                  }
+                }}
+                onContextMenu={(e) => handleContextMenu(e, { kind: 'external', path: file.path })}
+                title={file.path}
+              >
+                <DocumentIcon className="w-4 h-4 text-blue-400 shrink-0" />
+                <span className="truncate flex-1">{file.title}.md</span>
+                {dirtyFiles[file.path] && (
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                )}
+                <span className="text-[10px] text-gray-400 truncate max-w-[100px] shrink-0">
+                  {file.path.split(/[/\\]/).slice(-2, -1)[0] ?? ''}
+                </span>
+              </button>
+            ))
+          )}
+        </div>
+
+        {/* 右键菜单 */}
+        {contextMenu && (
+          <ContextMenu
+            x={contextMenu.x}
+            y={contextMenu.y}
+            target={contextMenu.target}
+            onAction={handleMenuAction}
+            selectedDocIds={selectedDocIds}
+            selectedExtPaths={selectedExtPaths}
+          />
+        )}
+
+        {/* 外部文件移除确认 */}
+        <ConfirmModal
+          isOpen={!!externalRemoveConfirm}
+          title="移除外部文件"
+          message={
+            externalRemoveConfirm?.isDirty
+              ? `「${externalRemoveConfirm.path.split(/[/\\]/).pop() ?? ''}」有未保存的修改，是否保存后移除？`
+              : `确认将「${externalRemoveConfirm?.path.split(/[/\\]/).pop() ?? ''}」从列表中移除？`
+          }
+          confirmText={externalRemoveConfirm?.isDirty ? '保存并移除' : '确认移除'}
+          cancelText="取消"
+          secondaryText={externalRemoveConfirm?.isDirty ? '不保存' : undefined}
+          onSecondary={externalRemoveConfirm?.isDirty ? () => {
+            const path = externalRemoveConfirm!.path;
+            setExternalRemoveConfirm(null);
+            doRemoveExternalFile(path);
+          } : undefined}
+          danger={!externalRemoveConfirm?.isDirty}
+          onConfirm={() => {
+            const info = externalRemoveConfirm!;
+            setExternalRemoveConfirm(null);
+            if (info.isDirty) {
+              externalRemovePathRef.current = info.path;
+              window.dispatchEvent(new CustomEvent('save-external-file'));
+            } else {
+              doRemoveExternalFile(info.path);
+            }
+          }}
+          onCancel={() => setExternalRemoveConfirm(null)}
+        />
       </div>
     );
   }
@@ -325,51 +599,67 @@ export default function DocumentListPanel({ collapsed = false, onExternalFileOpe
       className="flex h-full flex-col select-none bg-gray-50 dark:bg-neutral-950"
       onContextMenu={(e) => handleContextMenu(e, { kind: 'blank' })}
     >
-      {/* 顶部标题 + 新建按钮 */}
-      <div className="flex items-center justify-between px-3 py-2 border-b border-gray-200 dark:border-neutral-700 shrink-0 bg-gray-50 dark:bg-neutral-950">
-        <span className="font-semibold text-gray-700 dark:text-neutral-200 text-sm truncate">
-          {currentKb?.name ?? '文档库'}
-        </span>
-        <div className="flex items-center gap-1">
-          <div className="relative">
-          <button
-            ref={plusButtonRef}
-            onClick={() => setPlusMenuOpen((v) => !v)}
-            className="w-6 h-6 flex items-center justify-center rounded text-gray-500 hover:bg-gray-100 hover:text-gray-800 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-200 transition-colors text-lg leading-none"
-            title="新建"
-          >
-            +
-          </button>
-          {plusMenuOpen && (
-            <>
-              <div
-                className="fixed inset-0 z-40"
-                onClick={() => setPlusMenuOpen(false)}
-              />
-              <div className="absolute right-0 top-full mt-1 z-50 bg-white dark:bg-neutral-800 border border-gray-200 dark:border-neutral-700 rounded-md shadow-lg py-1 min-w-[140px]">
-                <button
-                  className="w-full text-left px-3 py-1.5 text-sm text-gray-700 dark:text-neutral-200 hover:bg-gray-100 dark:hover:bg-neutral-700"
-                  onClick={handleCreateDocument}
-                >
-                  新建文档
-                </button>
-                <button
-                  className="w-full text-left px-3 py-1.5 text-sm text-gray-700 dark:text-neutral-200 hover:bg-gray-100 dark:hover:bg-neutral-700"
-                  onClick={handleImportMarkdown}
-                >
-                  导入 Markdown
-                </button>
-                <button
-                  className="w-full text-left px-3 py-1.5 text-sm text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-900/20 font-medium transition-colors"
-                  onClick={handleOpenMarkdownFile}
-                >
-                  打开 Markdown 文件
-                </button>
-              </div>
-            </>
-          )}
-        </div>
-        </div>
+      {/* 顶部标题：选中时变为操作栏 */}
+      <div className="flex items-center justify-between px-3 py-2 border-b border-gray-200 dark:border-neutral-700 shrink-0 bg-gray-50 dark:bg-neutral-950 min-h-[41px]">
+        {selectedDocIds.size > 0 ? (
+          <>
+            <span className="text-sm text-gray-600 dark:text-neutral-400">已选 {selectedDocIds.size} 项</span>
+            <div className="flex items-center gap-2 text-sm">
+              <button
+                className="text-red-600 dark:text-red-400 font-medium hover:underline"
+                onClick={() => setBatchDeleteOpen(true)}
+              >
+                删除
+              </button>
+              <button
+                className="text-gray-500 hover:text-gray-700 dark:text-neutral-400 dark:hover:text-neutral-200"
+                onClick={clearDocSelection}
+              >
+                取消
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <span className="font-semibold text-gray-700 dark:text-neutral-200 text-sm truncate">
+              {currentKb?.name ?? '文档库'}
+            </span>
+            <div className="flex items-center gap-1">
+              <div className="relative">
+              <button
+                ref={plusButtonRef}
+                onClick={() => setPlusMenuOpen((v) => !v)}
+                className="w-6 h-6 flex items-center justify-center rounded text-gray-500 hover:bg-gray-100 hover:text-gray-800 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-200 transition-colors text-lg leading-none"
+                title="新建"
+              >
+                +
+              </button>
+              {plusMenuOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-40"
+                    onClick={() => setPlusMenuOpen(false)}
+                  />
+                  <div className="absolute right-0 top-full mt-1 z-50 bg-white dark:bg-neutral-800 border border-gray-200 dark:border-neutral-700 rounded-md shadow-lg py-1 min-w-[140px]">
+                    <button
+                      className="w-full text-left px-3 py-1.5 text-sm text-gray-700 dark:text-neutral-200 hover:bg-gray-100 dark:hover:bg-neutral-700"
+                      onClick={handleCreateDocument}
+                    >
+                      新建文档
+                    </button>
+                    <button
+                      className="w-full text-left px-3 py-1.5 text-sm text-gray-700 dark:text-neutral-200 hover:bg-gray-100 dark:hover:bg-neutral-700"
+                      onClick={handleImportMarkdown}
+                    >
+                      导入 Markdown
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+            </div>
+          </>
+        )}
       </div>
 
       {/* 收藏区（顶部快速访问） */}
@@ -387,18 +677,21 @@ export default function DocumentListPanel({ collapsed = false, onExternalFileOpe
             暂无文档，点击 + 新建
           </div>
         )}
-        {documents.map((doc) => {
+        {documents.map((doc, idx) => {
           const isActive = activeDocument?.id === doc.id;
           const isEditing = editingId === doc.id;
           const isStarred = doc.is_starred !== 0;
+          const isSelected = selectedDocIds.has(doc.id);
           return (
             <div
               key={doc.id}
               className={[
                 'group flex items-center px-3 py-1.5 mx-2 rounded cursor-pointer gap-2',
                 isActive ? 'bg-gray-300 text-gray-900 dark:bg-neutral-600 dark:text-neutral-100' : 'text-gray-700 hover:bg-gray-200 dark:text-neutral-300 dark:hover:bg-neutral-800',
+                isSelected && !isActive ? 'bg-gray-200 dark:bg-neutral-700 ring-1 ring-gray-400 dark:ring-neutral-500' : '',
+                isSelected && isActive ? 'ring-1 ring-gray-500 dark:ring-neutral-400' : '',
               ].join(' ')}
-              onClick={() => void openDocument(doc.id)}
+              onClick={(e) => handleDocClick(e, doc, idx)}
               onContextMenu={(e) => handleContextMenu(e, { kind: 'doc', doc })}
               onDoubleClick={(e) => {
                 e.stopPropagation();
@@ -460,45 +753,6 @@ export default function DocumentListPanel({ collapsed = false, onExternalFileOpe
         })}
       </div>
 
-      {/* 外部文件区域 */}
-      {recentFiles.length > 0 && (
-        <>
-          <div className="mx-3 h-px bg-gray-200 dark:bg-neutral-700" />
-          <div className="shrink-0 max-h-36 overflow-y-auto py-1">
-            <div className="px-3 py-1 text-[11px] text-gray-400 dark:text-neutral-500 uppercase tracking-wide flex items-center gap-1">
-              <FolderIcon className="w-3 h-3" />
-              外部文件
-            </div>
-            {recentFiles.map((file) => (
-              <button
-                key={file.path}
-                className="w-full text-left px-3 py-1.5 text-xs text-gray-700 dark:text-neutral-200 hover:bg-gray-100 dark:hover:bg-neutral-700 transition-colors flex items-center gap-1.5"
-                onClick={async () => {
-                  const result = await openFile(file.path);
-                  if (result) onExternalFileOpened?.(result.tiptap_json);
-                }}
-                onContextMenu={(e) => {
-                  e.preventDefault();
-                  if (window.confirm('从列表中移除？')) {
-                    removeRecentFile(file.path);
-                  }
-                }}
-                title={file.path}
-              >
-                <DocumentIcon className="w-3.5 h-3.5 text-blue-400 shrink-0" />
-                <span className="truncate flex-1">{file.title}.md</span>
-                {currentExternalPath === file.path && isDirty && (
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
-                )}
-                <span className="text-[10px] text-gray-400 truncate max-w-[80px] shrink-0">
-                  {file.path.split(/[/\\]/).slice(-2, -1)[0] ?? ''}
-                </span>
-              </button>
-            ))}
-          </div>
-        </>
-      )}
-
       {/* 右键菜单 */}
       {contextMenu && (
         <ContextMenu
@@ -506,6 +760,8 @@ export default function DocumentListPanel({ collapsed = false, onExternalFileOpe
           y={contextMenu.y}
           target={contextMenu.target}
           onAction={handleMenuAction}
+          selectedDocIds={selectedDocIds}
+          selectedExtPaths={selectedExtPaths}
         />
       )}
 
@@ -533,6 +789,17 @@ export default function DocumentListPanel({ collapsed = false, onExternalFileOpe
           setConfirmDoc(null);
         }}
       />
+      {/* 批量删除确认 */}
+      <ConfirmModal
+        isOpen={batchDeleteOpen}
+        title="批量删除文档"
+        message={`确认删除选中的 ${selectedDocIds.size} 篇文档？文档将移入回收站，可在回收站中恢复。`}
+        confirmText={`删除 (${selectedDocIds.size})`}
+        cancelText="取消"
+        danger
+        onConfirm={batchDeleteDocs}
+        onCancel={() => setBatchDeleteOpen(false)}
+      />
       <ConfirmModal
         isOpen={importConfirmOpen}
         title="导入提示"
@@ -544,6 +811,37 @@ export default function DocumentListPanel({ collapsed = false, onExternalFileOpe
           setImportConfirmOpen(false);
           setPendingImportFolder(null);
         }}
+      />
+      {/* 外部文件移除确认 */}
+      <ConfirmModal
+        isOpen={!!externalRemoveConfirm}
+        title="移除外部文件"
+        message={
+          externalRemoveConfirm?.isDirty
+            ? `「${externalRemoveConfirm.path.split(/[/\\]/).pop() ?? ''}」有未保存的修改，是否保存后移除？`
+            : `确认将「${externalRemoveConfirm?.path.split(/[/\\]/).pop() ?? ''}」从列表中移除？`
+        }
+        confirmText={externalRemoveConfirm?.isDirty ? '保存并移除' : '确认移除'}
+        cancelText="取消"
+        secondaryText={externalRemoveConfirm?.isDirty ? '不保存' : undefined}
+        onSecondary={externalRemoveConfirm?.isDirty ? () => {
+          const path = externalRemoveConfirm!.path;
+          setExternalRemoveConfirm(null);
+          doRemoveExternalFile(path);
+        } : undefined}
+        danger={!externalRemoveConfirm?.isDirty}
+        onConfirm={() => {
+          const info = externalRemoveConfirm!;
+          setExternalRemoveConfirm(null);
+          if (info.isDirty) {
+            // 触发 Editor 保存，完成后 Editor 会发 save-external-complete 事件
+            externalRemovePathRef.current = info.path;
+            window.dispatchEvent(new CustomEvent('save-external-file'));
+          } else {
+            doRemoveExternalFile(info.path);
+          }
+        }}
+        onCancel={() => setExternalRemoveConfirm(null)}
       />
       <ImportProgressDialog
         isOpen={importing}
@@ -559,6 +857,8 @@ interface ContextMenuProps {
   y: number;
   target: DocMenuTarget;
   onAction: (action: string) => void;
+  selectedDocIds: Set<string>;
+  selectedExtPaths: Set<string>;
 }
 
 function showImportResultToast(report: ImportReport): void {
@@ -588,7 +888,7 @@ function showImportResultToast(report: ImportReport): void {
   });
 }
 
-function ContextMenu({ x, y, target, onAction }: ContextMenuProps) {
+function ContextMenu({ x, y, target, onAction, selectedDocIds, selectedExtPaths }: ContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ x, y });
 
@@ -613,12 +913,25 @@ function ContextMenu({ x, y, target, onAction }: ContextMenuProps) {
     switch (target.kind) {
       case 'doc': {
         const starred = target.doc.is_starred !== 0;
-        return [
-          { label: starred ? '取消收藏' : '加入收藏', action: 'toggle-star' },
-          { label: '重命名', action: 'rename' },
-          { label: '导出为 Markdown', action: 'export-md' },
-          { label: '删除', action: 'delete', danger: true },
-        ];
+        // 批量模式：选中 ≥2 且当前文档在选中集合中
+        const multi = selectedDocIds.size >= 2 && selectedDocIds.has(target.doc.id);
+        return multi
+          ? [{ label: `删除选中文档 (${selectedDocIds.size})`, action: 'batch-delete-docs', danger: true }]
+          : [
+              { label: starred ? '取消收藏' : '加入收藏', action: 'toggle-star' },
+              { label: '重命名', action: 'rename' },
+              { label: '导出为 Markdown', action: 'export-md' },
+              { label: '删除', action: 'delete', danger: true },
+            ];
+      }
+      case 'external': {
+        const multi = selectedExtPaths.size >= 2 && selectedExtPaths.has(target.path);
+        return multi
+          ? [{ label: `移除选中文件 (${selectedExtPaths.size})`, action: 'batch-remove-externals', danger: true }]
+          : [
+              { label: '打开文件所在位置', action: 'open-location' },
+              { label: '从列表中移除', action: 'remove', danger: true },
+            ];
       }
       case 'blank':
         return [];

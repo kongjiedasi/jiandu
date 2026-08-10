@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDocumentStore } from '../stores';
+import { pushToast } from '../stores/toastStore';
 import type { useEditor } from '@tiptap/react';
 
 interface UseSaveDocumentOptions {
@@ -92,6 +93,7 @@ export function useSaveDocument({ editor, onSaveExternal, hasExternalFile }: Use
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       setSaveState({ status: 'error', savedAt: null, errorMessage: message });
+      pushToast({ type: 'error', title: '保存失败', message, duration: 5000 });
     } finally {
       // 无论成功或失败，始终释放互斥锁
       isSavingRef.current = false;

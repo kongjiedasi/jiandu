@@ -11,8 +11,11 @@ interface LayoutProps {
   onSidebar2CollapseRequest?: () => void;
   showTrash?: boolean;
   onToggleTrash?: (show: boolean) => void;
+  showExternalFiles?: boolean;
   onExternalFileClick?: () => void;
+  onDocumentLibraryClick?: () => void;
   onExternalFileOpened?: (tiptapJson: string) => void;
+  onExternalFileClosed?: () => void;
 }
 
 function SidebarToggle({
@@ -111,8 +114,11 @@ export default function Layout({
   onSidebar2CollapseRequest,
   showTrash = false,
   onToggleTrash,
+  showExternalFiles = false,
   onExternalFileClick,
+  onDocumentLibraryClick,
   onExternalFileOpened,
+  onExternalFileClosed,
 }: LayoutProps) {
   const [s2ResizableWidth, setS2ResizableWidth] = useState(240);
   const s2Width = showTrash ? 0 : (sidebar2Collapsed ? 0 : s2ResizableWidth);
@@ -130,6 +136,8 @@ export default function Layout({
         <KnowledgeBasePanel
           onToggleTrash={onToggleTrash}
           onExternalFileClick={onExternalFileClick}
+          onDocumentLibraryClick={onDocumentLibraryClick}
+          externalFilesActive={showExternalFiles}
         />
       </aside>
 
@@ -141,7 +149,9 @@ export default function Layout({
           collapsed={sidebar2Collapsed}
           onCollapseRequest={onSidebar2CollapseRequest}
           showTrash={showTrash}
+          externalFilesOnly={showExternalFiles}
           onExternalFileOpened={onExternalFileOpened}
+          onExternalFileClosed={onExternalFileClosed}
         />
       </aside>
 
@@ -158,6 +168,7 @@ export default function Layout({
       )}
 
       <main className="relative flex flex-1 flex-col overflow-hidden bg-gray-50 dark:bg-neutral-950">
+        <ToastContainer />
         {!showTrash && (
           <div className="absolute top-2 right-3 z-20">
             <ThemeToggle />
@@ -171,7 +182,6 @@ export default function Layout({
       </main>
 
       <SettingsPanel />
-      <ToastContainer />
     </div>
   );
 }

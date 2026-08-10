@@ -12,6 +12,7 @@ import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import ImageWithHash, { setImageBasePath } from "./extensions/ImageWithHash";
 import { CodeBlockEnhanced } from "./extensions/CodeBlockEnhanced";
+import { HistoryReset, applyHistoryReset, getHistoryState, restoreHistoryState } from "./extensions/HistoryReset";
 import Underline from "@tiptap/extension-underline";
 import Link from "@tiptap/extension-link";
 import Toolbar from "./Toolbar";
@@ -106,6 +107,12 @@ export default function Editor({ externalContentJson }: EditorProps = {}) {
   activeDocRef.current = activeDocument;
   const currentExternalPathRef = useRef(currentExternalPath);
   currentExternalPathRef.current = currentExternalPath;
+  // 追踪上一次的外部文件路径，用于在切换时保存旧文件的撤销历史
+  const prevExternalPathRef = useRef<string | null>(null);
+  // 追踪上一次的内部文档 ID，切换文档时保存/恢复撤销历史
+  const prevDocIdRef = useRef<string | null>(null);
+  // 内部文档的真实脏状态（store.isDirty 会被 openDocument 提前清掉，用 ref 记录真相）
+  const isDocDirtyRef = useRef(false);
 
   // 供 useEditor 闭包访问最新 editor 实例
   const editorRef = useRef<ReturnType<typeof useEditor>>(null);
@@ -122,6 +129,7 @@ export default function Editor({ externalContentJson }: EditorProps = {}) {
         codeBlock: false,
         code: { HTMLAttributes: { class: "editor-inline-code" } },
       }),
+      HistoryReset,
       Underline,
       Link.configure({
         openOnClick: false,
@@ -189,10 +197,16 @@ export default function Editor({ externalContentJson }: EditorProps = {}) {
         return false;
       },
     },
-    onUpdate: () => {
-      setDirty(true);
+    onUpdate: ({ editor: ed }) => {
       if (currentExternalPathRef.current) {
+        const json = JSON.stringify(ed.getJSON());
+        useExternalFileStore.getState().updateDirtyFile(currentExternalPathRef.current, json);
         setExternalDirty(true);
+      } else {
+        setDirty(true);
+        // 内部文档脏标记：store.isDirty 会在 openDocument 时被清空，
+        // 用 ref 记录真实状态，供切换文档时判断是否需要保存撤销历史
+        isDocDirtyRef.current = true;
       }
     },
   });
@@ -210,6 +224,23 @@ export default function Editor({ externalContentJson }: EditorProps = {}) {
       return await saveFile(json);
     },
   });
+
+  // 监听来自 DocumentListPanel 的保存请求（右键移除脏外部文件时）
+  useEffect(() => {
+    const handler = async () => {
+      const ed = editorRef.current;
+      if (!ed || !currentExternalPathRef.current) return;
+      const json = JSON.stringify(ed.getJSON());
+      const ok = await saveFile(json);
+      // 仅保存成功才通知删除流程，失败时脏标记保留、不继续删除
+      if (ok) {
+        window.dispatchEvent(new CustomEvent('save-external-complete'));
+      }
+    };
+    window.addEventListener('save-external-file', handler);
+    return () => window.removeEventListener('save-external-file', handler);
+  }, [saveFile]);
+
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -225,6 +256,8 @@ export default function Editor({ externalContentJson }: EditorProps = {}) {
         e.preventDefault();
         const ed = editorRef.current;
         if (!ed) return;
+        // 代码块/行内代码内不允许创建链接
+        if (ed.isActive("codeBlock") || ed.isActive("code")) return;
         if (ed.isActive("link")) {
           ed.chain().focus().unsetLink().run();
         } else {
@@ -250,8 +283,41 @@ export default function Editor({ externalContentJson }: EditorProps = {}) {
   // 切换文档时重置编辑器内容（不触发 dirty）
   useEffect(() => {
     if (!editor) return;
+    const newDocId = activeDocument?.id ?? null;
+    const prevDocId = prevDocIdRef.current;
+
+    // ① 切换前：保存旧文档的脏内容和撤销历史
+    // store.isDirty 会被 openDocument 提前清为 false，用 ref 记录真实脏状态
+    if (prevDocId && prevDocId !== newDocId && isDocDirtyRef.current) {
+      const store = useDocumentStore.getState();
+      // 保存当前编辑器内容（未保存的编辑）
+      const contentJson = JSON.stringify(editor.getJSON());
+      store.saveDirtyContent(prevDocId, contentJson);
+      // 保存撤销历史
+      const histState = getHistoryState(editor.view.state);
+      if (histState) {
+        store.saveHistoryState(prevDocId, histState);
+      }
+    }
+    isDocDirtyRef.current = false;
+
     if (!activeDocument) {
-      editor.commands.clearContent(false);
+      // 关闭文档前如有脏内容，缓存起来
+      if (prevDocId && isDocDirtyRef.current) {
+        const store = useDocumentStore.getState();
+        store.saveDirtyContent(prevDocId, JSON.stringify(editor.getJSON()));
+        const histState = getHistoryState(editor.view.state);
+        if (histState) store.saveHistoryState(prevDocId, histState);
+      }
+      isDocDirtyRef.current = false;
+      const { state } = editor.view;
+      const emptyDoc = state.schema.nodeFromJSON({ type: 'doc', content: [] });
+      const tr = state.tr.replaceWith(0, state.doc.content.size, emptyDoc.content);
+      tr.setMeta('addToHistory', false);
+      tr.setMeta('preventUpdate', true);
+      applyHistoryReset(state, tr);
+      editor.view.dispatch(tr);
+      prevDocIdRef.current = null;
       return;
     }
     try {
@@ -274,10 +340,47 @@ export default function Editor({ externalContentJson }: EditorProps = {}) {
         }
       })();
 
-      editor.commands.setContent(content, { emitUpdate: false });
+      // 替换文档内容并重置历史
+      const { state } = editor.view;
+      const newNode = state.schema.nodeFromJSON(content);
+      const docContent = newNode.type.name === 'doc' ? newNode.content : newNode;
+      const tr = state.tr.replaceWith(0, state.doc.content.size, docContent);
+      tr.setMeta('addToHistory', false);
+      tr.setMeta('preventUpdate', true);
+      applyHistoryReset(state, tr);
+      editor.view.dispatch(tr);
+      // 清除 appendTransaction 产生的额外撤销记录，并在随后恢复已保存的撤销历史。
+      // 注意：resetHistory 的 rAF 回调在下一个动画帧执行，如果同步恢复历史，
+      // rAF 中的 resetHistory 会在恢复之后清空历史。因此将恢复也延迟到 rAF 中，
+      // 确保顺序为：resetHistory → restoreHistory。
+      editor.commands.resetHistory();
+      const restoreDocId = newDocId;
+      requestAnimationFrame(() => {
+        const ed = editorRef.current;
+        if (!ed) return;
+        ed.commands.resetHistory();
+
+        // ② 切换后：恢复当前文档的撤销历史（如果有保存的）
+        if (restoreDocId) {
+          const savedHist = useDocumentStore.getState().historyStates[restoreDocId];
+          if (savedHist) {
+            const histTr = ed.view.state.tr;
+            restoreHistoryState(ed.view.state, histTr, savedHist);
+            histTr.setMeta('preventUpdate', true);
+            ed.view.dispatch(histTr);
+            useDocumentStore.getState().clearHistoryState(restoreDocId);
+          }
+        }
+      });
     } catch {
       // content_json 不合法时清空，避免崩溃
-      editor.commands.clearContent(false);
+      const { state } = editor.view;
+      const emptyDoc = state.schema.nodeFromJSON({ type: 'doc', content: [] });
+      const tr = state.tr.replaceWith(0, state.doc.content.size, emptyDoc.content);
+      tr.setMeta('addToHistory', false);
+      tr.setMeta('preventUpdate', true);
+      applyHistoryReset(state, tr);
+      editor.view.dispatch(tr);
     }
 
     // 若从搜索面板打开，定位到关键词第一个出现位置
@@ -314,20 +417,131 @@ export default function Editor({ externalContentJson }: EditorProps = {}) {
         useDocumentStore.getState().setPendingSearchKeyword(null);
       }, 100);
     }
+
+    prevDocIdRef.current = newDocId;
     // editor 实例初始化后稳定，只依赖 activeDocument.id 变化
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeDocument?.id, editor]);
 
-  // 加载外部文件内容到编辑器
+  // 加载外部文件内容到编辑器，或外部文件关闭后恢复文档内容
   useEffect(() => {
-    if (externalContentJson && editor) {
+    if (!editor) return;
+    if (externalContentJson) {
       try {
+        // ① 切换前：保存上一个外部文件的撤销历史（如果它是脏的）
+        const prevPath = prevExternalPathRef.current;
+        const newPath = currentExternalPathRef.current;
+        if (prevPath && prevPath !== newPath) {
+          const store = useExternalFileStore.getState();
+          if (store.dirtyFiles[prevPath]) {
+            const histState = getHistoryState(editor.view.state);
+            if (histState) {
+              store.saveHistoryState(prevPath, histState);
+            }
+          }
+        }
+
         const json = JSON.parse(externalContentJson);
-        editor.commands.setContent(json);
+        // 替换文档内容且不加入撤销历史
+        const { state } = editor.view;
+        const newNode = state.schema.nodeFromJSON(json);
+        const content = newNode.type.name === 'doc' ? newNode.content : newNode;
+        const tr = state.tr.replaceWith(0, state.doc.content.size, content);
+        tr.setMeta('addToHistory', false);
+        tr.setMeta('preventUpdate', true);
+        // 在同一事务中重置撤销历史，确保无法撤销到加载前的空文档
+        applyHistoryReset(state, tr);
+        editor.view.dispatch(tr);
+        // appendTransaction（TableCellGuard/TableRowResizing）会在根事务之后创建额外事务，
+        // 这些事务没有 addToHistory:false，会写入撤销历史。resetHistory 清掉它们。
+        editor.commands.resetHistory();
+        // Strict Mode 重跑 effect 时可能还有后续事务，用 rAF 延迟再清一次
+        requestAnimationFrame(() => {
+          const ed = editorRef.current;
+          if (ed) {
+            ed.commands.resetHistory();
+          }
+        });
+
+        // ② 切换后：恢复当前文件的撤销历史（如果有保存的）
+        if (newPath) {
+          const savedHist = useExternalFileStore.getState().historyStates[newPath];
+          if (savedHist) {
+            // 在 rAF 清空之后恢复，确保顺序正确
+            requestAnimationFrame(() => {
+              const ed = editorRef.current;
+              if (!ed || currentExternalPathRef.current !== newPath) return;
+              const histTr = ed.view.state.tr;
+              restoreHistoryState(ed.view.state, histTr, savedHist);
+              histTr.setMeta('preventUpdate', true);
+              ed.view.dispatch(histTr);
+              useExternalFileStore.getState().clearHistoryState(newPath);
+            });
+          }
+        }
+
+        // 延迟设置基线：等所有同步 appendTransaction 完成后，以最终文档内容为比对基准。
+        const path = currentExternalPathRef.current;
+        if (path) {
+          setTimeout(() => {
+            const ed = editorRef.current;
+            if (!ed || currentExternalPathRef.current !== path) return;
+            const { dirtyFiles } = useExternalFileStore.getState();
+            if (!dirtyFiles[path]) {
+              const normalized = JSON.stringify(ed.getJSON());
+              useExternalFileStore.getState().setOriginalContent(path, normalized);
+            }
+          }, 0);
+        }
       } catch (e) {
         console.error('Failed to load external content:', e);
       }
+    } else {
+      // 外部文件关闭：先保存当前文件的撤销历史（如果是脏的），再恢复活动文档或清空
+      const prevPath = prevExternalPathRef.current;
+      if (prevPath && editor) {
+        const store = useExternalFileStore.getState();
+        if (store.dirtyFiles[prevPath]) {
+          const histState = getHistoryState(editor.view.state);
+          if (histState) {
+            store.saveHistoryState(prevPath, histState);
+          }
+        }
+      }
+      // 外部文件关闭，恢复活动文档内容或清空
+      const doc = activeDocRef.current;
+      if (doc) {
+        try {
+          const jsonParsed = JSON.parse(doc.content_json);
+          const { state } = editor.view;
+          const newNode = state.schema.nodeFromJSON(jsonParsed);
+          const content = newNode.type.name === 'doc' ? newNode.content : newNode;
+          const tr = state.tr.replaceWith(0, state.doc.content.size, content);
+          tr.setMeta('addToHistory', false);
+          tr.setMeta('preventUpdate', true);
+          applyHistoryReset(state, tr);
+          editor.view.dispatch(tr);
+        } catch {
+          const { state } = editor.view;
+          const emptyDoc = state.schema.nodeFromJSON({ type: 'doc', content: [] });
+          const tr = state.tr.replaceWith(0, state.doc.content.size, emptyDoc.content);
+          tr.setMeta('addToHistory', false);
+          tr.setMeta('preventUpdate', true);
+          applyHistoryReset(state, tr);
+          editor.view.dispatch(tr);
+        }
+      } else {
+        const { state } = editor.view;
+        const emptyDoc = state.schema.nodeFromJSON({ type: 'doc', content: [] });
+        const tr = state.tr.replaceWith(0, state.doc.content.size, emptyDoc.content);
+        tr.setMeta('addToHistory', false);
+        tr.setMeta('preventUpdate', true);
+        applyHistoryReset(state, tr);
+        editor.view.dispatch(tr);
+      }
     }
+    // 记录本次路径，供下次切换时判断是否为同文件
+    prevExternalPathRef.current = currentExternalPathRef.current;
   }, [externalContentJson, editor]);
 
   // Tauri 原生窗口级拖拽监听（WebView2 中标准 HTML5 dataTransfer 经常拿不到本地文件）
@@ -556,6 +770,9 @@ export default function Editor({ externalContentJson }: EditorProps = {}) {
       onDrop={handleDrop}
       onDragStart={handleDragStart}
     >
+      <div className="flex items-center border-b border-gray-200 dark:border-neutral-700 bg-gray-50 dark:bg-neutral-950 px-3 py-1.5 pr-[60px]">
+        <Toolbar editor={editor} onOpenLinkDialog={() => setLinkDialogOpen(true)} />
+      </div>
       {currentExternalPath && (
         <div className="flex items-center gap-2 px-3 py-1 bg-amber-50 dark:bg-amber-950/30 border-b border-amber-200 dark:border-amber-800 text-[11px] text-amber-800 dark:text-amber-200 shrink-0">
           <DocumentIcon className="w-3.5 h-3.5 shrink-0" />
@@ -567,39 +784,40 @@ export default function Editor({ externalContentJson }: EditorProps = {}) {
           )}
         </div>
       )}
-      <div className="flex items-center border-b border-gray-200 dark:border-neutral-700 bg-gray-50 dark:bg-neutral-950 px-3 py-1.5 pr-[60px]">
-        <Toolbar editor={editor} onOpenLinkDialog={() => setLinkDialogOpen(true)} />
-      </div>
       <div className="relative flex-1 overflow-y-auto">
         <TableToolbar editor={editor} />
-        <div className="px-12 pt-10 pb-4 flex items-center gap-4">
-          <input
-            type="text"
-            value={activeDocument?.title ?? ""}
-            onChange={(e) => updateTitle(e.target.value)}
-            placeholder="无标题"
-            className="flex-1 border-none bg-transparent text-3xl font-bold text-gray-900 dark:text-neutral-100 outline-none placeholder:text-gray-300 dark:placeholder:text-neutral-600"
-          />
-        </div>
+        {!currentExternalPath && (
+          <div className="px-12 pt-10 pb-4 flex items-center gap-4">
+            <input
+              type="text"
+              value={activeDocument?.title ?? ""}
+              onChange={(e) => updateTitle(e.target.value)}
+              placeholder="无标题"
+              className="flex-1 border-none bg-transparent text-3xl font-bold text-gray-900 dark:text-neutral-100 outline-none placeholder:text-gray-300 dark:placeholder:text-neutral-600"
+            />
+          </div>
+        )}
         <EditorContent editor={editor} className="h-full" />
       </div>
 
-      {/* 右上角悬浮：保存状态 + 历史版本 */}
-      <div className="absolute top-14 right-4 z-20 flex items-center gap-2 rounded-lg border border-gray-200/50 dark:border-neutral-700/50 bg-white/50 dark:bg-neutral-950/60 shadow-sm backdrop-blur-md px-2.5 py-1.5">
-        <SaveStatus
-          status={saveState.status}
-          savedAt={saveState.savedAt}
-          errorMessage={saveState.errorMessage}
-        />
-        <button
-          onClick={() => setHistoryOpen(true)}
-          disabled={!activeDocument}
-          title="历史版本"
-          className="rounded px-2 py-1 text-xs font-medium text-gray-600 dark:text-neutral-300 bg-gray-100/60 dark:bg-neutral-950/80 hover:bg-gray-200 dark:hover:bg-neutral-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-        >
-          历史版本
-        </button>
-      </div>
+      {/* 右上角悬浮：保存状态 + 历史版本（外部文件不显示） */}
+      {!currentExternalPath && (
+        <div className="absolute top-14 right-4 z-20 flex items-center gap-2 rounded-lg border border-gray-200/50 dark:border-neutral-700/50 bg-white/50 dark:bg-neutral-950/60 shadow-sm backdrop-blur-md px-2.5 py-1.5">
+          <SaveStatus
+            status={saveState.status}
+            savedAt={saveState.savedAt}
+            errorMessage={saveState.errorMessage}
+          />
+          <button
+            onClick={() => setHistoryOpen(true)}
+            disabled={!activeDocument}
+            title="历史版本"
+            className="rounded px-2 py-1 text-xs font-medium text-gray-600 dark:text-neutral-300 bg-gray-100/60 dark:bg-neutral-950/80 hover:bg-gray-200 dark:hover:bg-neutral-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            历史版本
+          </button>
+        </div>
+      )}
 
       {contextMenu && (
         <EditorContextMenu
@@ -611,7 +829,7 @@ export default function Editor({ externalContentJson }: EditorProps = {}) {
         />
       )}
 
-      {historyOpen && activeDocument && (
+      {historyOpen && activeDocument && !currentExternalPath && (
         <HistoryPanel
           docId={activeDocument.id}
           onClose={() => setHistoryOpen(false)}

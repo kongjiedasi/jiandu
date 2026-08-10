@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { Editor } from "@tiptap/react";
 import { useState, useEffect, useRef } from "react";
 import { isInTableCell } from "./extensions/TableCellGuard";
-import { pushToast } from "../stores/toastStore";
+import { useExternalFileStore } from "../stores/externalFileStore";
 
 interface ToolbarProps {
   editor: Editor;
@@ -59,7 +59,7 @@ function Divider() {
   return <div className="mx-1 h-5 w-px bg-gray-200 dark:bg-neutral-700" />;
 }
 
-function HeadingDropdown({ editor }: { editor: Editor }) {
+function HeadingDropdown({ editor, disabled }: { editor: Editor; disabled?: boolean }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -101,8 +101,9 @@ function HeadingDropdown({ editor }: { editor: Editor }) {
     <div ref={ref} className="relative">
       <button
         type="button"
-        onClick={() => setOpen(!open)}
-        className="flex items-center justify-center gap-0.5 rounded px-2 py-1 text-sm text-gray-600 dark:text-neutral-300 hover:bg-gray-100 dark:hover:bg-neutral-700 transition-colors min-w-[80px] h-[28px]"
+        onClick={() => !disabled && setOpen(!open)}
+        disabled={disabled}
+        className="flex items-center justify-center gap-0.5 rounded px-2 py-1 text-sm text-gray-600 dark:text-neutral-300 hover:bg-gray-100 dark:hover:bg-neutral-700 transition-colors min-w-[80px] h-[28px] disabled:opacity-50 disabled:cursor-not-allowed"
       >
         {currentLabel}
         <svg
@@ -142,18 +143,31 @@ function HeadingDropdown({ editor }: { editor: Editor }) {
 
 function guardTableCell(
   editor: Editor,
-  label: string,
+  _label: string,
   action: () => void,
 ): () => void {
   return () => {
-    if (isInTableCell(editor)) {
-      pushToast({
-        type: "warning",
-        message: `表格单元格内不支持${label}格式`,
-        duration: 2000,
-      });
-      return;
-    }
+    if (isInTableCell(editor)) return;
+    action();
+  };
+}
+
+function isInCodeBlock(editor: Editor): boolean {
+  return editor.isActive("codeBlock");
+}
+
+/** 代码块内禁止格式化操作（仅允许撤销/重做） */
+function guardCodeBlock(editor: Editor, action: () => void): () => void {
+  return () => {
+    if (isInCodeBlock(editor)) return;
+    action();
+  };
+}
+
+/** 行内代码内禁止格式化操作（仅允许撤销/重做） */
+function guardInlineCode(editor: Editor, action: () => void): () => void {
+  return () => {
+    if (editor.isActive("code")) return;
     action();
   };
 }
@@ -276,12 +290,39 @@ const HorizontalRuleIcon = () => (
 );
 
 export default function Toolbar({ editor, onOpenLinkDialog }: ToolbarProps) {
+  const [inCodeBlock, setInCodeBlock] = useState(() => editor.isActive("codeBlock"));
+  const [inTableCell, setInTableCell] = useState(() => isInTableCell(editor));
+  const [inInlineCode, setInInlineCode] = useState(() => editor.isActive("code"));
+  const [canUndo, setCanUndo] = useState(() => editor.can().undo());
+  const [canRedo, setCanRedo] = useState(() => editor.can().redo());
+  // 外部文件模式：无橙色标记（未修改）= 肯定不可撤销，比 history 插件更可靠
+  const externalDirty = useExternalFileStore((s) => s.isDirty);
+  const externalPath = useExternalFileStore((s) => s.currentExternalPath);
+  const undoDisabled = !canUndo || (!!externalPath && !externalDirty);
+
+  useEffect(() => {
+    const update = () => {
+      setInCodeBlock(editor.isActive("codeBlock"));
+      setInTableCell(isInTableCell(editor));
+      setInInlineCode(editor.isActive("code"));
+      // 撤销/重做状态随每次事务变化，需要追踪以正确置灰按钮
+      setCanUndo(editor.can().undo());
+      setCanRedo(editor.can().redo());
+    };
+    editor.on("selectionUpdate", update);
+    editor.on("transaction", update);
+    return () => {
+      editor.off("selectionUpdate", update);
+      editor.off("transaction", update);
+    };
+  }, [editor]);
+
   return (
     <div className="flex flex-1 flex-wrap items-center gap-0.5">
-      {/* 撤销 / 重做 */}
+      {/* 撤销 / 重做 — 代码块内可用 */}
       <ToolbarButton
         onClick={() => editor.chain().focus().undo().run()}
-        disabled={!editor.can().undo()}
+        disabled={undoDisabled}
         title="撤销 (Ctrl+Z)"
         tooltipOffset={16}
       >
@@ -289,7 +330,7 @@ export default function Toolbar({ editor, onOpenLinkDialog }: ToolbarProps) {
       </ToolbarButton>
       <ToolbarButton
         onClick={() => editor.chain().focus().redo().run()}
-        disabled={!editor.can().redo()}
+        disabled={!canRedo}
         title="重做 (Ctrl+Y)"
       >
         <RedoIcon />
@@ -298,35 +339,39 @@ export default function Toolbar({ editor, onOpenLinkDialog }: ToolbarProps) {
       <Divider />
 
       {/* 标题级别下拉 */}
-      <HeadingDropdown editor={editor} />
+      <HeadingDropdown editor={editor} disabled={inCodeBlock || inTableCell || inInlineCode} />
 
       <Divider />
 
       {/* 文字格式 */}
       <ToolbarButton
-        onClick={() => editor.chain().focus().toggleBold().run()}
+        onClick={guardInlineCode(editor, guardCodeBlock(editor, () => editor.chain().focus().toggleBold().run()))}
         isActive={editor.isActive("bold")}
+        disabled={inCodeBlock || inInlineCode}
         title="加粗 (Ctrl+B)"
       >
         <BoldIcon />
       </ToolbarButton>
       <ToolbarButton
-        onClick={() => editor.chain().focus().toggleItalic().run()}
+        onClick={guardInlineCode(editor, guardCodeBlock(editor, () => editor.chain().focus().toggleItalic().run()))}
         isActive={editor.isActive("italic")}
+        disabled={inCodeBlock || inInlineCode}
         title="斜体 (Ctrl+I)"
       >
         <ItalicIcon />
       </ToolbarButton>
       <ToolbarButton
-        onClick={() => editor.chain().focus().toggleUnderline().run()}
+        onClick={guardInlineCode(editor, guardCodeBlock(editor, () => editor.chain().focus().toggleUnderline().run()))}
         isActive={editor.isActive("underline")}
+        disabled={inCodeBlock || inInlineCode}
         title="下划线 (Ctrl+U)"
       >
         <UnderlineIcon />
       </ToolbarButton>
       <ToolbarButton
-        onClick={() => editor.chain().focus().toggleStrike().run()}
+        onClick={guardInlineCode(editor, guardCodeBlock(editor, () => editor.chain().focus().toggleStrike().run()))}
         isActive={editor.isActive("strike")}
+        disabled={inCodeBlock || inInlineCode}
         title="删除线"
       >
         <StrikeIcon />
@@ -336,19 +381,21 @@ export default function Toolbar({ editor, onOpenLinkDialog }: ToolbarProps) {
 
       {/* 列表 */}
       <ToolbarButton
-        onClick={guardTableCell(editor, "无序列表", () =>
+        onClick={guardInlineCode(editor, guardCodeBlock(editor, guardTableCell(editor, "无序列表", () =>
           editor.chain().focus().toggleBulletList().run(),
-        )}
+        )))}
         isActive={editor.isActive("bulletList")}
+        disabled={inCodeBlock || inTableCell || inInlineCode}
         title="无序列表"
       >
         <BulletListIcon />
       </ToolbarButton>
       <ToolbarButton
-        onClick={guardTableCell(editor, "有序列表", () =>
+        onClick={guardInlineCode(editor, guardCodeBlock(editor, guardTableCell(editor, "有序列表", () =>
           editor.chain().focus().toggleOrderedList().run(),
-        )}
+        )))}
         isActive={editor.isActive("orderedList")}
+        disabled={inCodeBlock || inTableCell || inInlineCode}
         title="有序列表"
       >
         <OrderedListIcon />
@@ -358,26 +405,29 @@ export default function Toolbar({ editor, onOpenLinkDialog }: ToolbarProps) {
 
       {/* 引用与代码 */}
       <ToolbarButton
-        onClick={guardTableCell(editor, "引用", () =>
+        onClick={guardInlineCode(editor, guardCodeBlock(editor, guardTableCell(editor, "引用", () =>
           editor.chain().focus().toggleBlockquote().run(),
-        )}
+        )))}
         isActive={editor.isActive("blockquote")}
+        disabled={inCodeBlock || inTableCell || inInlineCode}
         title="引用"
       >
         <BlockquoteIcon />
       </ToolbarButton>
       <ToolbarButton
-        onClick={() => editor.chain().focus().toggleCode().run()}
+        onClick={guardCodeBlock(editor, () => editor.chain().focus().toggleCode().run())}
         isActive={editor.isActive("code")}
+        disabled={inCodeBlock || inInlineCode}
         title="行内代码 (Ctrl+E)"
       >
         <InlineCodeIcon />
       </ToolbarButton>
       <ToolbarButton
-        onClick={guardTableCell(editor, "代码块", () =>
+        onClick={guardInlineCode(editor, guardCodeBlock(editor, guardTableCell(editor, "代码块", () =>
           editor.chain().focus().toggleCodeBlock().run(),
-        )}
+        )))}
         isActive={editor.isActive("codeBlock")}
+        disabled={inCodeBlock || inTableCell || inInlineCode}
         title="代码块"
       >
         <CodeBlockIcon />
@@ -387,29 +437,31 @@ export default function Toolbar({ editor, onOpenLinkDialog }: ToolbarProps) {
 
       {/* 插入 */}
       <ToolbarButton
-        onClick={() => {
+        onClick={guardInlineCode(editor, guardCodeBlock(editor, () => {
           if (editor.isActive("link")) {
             editor.chain().focus().unsetLink().run();
           } else {
             onOpenLinkDialog?.();
           }
-        }}
+        }))}
         isActive={editor.isActive("link")}
+        disabled={inCodeBlock || inInlineCode}
         title="链接 (Ctrl+K)"
       >
         <LinkIcon />
       </ToolbarButton>
       <ToolbarButton
-        onClick={guardTableCell(editor, "嵌套表格", () =>
+        onClick={guardInlineCode(editor, guardCodeBlock(editor, guardTableCell(editor, "嵌套表格", () =>
           editor.chain().focus().insertTable({ rows: 3, cols: 2, withHeaderRow: true }).run(),
-        )}
+        )))}
         isActive={editor.isActive("table")}
+        disabled={inCodeBlock || inTableCell || inInlineCode}
         title="插入表格 (3×2)"
       >
         <TableIcon />
       </ToolbarButton>
       <ToolbarButton
-        onClick={() => {
+        onClick={guardInlineCode(editor, guardCodeBlock(editor, () => {
           const input = document.createElement("input");
           input.type = "file";
           input.accept = "image/*";
@@ -422,15 +474,17 @@ export default function Toolbar({ editor, onOpenLinkDialog }: ToolbarProps) {
             }
           };
           input.click();
-        }}
+        }))}
+        disabled={inCodeBlock || inInlineCode}
         title="插入图片"
       >
         <ImageIcon />
       </ToolbarButton>
       <ToolbarButton
-        onClick={guardTableCell(editor, "分割线", () =>
+        onClick={guardInlineCode(editor, guardCodeBlock(editor, guardTableCell(editor, "分割线", () =>
           editor.chain().focus().setHorizontalRule().run(),
-        )}
+        )))}
+        disabled={inCodeBlock || inTableCell || inInlineCode}
         title="分割线"
       >
         <HorizontalRuleIcon />

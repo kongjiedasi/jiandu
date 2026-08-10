@@ -237,3 +237,40 @@ pub fn cmd_open_markdown_file(path: String) -> Result<OpenMarkdownResult, String
 
     Ok(OpenMarkdownResult { tiptap_json, title })
 }
+
+/// 在系统文件管理器中打开并选中指定文件
+#[tauri::command]
+pub fn cmd_reveal_file(path: String) -> Result<(), String> {
+    let path = std::path::PathBuf::from(path.trim());
+    if !path.exists() {
+        return Err("文件不存在".to_string());
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("explorer")
+            .args(["/select,", &path.to_string_lossy()])
+            .spawn()
+            .map_err(|e| format!("打开失败: {}", e))?;
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .args(["-R", &path.to_string_lossy()])
+            .spawn()
+            .map_err(|e| format!("打开失败: {}", e))?;
+    }
+
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    {
+        if let Some(parent) = path.parent() {
+            std::process::Command::new("xdg-open")
+                .arg(parent)
+                .spawn()
+                .map_err(|e| format!("打开失败: {}", e))?;
+        }
+    }
+
+    Ok(())
+}
