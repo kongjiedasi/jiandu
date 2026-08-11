@@ -275,20 +275,16 @@ export default function Editor({ externalContentJson }: EditorProps = {}) {
       handlePaste: (_view, event) => {
         const ed = editorRef.current;
         const extPath = currentExternalPathRef.current;
-        console.log("[Editor] handlePaste 触发, extPath:", extPath, "activeDoc:", !!activeDocRef.current);
-        if (!ed) { console.log("[Editor] handlePaste: ed 为空, 返回 false"); return false; }
+        if (!ed) return false;
 
         const files = event.clipboardData?.files;
-        console.log("[Editor] clipboardData.files:", files?.length ?? 0);
         if (files && files.length > 0) {
           const imageFiles = Array.from(files).filter(isImageFile);
           if (imageFiles.length > 0) {
             event.preventDefault();
-            console.log("[Editor] 检测到文件粘贴, 图片数:", imageFiles.length);
 
             // 外部文件：保存到 MD 同目录的 images/ 下
             if (extPath) {
-              console.log("[Editor] 外部文件粘贴（files 通道）");
               for (const file of imageFiles) {
                 void (async () => {
                   try {
@@ -319,43 +315,31 @@ export default function Editor({ externalContentJson }: EditorProps = {}) {
         }
 
         const items = event.clipboardData?.items;
-        if (!items) { console.log("[Editor] clipboardData.items 为空, 返回 false"); return false; }
-
-        const itemTypes = Array.from(items).map(i => i.type);
-        console.log("[Editor] clipboardData.items 类型:", itemTypes);
+        if (!items) return false;
 
         const imageItem = Array.from(items).find((item) =>
           item.type.startsWith("image/")
         );
-        if (!imageItem) {
-          console.log("[Editor] 未找到 image/ 类型 item, Tiptap 默认处理");
-          return false;
-        }
+        if (!imageItem) return false;
 
-        console.log("[Editor] 找到图片 item, type:", imageItem.type);
         event.preventDefault();
         const blob = imageItem.getAsFile();
-        if (!blob) { console.log("[Editor] getAsFile 返回 null"); return false; }
-        console.log("[Editor] blob 获取成功, type:", blob.type, "size:", blob.size);
+        if (!blob) return false;
 
         // 外部文件：保存到 MD 同目录的 images/ 下，用相对路径插入
         if (extPath) {
-          console.log("[Editor] 外部文件粘贴, 开始保存...");
           void (async () => {
             try {
               const arrayBuffer = await blob.arrayBuffer();
               const data = Array.from(new Uint8Array(arrayBuffer));
-              console.log("[Editor] 调用 cmd_save_external_image, mdPath:", extPath, "dataLen:", data.length);
               const result = await invoke<{ relative_path: string }>(
                 "cmd_save_external_image",
                 { mdPath: extPath, data, mime: blob.type || "image/png" },
               );
-              console.log("[Editor] cmd_save_external_image 成功, relative_path:", result.relative_path);
               ed.chain().focus().insertContent({
                 type: "image",
                 attrs: { src: result.relative_path },
               }).run();
-              console.log("[Editor] 图片节点已插入");
             } catch (err) {
               console.error("[Editor] 外部文件粘贴图片失败:", err);
             }
@@ -365,12 +349,10 @@ export default function Editor({ externalContentJson }: EditorProps = {}) {
 
         // 内部文档：走附件上传流程
         if (activeDocRef.current) {
-          console.log("[Editor] 内部文档粘贴, 走上传流程");
           void handleImageUploadRef.current(blob, "paste-image.png");
           return true;
         }
 
-        console.log("[Editor] 既非外部文件也非内部文档, 返回 false");
         return false;
       },
       handleDrop: (_view, event) => {

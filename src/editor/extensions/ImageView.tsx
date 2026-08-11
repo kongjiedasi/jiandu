@@ -157,17 +157,12 @@ export default function ImageView({ node, editor, getPos }: ReactNodeViewProps) 
   /** 复制图片到剪贴板（使用 Web Clipboard API，粘贴时可被编辑器识别） */
   const handleCopy = useCallback(async () => {
     try {
-      console.log("[ImageView] handleCopy 开始, src:", src?.substring(0, 80));
       if (!src) throw new Error("图片尚未加载");
       const response = await fetch(src);
-      console.log("[ImageView] fetch 完成, status:", response.status, "type:", response.headers.get("content-type"));
       const blob = await response.blob();
-      console.log("[ImageView] blob 创建完成, type:", blob.type, "size:", blob.size);
-      console.log("[ImageView] clipboard.write 支持:", typeof navigator.clipboard?.write);
       await navigator.clipboard.write([
         new ClipboardItem({ [blob.type]: blob }),
       ]);
-      console.log("[ImageView] clipboard.write 成功");
       setCopyState("copied");
     } catch (err) {
       console.error("[ImageView] 复制失败:", err);
