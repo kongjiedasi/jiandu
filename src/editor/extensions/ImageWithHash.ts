@@ -4,6 +4,7 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import ImageView from "./ImageView";
 
 let imageBasePath: string | null = null;
+let currentExternalMdPath: string | null = null;
 
 /** 设置附件根目录(通常是 data_dir),供 renderHTML 拼接绝对路径后转 asset URL */
 export function setImageBasePath(path: string) {
@@ -15,6 +16,11 @@ export function getImageBasePath(): string | null {
   return imageBasePath;
 }
 
+/** 设置当前外部 MD 文件路径，供 renderHTML 解析相对路径图片 */
+export function setCurrentExternalMdPath(path: string | null) {
+  currentExternalMdPath = path;
+}
+
 /** 根据 hash + filename 构建附件绝对路径（与后端 attachment 存储结构一致） */
 export function buildAttachmentPath(hash: string, filename: string): string | null {
   if (!imageBasePath || !hash || !filename) return null;
@@ -23,14 +29,65 @@ export function buildAttachmentPath(hash: string, filename: string): string | nu
 }
 
 /**
+ * 将外部 MD 文件中的图片 src 解析为本地绝对路径。
+ * 返回 null 表示：
+ *  - 远程 URL（http/https/data）→ 应由浏览器直接加载
+ *  - 无法解析（src 为空、externalMdPath 为空）
+ */
+export function resolveExternalImagePath(
+  src: string | undefined,
+  externalMdPath: string | null,
+): string | null {
+  if (!src || !externalMdPath) return null;
+
+  // 远程 URL → 不本地处理
+  if (src.startsWith("http://") || src.startsWith("https://") || src.startsWith("data:")) {
+    return null;
+  }
+
+  const mdDir = externalMdPath.replace(/[/\\][^/\\]*$/, "");
+
+  let absPath: string;
+  if (/^[a-zA-Z]:[/\\]/.test(src) || src.startsWith("\\\\")) {
+    absPath = src;
+  } else if (src.startsWith("/")) {
+    absPath = src;
+  } else {
+    absPath = mdDir + "/" + src;
+  }
+
+  // 标准化路径
+  const normalized = absPath.replace(/\\/g, "/").replace(/\/+/g, "/");
+  const parts = normalized.split("/");
+  const resolved: string[] = [];
+  for (const part of parts) {
+    if (part === "." || part === "") continue;
+    if (part === "..") {
+      resolved.pop();
+    } else {
+      resolved.push(part);
+    }
+  }
+  let finalPath = resolved.join("/");
+  if (!/^[a-zA-Z]:/.test(finalPath) && !finalPath.startsWith("/")) {
+    finalPath = "/" + finalPath;
+  }
+
+  return finalPath;
+}
+
+/**
  * 解析图片 src，处理 attachments/ jiandu://attachment/ 等协议路径，
  * 转为 WebView 可加载的 asset URL。若 src 为空或 hash+filename 可用，
  * 则优先从 hash+filename 重建（避免跨会话 asset URL 失效）。
+ *
+ * @param externalMdPath 外部 MD 文件的绝对路径，用于解析相对路径图片（非外部文件传 null）
  */
 export function resolveImageSrc(
   src: string | undefined,
   hash?: string | null,
   filename?: string | null,
+  externalMdPath?: string | null,
 ): string {
   // 1. attachments/ 相对路径 → 绝对路径 → asset URL
   if (src && src.startsWith("attachments/") && imageBasePath) {
@@ -77,15 +134,45 @@ export function resolveImageSrc(
     }
   }
 
-  // 4. 兜底：返回原 src 或空字符串
+  // 4. 外部 MD 文件的远程 URL → 原样返回，浏览器原生加载
+  //    本地路径由 ImageView 组件异步加载（cmd_load_external_image），此处不处理
+  if (src && externalMdPath) {
+    if (src.startsWith("http://") || src.startsWith("https://") || src.startsWith("data:")) {
+      return src;
+    }
+    // 本地路径：ImageView 会用 cmd_load_external_image 异步加载为 data URL
+    // 这里返回空字符串作为占位，避免显示无效的绝对路径
+    return "";
+  }
+
+  // 5. 兜底：返回原 src 或空字符串
   return src || "";
 }
 
-/** 将 attachments/ 相对路径或 niaoque:// 协议转为 file:// URL（供剪贴板使用） */
-export function resolveFileUrl(src: string, hash?: string, filename?: string): string | null {
-  if (!imageBasePath) return null;
-
+/** 将 attachments/ 相对路径、niaoque:// 协议或外部文件路径转为 file:// URL（供剪贴板使用） */
+export function resolveFileUrl(
+  src: string,
+  hash?: string,
+  filename?: string,
+  externalMdPath?: string | null,
+): string | null {
   let abs = "";
+
+  // 外部 MD 文件的本地路径 → 解析绝对路径
+  if (src && externalMdPath && !src.startsWith("http://") && !src.startsWith("https://") && !src.startsWith("data:")) {
+    const mdDir = externalMdPath.replace(/[/\\][^/\\]*$/, "");
+    if (/^[a-zA-Z]:[/\\]/.test(src) || src.startsWith("\\\\")) {
+      abs = src;
+    } else if (src.startsWith("/")) {
+      abs = src;
+    } else {
+      abs = mdDir + "/" + src;
+    }
+    abs = abs.replace(/\\/g, "/");
+    return "file:///" + abs;
+  }
+
+  if (!imageBasePath) return null;
 
   if (src.startsWith("attachments/")) {
     abs = imageBasePath.replace(/\\/g, "/") + "/" + src;
@@ -152,11 +239,17 @@ const ImageWithHash = Image.extend({
   renderHTML({ HTMLAttributes }) {
     let fileUrl = "";
 
-    // 使用共享函数解析可显示的 src
-    const src = resolveImageSrc(HTMLAttributes.src);
-
-    // 额外计算 file:// 格式路径（供 data-file-url 属性，用于剪贴板等场景）
     const rawSrc = HTMLAttributes.src;
+
+    // 外部文件本地图片：HTML 输出保留原始相对路径，保证 Ctrl+C/V 可用
+    // 内部文档/远程 URL：走 resolveImageSrc 正常解析
+    const isExternalLocal = !!(rawSrc && currentExternalMdPath
+      && !rawSrc.startsWith("http://") && !rawSrc.startsWith("https://") && !rawSrc.startsWith("data:")
+      && !rawSrc.startsWith("attachments/") && !rawSrc.startsWith("jiandu://"));
+
+    const src = isExternalLocal
+      ? rawSrc
+      : resolveImageSrc(rawSrc, undefined, undefined, currentExternalMdPath);
     if (rawSrc && rawSrc.startsWith("attachments/") && imageBasePath) {
       const abs = imageBasePath.replace(/\\/g, "/") + "/" + rawSrc;
       fileUrl = "file:///" + abs.replace(/\\/g, "/");
@@ -182,6 +275,13 @@ const ImageWithHash = Image.extend({
       const fUrl = buildAttachmentPath(HTMLAttributes.hash, HTMLAttributes.filename);
       if (fUrl) {
         fileUrl = "file:///" + fUrl.replace(/\\/g, "/");
+      }
+    }
+    // 外部 MD 文件的 file:// URL
+    if (!fileUrl && rawSrc && currentExternalMdPath) {
+      const fUrl = resolveFileUrl(rawSrc, HTMLAttributes.hash, HTMLAttributes.filename, currentExternalMdPath);
+      if (fUrl) {
+        fileUrl = fUrl;
       }
     }
 

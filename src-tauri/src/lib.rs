@@ -316,6 +316,9 @@ pub fn run() {
             // Logging
             commands::logging::cmd_open_log_dir,
             commands::logging::cmd_log_frontend_error,
+            // External Image（外部 MD 文件的图片加载/保存）
+            commands::external_image::cmd_load_external_image,
+            commands::external_image::cmd_save_external_image,
         ])
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { .. } = event {

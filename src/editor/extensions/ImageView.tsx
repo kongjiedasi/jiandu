@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNodeViewProps } from "@tiptap/react";
 import { NodeViewWrapper } from "@tiptap/react";
-import { writeImage } from "@tauri-apps/plugin-clipboard-manager";
-import { Image as TauriImage } from "@tauri-apps/api/image";
-import { resolveImageSrc } from "./ImageWithHash";
+import { invoke } from "@tauri-apps/api/core";
+import { resolveImageSrc, resolveExternalImagePath } from "./ImageWithHash";
 import { useExternalFileStore } from "../../stores/externalFileStore";
 import ImageLightbox from "./ImageLightbox";
 
@@ -50,6 +49,19 @@ function TrashIcon() {
   );
 }
 
+function BrokenImageIcon() {
+  return (
+    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"
+      className="text-gray-400">
+      <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+      <circle cx="8.5" cy="8.5" r="1.5" />
+      <polyline points="21 15 16 10 5 21" />
+      <line x1="3" y1="15" x2="9" y2="9" />
+    </svg>
+  );
+}
+
 export default function ImageView({ node, editor, getPos }: ReactNodeViewProps) {
   const { src: rawSrc, hash, filename } = node.attrs as {
     src: string;
@@ -61,12 +73,55 @@ export default function ImageView({ node, editor, getPos }: ReactNodeViewProps) 
   const [selected, setSelected] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const isExternalFile = !!useExternalFileStore((s) => s.currentExternalPath);
   const zoomBtnRef = useRef<HTMLButtonElement>(null);
   const copyBtnRef = useRef<HTMLButtonElement>(null);
   const deleteBtnRef = useRef<HTMLButtonElement>(null);
 
-  const src = resolveImageSrc(rawSrc, hash, filename);
+  const currentExternalPath = useExternalFileStore((s) => s.currentExternalPath);
+  const externalAbsPath = resolveExternalImagePath(rawSrc, currentExternalPath);
+
+  // 判断是否需要异步加载：外部文件 + (本地路径 或 远程 URL)
+  const isLocalExt = !!externalAbsPath;
+  const isRemoteExt = !!(rawSrc && currentExternalPath &&
+    (rawSrc.startsWith("http://") || rawSrc.startsWith("https://")));
+  const needsAsyncLoad = isLocalExt || isRemoteExt;
+
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(
+    needsAsyncLoad ? null : resolveImageSrc(rawSrc, hash, filename, currentExternalPath) || null
+  );
+  const [loadError, setLoadError] = useState(false);
+
+  useEffect(() => {
+    if (needsAsyncLoad) {
+      let cancelled = false;
+      const loadPath = isLocalExt ? externalAbsPath! : rawSrc!;
+
+      invoke<{ data_url: string }>("cmd_load_external_image", { path: loadPath })
+        .then((r) => {
+          if (!cancelled) {
+            setLoadedSrc(r.data_url);
+            setLoadError(false);
+          }
+        })
+        .catch((err) => {
+          if (!cancelled) {
+            console.warn("[ImageView] 图片加载失败:", loadPath, err);
+            setLoadError(true);
+          }
+        });
+      return () => { cancelled = true; };
+    }
+  }, [needsAsyncLoad, isLocalExt, externalAbsPath, rawSrc]);
+
+  // 非外部文件 → 同步解析
+  useEffect(() => {
+    if (!needsAsyncLoad) {
+      setLoadedSrc(resolveImageSrc(rawSrc, hash, filename, currentExternalPath) || null);
+      setLoadError(false);
+    }
+  }, [rawSrc, hash, filename, currentExternalPath, needsAsyncLoad]);
+
+  const src = loadedSrc ?? undefined;
 
   /** 监听编辑器选区变化 */
   useEffect(() => {
@@ -99,33 +154,20 @@ export default function ImageView({ node, editor, getPos }: ReactNodeViewProps) 
     setLightboxOpen(true);
   }, []);
 
-  /** 复制图片到剪贴板 */
+  /** 复制图片到剪贴板（使用 Web Clipboard API，粘贴时可被编辑器识别） */
   const handleCopy = useCallback(async () => {
     try {
-      // 用 Canvas 解码图片为 RGBA 像素数据，兼容所有格式
-      const img = document.createElement("img");
-      img.crossOrigin = "anonymous";
-      await new Promise<void>((resolve, reject) => {
-        img.onload = () => resolve();
-        img.onerror = () => reject(new Error("图片加载失败"));
-        img.src = src;
-      });
-
-      const canvas = document.createElement("canvas");
-      canvas.width = img.naturalWidth;
-      canvas.height = img.naturalHeight;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) throw new Error("无法创建 Canvas 上下文");
-      ctx.drawImage(img, 0, 0);
-      const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
-
-      // Image.new 接受 RGBA 像素数据 + 尺寸，不依赖 cargo feature
-      const tauriImg = await TauriImage.new(
-        new Uint8Array(data),
-        canvas.width,
-        canvas.height,
-      );
-      await writeImage(tauriImg);
+      console.log("[ImageView] handleCopy 开始, src:", src?.substring(0, 80));
+      if (!src) throw new Error("图片尚未加载");
+      const response = await fetch(src);
+      console.log("[ImageView] fetch 完成, status:", response.status, "type:", response.headers.get("content-type"));
+      const blob = await response.blob();
+      console.log("[ImageView] blob 创建完成, type:", blob.type, "size:", blob.size);
+      console.log("[ImageView] clipboard.write 支持:", typeof navigator.clipboard?.write);
+      await navigator.clipboard.write([
+        new ClipboardItem({ [blob.type]: blob }),
+      ]);
+      console.log("[ImageView] clipboard.write 成功");
       setCopyState("copied");
     } catch (err) {
       console.error("[ImageView] 复制失败:", err);
@@ -182,15 +224,7 @@ export default function ImageView({ node, editor, getPos }: ReactNodeViewProps) 
   }, [handleZoom, handleCopy, handleDelete, preventMouseDown]);
 
   const selectedClass = selected ? "image-wrapper-selected" : "";
-
-  // 外部文件：仅渲染纯图片
-  if (isExternalFile) {
-    return (
-      <NodeViewWrapper as="span" className="image-wrapper inline-block">
-        <img src={src} alt={filename || ""} draggable={true} />
-      </NodeViewWrapper>
-    );
-  }
+  const showPlaceholder = !src || loadError;
 
   return (
     <>
@@ -199,7 +233,18 @@ export default function ImageView({ node, editor, getPos }: ReactNodeViewProps) 
         className={`image-wrapper relative inline-block ${selectedClass}`}
         onClick={handleClick}
       >
-        <img src={src} alt={filename || ""} draggable={true} />
+        {showPlaceholder ? (
+          <div className="flex items-center justify-center w-40 h-40 bg-gray-100 border border-gray-300 rounded select-none">
+            <BrokenImageIcon />
+          </div>
+        ) : (
+          <img
+            src={src}
+            alt={filename || ""}
+            draggable={true}
+            onError={(e) => console.warn("[ImageView] 图片加载失败:", src, e)}
+          />
+        )}
 
         <div className="image-mask pointer-events-none" />
 

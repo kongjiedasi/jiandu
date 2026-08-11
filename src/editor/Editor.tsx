@@ -10,7 +10,7 @@ import { TableColumnResizing } from "./extensions/TableColumnResizing";
 import { TableCellGuard } from "./extensions/TableCellGuard";
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
-import ImageWithHash, { setImageBasePath } from "./extensions/ImageWithHash";
+import ImageWithHash, { setImageBasePath, setCurrentExternalMdPath } from "./extensions/ImageWithHash";
 import { CodeBlockEnhanced } from "./extensions/CodeBlockEnhanced";
 import { HistoryReset, applyHistoryReset, getHistoryState, restoreHistoryState } from "./extensions/HistoryReset";
 import Underline from "@tiptap/extension-underline";
@@ -150,6 +150,10 @@ export default function Editor({ externalContentJson }: EditorProps = {}) {
   activeDocRef.current = activeDocument;
   const currentExternalPathRef = useRef(currentExternalPath);
   currentExternalPathRef.current = currentExternalPath;
+  // 同步外部文件路径到图片解析模块，用于解析相对路径图片
+  useEffect(() => {
+    setCurrentExternalMdPath(currentExternalPath);
+  }, [currentExternalPath]);
   // 追踪上一次的外部文件路径，用于在切换时保存旧文件的撤销历史
   const prevExternalPathRef = useRef<string | null>(null);
   // 追踪上一次的内部文档 ID，切换文档时保存/恢复撤销历史
@@ -269,14 +273,44 @@ export default function Editor({ externalContentJson }: EditorProps = {}) {
         return false;
       },
       handlePaste: (_view, event) => {
-        if (!activeDocRef.current) return false;
+        const ed = editorRef.current;
+        const extPath = currentExternalPathRef.current;
+        console.log("[Editor] handlePaste 触发, extPath:", extPath, "activeDoc:", !!activeDocRef.current);
+        if (!ed) { console.log("[Editor] handlePaste: ed 为空, 返回 false"); return false; }
 
-        // 优先处理实际文件（如从资源管理器复制粘贴），避免使用系统缩略图
         const files = event.clipboardData?.files;
+        console.log("[Editor] clipboardData.files:", files?.length ?? 0);
         if (files && files.length > 0) {
           const imageFiles = Array.from(files).filter(isImageFile);
           if (imageFiles.length > 0) {
             event.preventDefault();
+            console.log("[Editor] 检测到文件粘贴, 图片数:", imageFiles.length);
+
+            // 外部文件：保存到 MD 同目录的 images/ 下
+            if (extPath) {
+              console.log("[Editor] 外部文件粘贴（files 通道）");
+              for (const file of imageFiles) {
+                void (async () => {
+                  try {
+                    const arrayBuffer = await file.arrayBuffer();
+                    const data = Array.from(new Uint8Array(arrayBuffer));
+                    const result = await invoke<{ relative_path: string }>(
+                      "cmd_save_external_image",
+                      { mdPath: extPath, data, mime: file.type || "image/png" },
+                    );
+                    ed.chain().focus().insertContent({
+                      type: "image",
+                      attrs: { src: result.relative_path },
+                    }).run();
+                  } catch (err) {
+                    console.error("[Editor] 外部文件粘贴失败:", err);
+                  }
+                })();
+              }
+              return true;
+            }
+
+            // 内部文档：走附件上传流程
             for (const file of imageFiles) {
               void handleImageUploadRef.current(file, file.name);
             }
@@ -285,19 +319,59 @@ export default function Editor({ externalContentJson }: EditorProps = {}) {
         }
 
         const items = event.clipboardData?.items;
-        if (!items) return false;
+        if (!items) { console.log("[Editor] clipboardData.items 为空, 返回 false"); return false; }
+
+        const itemTypes = Array.from(items).map(i => i.type);
+        console.log("[Editor] clipboardData.items 类型:", itemTypes);
 
         const imageItem = Array.from(items).find((item) =>
           item.type.startsWith("image/")
         );
-        if (!imageItem) return false;
+        if (!imageItem) {
+          console.log("[Editor] 未找到 image/ 类型 item, Tiptap 默认处理");
+          return false;
+        }
 
+        console.log("[Editor] 找到图片 item, type:", imageItem.type);
         event.preventDefault();
         const blob = imageItem.getAsFile();
-        if (blob) {
-          void handleImageUploadRef.current(blob, "paste-image.png");
+        if (!blob) { console.log("[Editor] getAsFile 返回 null"); return false; }
+        console.log("[Editor] blob 获取成功, type:", blob.type, "size:", blob.size);
+
+        // 外部文件：保存到 MD 同目录的 images/ 下，用相对路径插入
+        if (extPath) {
+          console.log("[Editor] 外部文件粘贴, 开始保存...");
+          void (async () => {
+            try {
+              const arrayBuffer = await blob.arrayBuffer();
+              const data = Array.from(new Uint8Array(arrayBuffer));
+              console.log("[Editor] 调用 cmd_save_external_image, mdPath:", extPath, "dataLen:", data.length);
+              const result = await invoke<{ relative_path: string }>(
+                "cmd_save_external_image",
+                { mdPath: extPath, data, mime: blob.type || "image/png" },
+              );
+              console.log("[Editor] cmd_save_external_image 成功, relative_path:", result.relative_path);
+              ed.chain().focus().insertContent({
+                type: "image",
+                attrs: { src: result.relative_path },
+              }).run();
+              console.log("[Editor] 图片节点已插入");
+            } catch (err) {
+              console.error("[Editor] 外部文件粘贴图片失败:", err);
+            }
+          })();
+          return true;
         }
-        return true;
+
+        // 内部文档：走附件上传流程
+        if (activeDocRef.current) {
+          console.log("[Editor] 内部文档粘贴, 走上传流程");
+          void handleImageUploadRef.current(blob, "paste-image.png");
+          return true;
+        }
+
+        console.log("[Editor] 既非外部文件也非内部文档, 返回 false");
+        return false;
       },
       handleDrop: (_view, event) => {
         // Tauri 原生 onDragDropEvent 已处理文件拖拽；此处仅阻止浏览器默认行为（防止导航到图片文件）
