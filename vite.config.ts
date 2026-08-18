@@ -27,7 +27,9 @@ export default defineConfig(async () => ({
       : undefined,
     watch: {
       // 3. tell Vite to ignore watching `src-tauri`
-      ignored: ["**/src-tauri/**"],
+      //    以及所有 .md 文件：外部 Markdown 保存时会写盘，
+      //    若 Vite 监听这些 .md 文件会触发整页重载（开发模式下「保存后跳转到文档库」的根因）
+      ignored: ["**/src-tauri/**", "**/*.md"],
     },
   },
   // 4. 预构建依赖，减少首次 dev server 冷启动时间

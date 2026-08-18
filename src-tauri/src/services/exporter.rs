@@ -466,6 +466,8 @@ fn render_node(node: &Value, out: &mut String, ctx: &RenderCtx) {
             } else {
                 out.push_str(&format!("![{}]({} \"{}\")", alt, src, title));
             }
+            // 图片是块级节点，渲染后需换行，否则后续的标题/段落文字会被拼接到图片同一行
+            out.push_str("\n\n");
         }
         "table" => {
             render_table(node, out);
@@ -1157,5 +1159,21 @@ mod tests {
         });
         let md = tiptap_json_to_md(&node);
         assert!(md.contains("`fn main()`"));
+    }
+
+    #[test]
+    fn test_tiptap_json_to_md_block_image_separated_from_following_block() {
+        // 块级图片后紧跟标题/段落时，图片行必须以换行结束，避免后续文字被拼到图片同一行
+        let node = json!({
+            "type": "doc",
+            "content": [
+                {"type": "image", "attrs": {"src": "a.png", "alt": "图"}},
+                {"type": "heading", "attrs": {"level": 2}, "content": [{"type": "text", "text": "标题"}]},
+                {"type": "paragraph", "content": [{"type": "text", "text": "正文"}]}
+            ]
+        });
+        let md = tiptap_json_to_md(&node);
+        assert!(md.contains("![图](a.png)\n\n## 标题"), "图片后应换行并空行，实际: {md}");
+        assert!(md.contains("## 标题\n\n正文"), "标题后应换行并空行，实际: {md}");
     }
 }

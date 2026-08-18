@@ -33,6 +33,12 @@ export function useSaveDocument({ editor, onSaveExternal, hasExternalFile }: Use
   activeDocumentRef.current = activeDocument;
   const saveDocumentRef = useRef(saveDocument);
   saveDocumentRef.current = saveDocument;
+  // 用 ref 持有最新的外部文件保存回调与状态，供 Ctrl+S 监听器读取，
+  // 避免 effect 因依赖稳定只注册一次导致读到过期的闭包值
+  const onSaveExternalRef = useRef(onSaveExternal);
+  onSaveExternalRef.current = onSaveExternal;
+  const hasExternalFileRef = useRef(hasExternalFile);
+  hasExternalFileRef.current = hasExternalFile;
 
   // 并发互斥标志：防止自动保存与手动保存同时执行导致内容静默覆盖
   const isSavingRef = useRef(false);
@@ -124,12 +130,6 @@ export function useSaveDocument({ editor, onSaveExternal, hasExternalFile }: Use
 
   // Ctrl+S 快捷键监听
   useEffect(() => {
-    // 用 ref 持有最新回调，避免 effect 重新注册
-    const onSaveExternalRef = { current: onSaveExternal };
-    onSaveExternalRef.current = onSaveExternal;
-    const hasExternalFileRef = { current: hasExternalFile };
-    hasExternalFileRef.current = hasExternalFile;
-
     function handleKeyDown(event: KeyboardEvent) {
       if ((event.ctrlKey || event.metaKey) && event.key === 's') {
         event.preventDefault();
