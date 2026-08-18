@@ -237,7 +237,7 @@ export default function ImageView({ node, editor, getPos }: ReactNodeViewProps) 
             src={src}
             alt={filename || ""}
             draggable={true}
-            onError={(e) => console.warn("[ImageView] 图片加载失败:", src, e)}
+            onError={(e) => { console.warn("[ImageView] 图片加载失败:", src, e); setLoadError(true); }}
           />
         )}
 
@@ -263,7 +263,7 @@ export default function ImageView({ node, editor, getPos }: ReactNodeViewProps) 
 
       {lightboxOpen && (
         <ImageLightbox
-          src={src}
+          src={src ?? ""}
           alt={filename || ""}
           onClose={() => setLightboxOpen(false)}
         />

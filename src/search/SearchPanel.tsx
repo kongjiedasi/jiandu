@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { useDocumentStore } from '../stores/documentStore';
 import { useNotebookStore } from '../stores/notebookStore';
+import { useExternalFileStore } from '../stores/externalFileStore';
 import type { SearchResult } from '../types';
 
 interface SearchPanelProps {
@@ -43,6 +44,7 @@ export default function SearchPanel({ onClose }: SearchPanelProps) {
 
   const { openDocument } = useDocumentStore();
   const { setActiveKb, fetchKnowledgeBases } = useNotebookStore();
+  const currentExternalPath = useExternalFileStore((s) => s.currentExternalPath);
 
   // 自动聚焦输入框
   useEffect(() => {
@@ -88,15 +90,25 @@ export default function SearchPanel({ onClose }: SearchPanelProps) {
     setLoading(true);
     setSearched(true);
     try {
-      const data = await invoke<SearchResult[]>('cmd_search_documents', { query: trimmed });
-      setResults(data);
+      if (currentExternalPath) {
+        // 外部文件：搜索文件内容
+        const data = await invoke<SearchResult[]>('cmd_search_external_file', {
+          path: currentExternalPath,
+          query: trimmed,
+        });
+        setResults(data);
+      } else {
+        // 内部文档：搜索数据库
+        const data = await invoke<SearchResult[]>('cmd_search_documents', { query: trimmed });
+        setResults(data);
+      }
     } catch (err) {
       console.error('[SearchPanel] 搜索失败:', err);
       setResults([]);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [currentExternalPath]);
 
   const handleQueryChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -126,13 +138,19 @@ export default function SearchPanel({ onClose }: SearchPanelProps) {
 
   const handleResultClick = useCallback(
     async (result: SearchResult) => {
+      // 外部文件搜索结果：通知编辑器定位到匹配文字，关闭面板
+      if (currentExternalPath) {
+        window.dispatchEvent(new CustomEvent('navigate-to-search-match', { detail: query.trim() }));
+        onClose();
+        return;
+      }
       onClose();
       setActiveKb(result.kb_id);
       await fetchKnowledgeBases();
       useDocumentStore.getState().setPendingSearchKeyword(query.trim());
       await openDocument(result.id);
     },
-    [onClose, setActiveKb, fetchKnowledgeBases, openDocument, query]
+    [onClose, setActiveKb, fetchKnowledgeBases, openDocument, query, currentExternalPath]
   );
 
   const snippetText = useCallback((result: SearchResult): string => {
@@ -179,7 +197,7 @@ export default function SearchPanel({ onClose }: SearchPanelProps) {
             value={query}
             onChange={handleQueryChange}
             onKeyDown={handleKeyDown}
-            placeholder="搜索文档..."
+            placeholder={currentExternalPath ? "在当前文件中搜索..." : "搜索文档..."}
             className="flex-1 text-sm outline-none bg-transparent text-gray-800 dark:text-neutral-100 placeholder:text-gray-400 dark:placeholder:text-neutral-500"
           />
           {loading && (
@@ -219,7 +237,7 @@ export default function SearchPanel({ onClose }: SearchPanelProps) {
         <div className="max-h-[360px] overflow-y-auto">
           {searched && !loading && results.length === 0 && (
             <div className="px-4 py-8 text-sm text-gray-400 dark:text-neutral-500 text-center">
-              未找到匹配文档
+              {currentExternalPath ? '未找到匹配内容' : '未找到匹配文档'}
             </div>
           )}
 
@@ -248,7 +266,9 @@ export default function SearchPanel({ onClose }: SearchPanelProps) {
         <div className="px-4 py-2 border-t border-gray-100 dark:border-neutral-700 bg-gray-50 dark:bg-neutral-900 text-[11px] text-gray-400 dark:text-neutral-500 flex items-center justify-between">
           <span>Enter 搜索 · Esc 关闭</span>
           <span>
-            {results.length > 0 ? `${results.length} 条结果` : searched && !loading ? '0 条结果' : ''}
+            {currentExternalPath
+              ? `${results.length} 处匹配`
+              : results.length > 0 ? `${results.length} 条结果` : searched && !loading ? '0 条结果' : ''}
           </span>
         </div>
       </div>

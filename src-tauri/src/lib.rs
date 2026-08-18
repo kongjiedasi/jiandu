@@ -294,6 +294,7 @@ pub fn run() {
             commands::attachment::cmd_delete_orphan_attachments,
             // Search
             commands::search::cmd_search_documents,
+            commands::search::cmd_search_external_file,
             // Import
             commands::import::cmd_import_markdown_paths,
             commands::import::cmd_cancel_import,

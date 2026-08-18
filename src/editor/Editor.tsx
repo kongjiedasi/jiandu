@@ -449,6 +449,42 @@ export default function Editor({ externalContentJson }: EditorProps = {}) {
     };
   }, []);
 
+  // 监听搜索结果导航事件（外部文件搜索 → 定位到匹配文字）
+  useEffect(() => {
+    const handleNavigateToMatch = (e: Event) => {
+      const query = (e as CustomEvent<string>).detail;
+      if (!query || !editor) return;
+      const ed = editorRef.current;
+      if (!ed) return;
+
+      const lowerQuery = query.toLowerCase();
+      let targetPos: number | null = null;
+
+      ed.state.doc.descendants((node, pos) => {
+        if (targetPos !== null) return false;
+        if (node.isText) {
+          const text = node.text || '';
+          const idx = text.toLowerCase().indexOf(lowerQuery);
+          if (idx !== -1) {
+            targetPos = pos + idx;
+            return false;
+          }
+        }
+        return true;
+      });
+
+      if (targetPos !== null) {
+        ed.chain()
+          .focus()
+          .setTextSelection({ from: targetPos, to: targetPos + query.length })
+          .scrollIntoView()
+          .run();
+      }
+    };
+    window.addEventListener('navigate-to-search-match', handleNavigateToMatch);
+    return () => window.removeEventListener('navigate-to-search-match', handleNavigateToMatch);
+  }, [editor]);
+
   // 切换文档时重置编辑器内容（不触发 dirty）
   useEffect(() => {
     if (!editor) return;
