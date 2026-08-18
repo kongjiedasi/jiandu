@@ -1,6 +1,8 @@
 use base64::Engine;
 use serde::Serialize;
 
+use crate::commands::data_dir::AppState;
+
 #[derive(Serialize)]
 pub struct LoadedImage {
     pub data_url: String,
@@ -80,14 +82,46 @@ fn ext_from_path(path: &str) -> &str {
 
 /// 加载图片（本地文件或远程 URL），返回 base64 data URL。
 /// 本地文件直接读取；远程 URL 通过 reqwest 下载，自动带 User-Agent + Referer。
+/// 结果按 path 缓存，避免切换文档时重复下载远程图片 / 重复读取本地图片。
 #[tauri::command]
-pub async fn cmd_load_external_image(path: String) -> Result<LoadedImage, String> {
-    // 远程 URL →
-    if path.starts_with("http://") || path.starts_with("https://") {
-        return load_remote_image(&path).await;
+pub async fn cmd_load_external_image(
+    state: tauri::State<'_, AppState>,
+    path: String,
+) -> Result<LoadedImage, String> {
+    // 1. 命中缓存直接返回
+    {
+        let cache = state
+            .image_cache
+            .lock()
+            .map_err(|e| format!("锁定图片缓存失败: {}", e))?;
+        if let Some(data_url) = cache.get(&path) {
+            return Ok(LoadedImage {
+                data_url: data_url.clone(),
+            });
+        }
     }
-    // 本地文件 →
-    load_local_image(&path)
+
+    // 2. 未命中：远程 URL → 下载；本地文件 → 读取
+    let loaded = if path.starts_with("http://") || path.starts_with("https://") {
+        load_remote_image(&path).await?
+    } else {
+        load_local_image(&path)?
+    };
+
+    // 3. 写入缓存（超出条数上限时整体清空，避免内存无限增长）
+    {
+        let mut cache = state
+            .image_cache
+            .lock()
+            .map_err(|e| format!("锁定图片缓存失败: {}", e))?;
+        const IMAGE_CACHE_MAX: usize = 200;
+        if cache.len() >= IMAGE_CACHE_MAX {
+            cache.clear();
+        }
+        cache.insert(path, loaded.data_url.clone());
+    }
+
+    Ok(loaded)
 }
 
 fn load_local_image(path: &str) -> Result<LoadedImage, String> {

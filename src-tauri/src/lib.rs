@@ -119,6 +119,7 @@ pub fn run() {
         .manage(AppState {
             data_dir_service: Mutex::new(data_dir_service),
             import_cancel: Arc::new(AtomicBool::new(false)),
+            image_cache: Mutex::new(std::collections::HashMap::new()),
         })
         .setup(move |app| {
             let pool = tauri::async_runtime::block_on(db::init_db(&data_dir_for_db))
