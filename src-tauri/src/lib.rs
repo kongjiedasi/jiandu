@@ -139,7 +139,13 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
-            // 如果通过 .md 文件路径启动第二个实例，通知前端打开文件
+            // 先恢复主窗口：最小化状态下 set_focus 不会恢复窗口，需先 unminimize + show
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+            // 再处理启动参数
             if let Some(file_path) = argv.iter().find(|a| a.ends_with(".md")) {
                 // 先存到全局静态（webview 未就绪时 emit 事件会丢失，前端靠命令拉取）
                 if let Ok(mut guard) = INITIAL_EXTERNAL_FILE.lock() {
@@ -150,10 +156,6 @@ pub fn run() {
                 // 无 .md 参数：用户双击了简牍图标本身，切回完整模式
                 let _ = app.emit("open-full-mode", ());
             }
-            let _ = app
-                .get_webview_window("main")
-                .expect("no main window")
-                .set_focus();
         }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
