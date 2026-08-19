@@ -18,6 +18,26 @@ pub async fn cmd_search_documents(
         .map_err(|e| e.to_string())
 }
 
+/// 按字符数安全截断字符串，避免在多字节字符中间切片导致 panic。
+/// `from_end` 为 true 时保留末尾 n 个字符，否则保留开头 n 个字符。
+fn truncate_chars(s: &str, n: usize, from_end: bool) -> &str {
+    let count = s.chars().count();
+    if count <= n {
+        return s;
+    }
+    if from_end {
+        match s.char_indices().nth(count - n) {
+            Some((idx, _)) => &s[idx..],
+            None => s,
+        }
+    } else {
+        match s.char_indices().nth(n) {
+            Some((idx, _)) => &s[..idx],
+            None => s,
+        }
+    }
+}
+
 /// 在外部 MD 文件中搜索关键词，返回匹配行及上下文
 #[tauri::command]
 pub fn cmd_search_external_file(
@@ -54,8 +74,8 @@ pub fn cmd_search_external_file(
             // 生成上下文摘要：前一行的后半 + 匹配行 + 后一行的前半
             let before = if i > 0 {
                 let prev = lines[i - 1].trim();
-                if prev.len() > 60 {
-                    format!("…{}", &prev[prev.len().saturating_sub(60)..])
+                if prev.chars().count() > 60 {
+                    format!("…{}", truncate_chars(prev, 60, true))
                 } else if prev.is_empty() {
                     String::new()
                 } else {
@@ -67,8 +87,8 @@ pub fn cmd_search_external_file(
 
             let after = if i + 1 < lines.len() {
                 let next = lines[i + 1].trim();
-                if next.len() > 60 {
-                    format!("{}…", &next[..60])
+                if next.chars().count() > 60 {
+                    format!("{}…", truncate_chars(next, 60, false))
                 } else if next.is_empty() {
                     String::new()
                 } else {
