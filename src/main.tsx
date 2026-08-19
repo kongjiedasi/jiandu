@@ -39,12 +39,12 @@ window.addEventListener(
       return;
     }
 
-    // // Ctrl+Shift+I / Cmd+Option+I（开发者工具）
-    // if ((e.ctrlKey || e.metaKey) && e.shiftKey && key === "i") {
-    //   e.preventDefault();
-    //   e.stopPropagation();
-    //   return;
-    // }
+    // Ctrl+Shift+I / Cmd+Option+I（开发者工具）
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && key === "i") {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
 
     // Ctrl+P / Cmd+P（打印）
     if ((e.ctrlKey || e.metaKey) && key === "p") {
