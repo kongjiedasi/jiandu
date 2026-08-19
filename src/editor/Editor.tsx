@@ -144,7 +144,7 @@ interface EditorProps {
 export default function Editor({ externalContentJson }: EditorProps = {}) {
   const { activeDocument, setDirty, updateTitle } = useDocumentStore();
   const { currentExternalPath, isDirty: isExternalDirty } = useExternalFileStore();
-  const { saveFile, setDirty: setExternalDirty } = useExternalFile();
+  const { saveFile } = useExternalFile();
   // 用 ref 穿透 useEditor 闭包，确保拖拽/粘贴时总能读到最新的 activeDocument
   const activeDocRef = useRef(activeDocument);
   activeDocRef.current = activeDocument;
@@ -154,6 +154,18 @@ export default function Editor({ externalContentJson }: EditorProps = {}) {
   useEffect(() => {
     setCurrentExternalMdPath(currentExternalPath);
   }, [currentExternalPath]);
+  // 尽早初始化图片附件根目录：不依赖 activeDocument 切换，避免文档图片在首次渲染时
+  // 因 basePath 未就绪（get_data_dir 异步返回）而被解析成相对路径导致加载失败
+  useEffect(() => {
+    (async () => {
+      try {
+        const status = await invoke<{ active_path: string }>("get_data_dir");
+        setImageBasePath(status.active_path);
+      } catch {
+        // 忽略，保持已有 basePath
+      }
+    })();
+  }, []);
   // 追踪上一次的外部文件路径，用于在切换时保存旧文件的撤销历史
   const prevExternalPathRef = useRef<string | null>(null);
   // 追踪上一次的内部文档 ID，切换文档时保存/恢复撤销历史
@@ -369,8 +381,10 @@ export default function Editor({ externalContentJson }: EditorProps = {}) {
     onUpdate: ({ editor: ed }) => {
       if (currentExternalPathRef.current) {
         const json = JSON.stringify(ed.getJSON());
+        // dirty 状态完全交给 updateDirtyFile 按基线判定：
+        // 之前这里无条件 setExternalDirty(true)，会在任何 onUpdate（即使内容未变）
+        // 时把 isDirty 置 true，导致打开外部文档就误显示「未保存」
         useExternalFileStore.getState().updateDirtyFile(currentExternalPathRef.current, json);
-        setExternalDirty(true);
       } else {
         setDirty(true);
         // 内部文档脏标记：store.isDirty 会在 openDocument 时被清空，

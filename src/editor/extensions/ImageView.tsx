@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNodeViewProps } from "@tiptap/react";
 import { NodeViewWrapper } from "@tiptap/react";
 import { invoke } from "@tauri-apps/api/core";
-import { resolveImageSrc, resolveExternalImagePath } from "./ImageWithHash";
+import { resolveImageSrc, resolveExternalImagePath, subscribeImageBasePath } from "./ImageWithHash";
 import { useExternalFileStore } from "../../stores/externalFileStore";
 import ImageLightbox from "./ImageLightbox";
 
@@ -119,6 +119,18 @@ export default function ImageView({ node, editor, getPos }: ReactNodeViewProps) 
       setLoadedSrc(resolveImageSrc(rawSrc, hash, filename, currentExternalPath) || null);
       setLoadError(false);
     }
+  }, [rawSrc, hash, filename, currentExternalPath, needsAsyncLoad]);
+
+  // imageBasePath 初始化完成后，重新解析内部文档图片。
+  // 首次渲染时 imageBasePath 可能尚未就绪（get_data_dir 异步返回），
+  // 此时解析成原始相对路径导致图片加载失败；basePath 就绪后订阅回调重新解析。
+  useEffect(() => {
+    if (needsAsyncLoad) return;
+    const unsub = subscribeImageBasePath(() => {
+      setLoadedSrc(resolveImageSrc(rawSrc, hash, filename, currentExternalPath) || null);
+      setLoadError(false);
+    });
+    return unsub;
   }, [rawSrc, hash, filename, currentExternalPath, needsAsyncLoad]);
 
   const src = loadedSrc ?? undefined;

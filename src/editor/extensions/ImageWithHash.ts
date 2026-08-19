@@ -5,15 +5,33 @@ import ImageView from "./ImageView";
 
 let imageBasePath: string | null = null;
 let currentExternalMdPath: string | null = null;
+const imageBasePathListeners = new Set<() => void>();
 
 /** 设置附件根目录(通常是 data_dir),供 renderHTML 拼接绝对路径后转 asset URL */
 export function setImageBasePath(path: string) {
   imageBasePath = path;
+  // 通知所有 ImageView 重新解析图片：首次渲染时 basePath 可能尚未初始化，
+  // 待 get_data_dir 异步返回后需要让已渲染的图片重新解析一次
+  imageBasePathListeners.forEach((fn) => {
+    try {
+      fn();
+    } catch {
+      // 单个订阅者异常不影响其余订阅者
+    }
+  });
 }
 
 /** 获取附件根目录（供剪贴板等模块使用） */
 export function getImageBasePath(): string | null {
   return imageBasePath;
+}
+
+/** 订阅 imageBasePath 变化，返回取消订阅函数 */
+export function subscribeImageBasePath(fn: () => void): () => void {
+  imageBasePathListeners.add(fn);
+  return () => {
+    imageBasePathListeners.delete(fn);
+  };
 }
 
 /** 设置当前外部 MD 文件路径，供 renderHTML 解析相对路径图片 */
