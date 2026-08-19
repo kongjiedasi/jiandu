@@ -37,3 +37,8 @@ dist-ssr
 # Temporary commit message files
 .commit-msg.txt
 .commit-msg*.txt
+
+# Test artifacts (Playwright MCP snapshots & external md test files)
+.playwright-mcp/
+ref-snapshot.yml
+test-external-md/
