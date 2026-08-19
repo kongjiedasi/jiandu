@@ -34,12 +34,12 @@ Check-Command "cargo"
 Write-Host "All dependencies found." -ForegroundColor Green
 
 # 2. Check branch
-# Write-Host "`n[2/5] Checking Git branch..." -ForegroundColor Yellow
-# $branch = git rev-parse --abbrev-ref HEAD
-# if ($branch -ne "main") {
-#     throw "Current branch is '$branch'. Release builds must be on 'main'. Run: git checkout main"
-# }
-# Write-Host "Branch: main OK" -ForegroundColor Green
+Write-Host "`n[2/5] Checking Git branch..." -ForegroundColor Yellow
+$branch = git rev-parse --abbrev-ref HEAD
+if ($branch -ne "main") {
+    throw "Current branch is '$branch'. Release builds must be on 'main'. Run: git checkout main"
+}
+Write-Host "Branch: main OK" -ForegroundColor Green
 
 # 3. Check working tree
 Write-Host "`n[3/5] Checking working tree..." -ForegroundColor Yellow
