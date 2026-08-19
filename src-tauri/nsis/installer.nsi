@@ -74,6 +74,9 @@ Var PassiveMode
 ; Custom page: whether to set 简牍 as the default .md handler
 Var SetMdDefaultCheckbox  ; checkbox control handle
 Var SetMdDefault          ; 1 = user opted in
+; 1 = user chose "uninstall only" on the reinstall page (same version),
+; installer should quit after uninstall instead of continuing to install
+Var UninstallOnly
 Var UpdateMode
 Var NoShortcutMode
 Var WixMode
@@ -331,6 +334,7 @@ Function PageLeaveReinstall
     ${If} $R1 = 1              ; User chose to add/reinstall
       Goto reinst_done
     ${Else}                    ; User chose to uninstall
+      StrCpy $UninstallOnly 1
       Goto reinst_uninstall
     ${EndIf}
   ${ElseIf} $R0 = 1 ; Upgrading
@@ -383,6 +387,12 @@ Function PageLeaveReinstall
       ; Other erros? show generic error message and return to select un/reinstall page
       MessageBox MB_ICONEXCLAMATION "$(unableToUninstall)"
       Abort
+    ${EndIf}
+
+    ; Uninstall succeeded. If the user only wanted to uninstall (same version),
+    ; quit the installer instead of continuing to the install pages.
+    ${If} $UninstallOnly = 1
+      Quit
     ${EndIf}
   reinst_done:
 FunctionEnd
