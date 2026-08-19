@@ -152,6 +152,12 @@
                     </Extension>
                 </ProgId>
                 <RegistryValue Root="HKCR" Key="{{../../bundle_id}}.{{ext}}\DefaultIcon" Value="&quot;[!Path]&quot;,0" Type="string" />
+                {{!-- 把 ProgId 写入 <ext>\OpenWithProgids，让简牍出现在右键「打开方式 → 选择其他应用」候选里。
+                     仅靠 Extension 会把 .md 默认指向简牍，但若扩展已有默认程序（如 MarkText）则不会被覆盖，
+                     且不会写 OpenWithProgids，导致简牍不在打开方式列表。 --}}
+                <RegistryKey Root="HKCR" Key=".{{ext}}\OpenWithProgids">
+                    <RegistryValue Name="{{../../bundle_id}}.{{ext}}" Type="string" Value="" />
+                </RegistryKey>
                 {{/each~}}
                 {{/each~}}
             </Component>
