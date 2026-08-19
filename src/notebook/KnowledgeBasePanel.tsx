@@ -13,6 +13,8 @@ interface KnowledgeBasePanelProps {
   onExternalFileClick?: () => void;
   onDocumentLibraryClick?: () => void;
   externalFilesActive?: boolean;
+  /** 外部文件启动模式：双击/打开方式打开外部文档时，隐藏文档库/回收站/设置 */
+  externalLaunchMode?: boolean;
 }
 
 type MenuTarget = { kind: 'kb'; id: string; name: string };
@@ -23,7 +25,7 @@ interface ContextMenuState {
   target: MenuTarget;
 }
 
-export default function KnowledgeBasePanel({ onToggleTrash, onExternalFileClick, onDocumentLibraryClick, externalFilesActive = false }: KnowledgeBasePanelProps) {
+export default function KnowledgeBasePanel({ onToggleTrash, onExternalFileClick, onDocumentLibraryClick, externalFilesActive = false, externalLaunchMode = false }: KnowledgeBasePanelProps) {
   const {
     knowledgeBases,
     activeKbId,
@@ -189,7 +191,7 @@ export default function KnowledgeBasePanel({ onToggleTrash, onExternalFileClick,
         </svg>
       </button>
 
-      <div className="relative mt-3" ref={dropdownRef}>
+      <div className={`relative mt-3 ${externalLaunchMode ? 'hidden' : ''}`} ref={dropdownRef}>
         <button
           onClick={() => {
             onToggleTrash?.(false);
@@ -270,7 +272,7 @@ export default function KnowledgeBasePanel({ onToggleTrash, onExternalFileClick,
       </div>
 
       {/* 分隔线 */}
-      <div className="w-7 h-px bg-gray-300 dark:bg-neutral-600 my-2" />
+      <div className={`w-7 h-px bg-gray-300 dark:bg-neutral-600 my-2 ${externalLaunchMode ? 'hidden' : ''}`} />
 
       {/* 外部文件按钮 */}
       <button
@@ -291,7 +293,7 @@ export default function KnowledgeBasePanel({ onToggleTrash, onExternalFileClick,
 
       <div className="flex-1" />
 
-      <div className="flex flex-col items-center w-full gap-1 mt-2">
+      <div className={`flex flex-col items-center w-full gap-1 mt-2 ${externalLaunchMode ? 'hidden' : ''}`}>
         <button
           onClick={() => onToggleTrash?.(true)}
           className="w-full h-10 flex items-center justify-center cursor-pointer text-gray-500 hover:bg-gray-200 hover:text-gray-800 active:scale-95 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-neutral-200 transition-all duration-150"

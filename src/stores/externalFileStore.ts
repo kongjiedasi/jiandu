@@ -33,25 +33,7 @@ interface ExternalFileState {
   loadRecentFiles: () => void;
 }
 
-const STORAGE_KEY = 'recent_external_files';
 const MAX_RECENT = 15;
-
-function loadFromStorage(): RecentFile[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as RecentFile[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveToStorage(files: RecentFile[]) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(files.slice(0, MAX_RECENT)));
-  } catch {
-    // 忽略 localStorage 写入失败
-  }
-}
 
 export const useExternalFileStore = create<ExternalFileState>((set, get) => ({
   currentExternalPath: null,
@@ -73,7 +55,6 @@ export const useExternalFileStore = create<ExternalFileState>((set, get) => ({
       files.unshift({ path, title, lastOpened: now });
       if (files.length > MAX_RECENT) files.pop();
     }
-    saveToStorage(files);
     const { dirtyFiles } = get();
     set({
       currentExternalPath: path,
@@ -139,7 +120,6 @@ export const useExternalFileStore = create<ExternalFileState>((set, get) => ({
 
   removeRecentFile: (path: string) => {
     const files = get().recentFiles.filter((f) => f.path !== path);
-    saveToStorage(files);
     set((state) => {
       const { [path]: _, ...restDirty } = state.dirtyFiles;
       const { [path]: __, ...restOrig } = state.originalContents;
@@ -149,6 +129,7 @@ export const useExternalFileStore = create<ExternalFileState>((set, get) => ({
   },
 
   loadRecentFiles: () => {
-    set({ recentFiles: loadFromStorage() });
+    // 最近打开的外部文件不做跨会话持久化，每次启动都从空列表开始
+    set({ recentFiles: [] });
   },
 }));

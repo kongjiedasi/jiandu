@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { open } from '@tauri-apps/plugin-dialog';
@@ -50,7 +51,28 @@ function AppContent() {
   const [showTrash, setShowTrash] = useState(false);
   const [showExternalFiles, setShowExternalFiles] = useState(false);
   const [externalContentJson, setExternalContentJson] = useState<string | null>(null);
+  // 外部文件启动模式：通过双击 .md / 打开方式 启动打开外部文档时，精简第一栏
+  const [externalLaunchMode, setExternalLaunchMode] = useState(false);
   const initializedRef = useRef(false);
+
+  const restoreDocumentLibrary = useCallback(async () => {
+    await fetchKnowledgeBases();
+    const saved = loadLayoutState();
+    if (saved?.lastKbId) {
+      const currentKbs = useNotebookStore.getState().knowledgeBases;
+      const kbExists = currentKbs.some((kb) => kb.id === saved.lastKbId);
+      if (kbExists) {
+        setActiveKb(saved.lastKbId);
+      }
+    }
+    if (saved?.lastDocId) {
+      setTimeout(() => {
+        void openDocument(saved.lastDocId!).catch(() => {
+          // 文档不存在或已删除，静默忽略
+        });
+      }, 150);
+    }
+  }, [fetchKnowledgeBases, setActiveKb, openDocument]);
 
   useEffect(() => {
     if (initializedRef.current) return;
@@ -59,32 +81,35 @@ function AppContent() {
     loadRecentFiles();
 
     const saved = loadLayoutState();
-    if (!saved) return;
 
-    if (typeof saved.sidebar2Collapsed === "boolean") {
+    if (typeof saved?.sidebar2Collapsed === "boolean") {
       setSidebar2Collapsed(saved.sidebar2Collapsed);
     }
 
     const restore = async () => {
-      await fetchKnowledgeBases();
-      if (saved.lastKbId) {
-        const currentKbs = useNotebookStore.getState().knowledgeBases;
-        const kbExists = currentKbs.some((kb) => kb.id === saved.lastKbId);
-        if (kbExists) {
-          setActiveKb(saved.lastKbId);
+      // 优先处理启动时通过命令行传入的外部 .md 文件（双击/打开方式启动），此时不恢复文档
+      try {
+        const initialPath = await invoke<string | null>('get_initial_external_file');
+        if (initialPath) {
+          // 尽早进入启动模式，减少第一栏闪现
+          setExternalLaunchMode(true);
+          const result = await openFile(initialPath);
+          if (result) {
+            setExternalContentJson(result.tiptap_json);
+            // 第二栏切到「外部文件」列表，而不是内部文档
+            setShowExternalFiles(true);
+            return;
+          }
         }
+      } catch {
+        // 非 Tauri 环境或命令不存在，忽略
       }
-      if (saved.lastDocId) {
-        setTimeout(() => {
-          void openDocument(saved.lastDocId!).catch(() => {
-            // 文档不存在或已删除，静默忽略
-          });
-        }, 150);
-      }
+
+      await restoreDocumentLibrary();
     };
 
     void restore();
-  }, [fetchKnowledgeBases, setActiveKb, openDocument, loadRecentFiles]);
+  }, [fetchKnowledgeBases, setActiveKb, openDocument, loadRecentFiles, openFile, restoreDocumentLibrary]);
 
   useEffect(() => {
     void refreshStarred();
@@ -128,6 +153,7 @@ function AppContent() {
           const result = await openFile(event.payload);
           if (result) {
             setExternalContentJson(result.tiptap_json);
+            setExternalLaunchMode(true);
           }
         });
         return unlisten;
@@ -139,6 +165,27 @@ function AppContent() {
     const promise = setup();
     return () => { promise.then((fn) => { try { fn(); } catch { /* ignore */ } }); };
   }, [openFile]);
+
+  // 双击简牍图标本身（第二次启动无 .md 参数）→ 切回完整模式
+  useEffect(() => {
+    const setup = async () => {
+      try {
+        const unlisten = await listen('open-full-mode', () => {
+          setExternalLaunchMode(false);
+          setShowExternalFiles(false);
+          setExternalContentJson(null);
+          useExternalFileStore.getState().closeExternalFile();
+          void restoreDocumentLibrary();
+        });
+        return unlisten;
+      } catch {
+        // 非 Tauri 环境（浏览器），忽略
+        return () => {};
+      }
+    };
+    const promise = setup();
+    return () => { promise.then((fn) => { try { fn(); } catch { /* ignore */ } }); };
+  }, [restoreDocumentLibrary]);
 
   // 拖拽 .md 文件到窗口时打开
   useEffect(() => {
@@ -204,6 +251,7 @@ function AppContent() {
     // 切回文档库视图，关闭外部文件面板和外部内容
     setShowExternalFiles(false);
     setExternalContentJson(null);
+    setExternalLaunchMode(false);
     useExternalFileStore.getState().closeExternalFile();
   };
 
@@ -240,6 +288,7 @@ function AppContent() {
       showTrash={showTrash}
       onToggleTrash={setShowTrash}
       showExternalFiles={showExternalFiles}
+      externalLaunchMode={externalLaunchMode}
       onExternalFileClick={handleExternalFileClick}
       onDocumentLibraryClick={handleDocumentLibraryClick}
       onExternalFileOpened={handleExternalFileOpened}

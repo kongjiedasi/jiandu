@@ -3,6 +3,7 @@ import { useSettingsPanelStore } from "../../stores/settingsPanelStore";
 import ThemeSection from "./ThemeSection";
 import BackupSection from "./BackupSection";
 import DataDirSection from "./DataDirSection";
+import DefaultProgramSection from "./DefaultProgramSection";
 
 export default function SettingsPanel() {
   const isOpen = useSettingsPanelStore((s) => s.isOpen);
@@ -72,6 +73,8 @@ export default function SettingsPanel() {
           <BackupSection />
           <div className="border-t border-neutral-200 dark:border-neutral-700" />
           <DataDirSection />
+          <div className="border-t border-neutral-200 dark:border-neutral-700" />
+          <DefaultProgramSection />
         </div>
       </aside>
     </div>

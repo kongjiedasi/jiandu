@@ -12,6 +12,11 @@ use commands::data_dir::AppState;
 use services::data_dir::DataDirService;
 use tauri_plugin_dialog::DialogExt;
 
+/// 启动时通过命令行传入的外部 .md 文件路径。
+/// 单实例插件在 webview 就绪前就拿到 argv，此时 emit 事件会丢失，
+/// 故先存入全局静态，前端启动后通过命令主动拉取。
+static INITIAL_EXTERNAL_FILE: Mutex<Option<String>> = Mutex::new(None);
+
 
 #[tauri::command]
 fn greet(name: &str) -> String {
@@ -36,6 +41,36 @@ async fn pick_data_dir(
         service.set_active_path(path)
     } else {
         Err("用户取消了目录选择".to_string())
+    }
+}
+
+/// 返回启动时通过命令行传入的外部 .md 文件路径（并清除），供前端启动时主动拉取。
+/// 优先读单实例插件存下的路径（二次启动），否则直接读进程 argv（首次启动，
+/// 避免单实例插件回调在 webview 就绪前未被触发导致路径丢失）。
+#[tauri::command]
+fn get_initial_external_file() -> Option<String> {
+    INITIAL_EXTERNAL_FILE
+        .lock()
+        .ok()
+        .and_then(|mut g| g.take())
+        .or_else(|| std::env::args().find(|a| a.ends_with(".md")))
+}
+
+/// 打开系统「默认应用」设置页，引导用户手动把 .md 关联到简牍。
+/// 精确定位到具体 App 的导航（COM IApplicationAssociationRegistrationUI）后续再增强。
+#[tauri::command]
+fn cmd_open_default_program_settings() -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("explorer.exe")
+            .arg("ms-settings:defaultapps")
+            .spawn()
+            .map_err(|e| format!("打开设置页失败: {}", e))?;
+        Ok(())
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        Err("此功能仅支持 Windows".to_string())
     }
 }
 
@@ -106,7 +141,14 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             // 如果通过 .md 文件路径启动第二个实例，通知前端打开文件
             if let Some(file_path) = argv.iter().find(|a| a.ends_with(".md")) {
+                // 先存到全局静态（webview 未就绪时 emit 事件会丢失，前端靠命令拉取）
+                if let Ok(mut guard) = INITIAL_EXTERNAL_FILE.lock() {
+                    *guard = Some(file_path.clone());
+                }
                 let _ = app.emit("open-external-file", file_path);
+            } else {
+                // 无 .md 参数：用户双击了简牍图标本身，切回完整模式
+                let _ = app.emit("open-full-mode", ());
             }
             let _ = app
                 .get_webview_window("main")
@@ -265,6 +307,8 @@ pub fn run() {
             commands::data_dir::get_data_dir,
             commands::data_dir::set_data_dir,
             pick_data_dir,
+            cmd_open_default_program_settings,
+            get_initial_external_file,
             // Knowledge Base
             commands::kb::cmd_create_kb,
             commands::kb::cmd_list_kbs,

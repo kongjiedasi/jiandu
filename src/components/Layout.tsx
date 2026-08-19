@@ -12,6 +12,7 @@ interface LayoutProps {
   showTrash?: boolean;
   onToggleTrash?: (show: boolean) => void;
   showExternalFiles?: boolean;
+  externalLaunchMode?: boolean;
   onExternalFileClick?: () => void;
   onDocumentLibraryClick?: () => void;
   onExternalFileOpened?: (tiptapJson: string) => void;
@@ -115,6 +116,7 @@ export default function Layout({
   showTrash = false,
   onToggleTrash,
   showExternalFiles = false,
+  externalLaunchMode = false,
   onExternalFileClick,
   onDocumentLibraryClick,
   onExternalFileOpened,
@@ -138,6 +140,7 @@ export default function Layout({
           onExternalFileClick={onExternalFileClick}
           onDocumentLibraryClick={onDocumentLibraryClick}
           externalFilesActive={showExternalFiles}
+          externalLaunchMode={externalLaunchMode}
         />
       </aside>
 
