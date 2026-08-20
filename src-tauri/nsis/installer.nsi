@@ -71,8 +71,6 @@ ${StrLoc}
 !define STARTMENUFOLDER "{{start_menu_folder}}"
 
 Var PassiveMode
-; Custom page: guide user to system settings to set 简牍 as the default .md handler
-Var SetMdDefaultButton    ; "Open Default Apps settings" button handle
 ; 1 = user chose "uninstall only" on the reinstall page (same version),
 ; installer should quit after uninstall instead of continuing to install
 Var UninstallOnly
@@ -172,6 +170,7 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 ; Installer pages, must be ordered as they appear
 ; 1. Welcome Page
 !define MUI_PAGE_CUSTOMFUNCTION_PRE SkipIfPassive
+!define MUI_WELCOMEPAGE_TEXT "$(welcomeText)"
 !insertmacro MUI_PAGE_WELCOME
 
 ; 2. License Page (if defined)
@@ -410,36 +409,10 @@ Var AppStartMenuFolder
 !endif
 !insertmacro MUI_PAGE_STARTMENU Application $AppStartMenuFolder
 
-; 7. Custom page: guide user to system settings to set 简牍 as the default .md handler
-Function OpenDefaultAppsSettings
-  ExecShell "open" "ms-settings:defaultapps"
-FunctionEnd
-
-Page custom SetMdDefaultPage
-Function SetMdDefaultPage
-  ; Skip in passive or silent mode
-  ${If} $PassiveMode = 1
-    Abort
-  ${EndIf}
-  ${If} ${Silent}
-    Abort
-  ${EndIf}
-  !insertmacro MUI_HEADER_TEXT "$(setDefaultMdTitle)" "$(setDefaultMdSubtitle)"
-  nsDialogs::Create 1018
-  Pop $0
-  ${IfThen} $(^RTL) = 1 ${|} nsDialogs::SetRTL $(^RTL) ${|}
-  ${NSD_CreateLabel} 0 0 100% 48u "$(setDefaultMdDescription)"
-  Pop $0
-  ${NSD_CreateButton} 0 60u 160u 24u "$(setDefaultMdButton)"
-  Pop $SetMdDefaultButton
-  ${NSD_OnClick} $SetMdDefaultButton OpenDefaultAppsSettings
-  nsDialogs::Show
-FunctionEnd
-
-; 8. Installation page
+; 7. Installation page
 !insertmacro MUI_PAGE_INSTFILES
 
-; 9. Finish page
+; 8. Finish page
 ;
 ; Don't auto jump to finish page after installation page,
 ; because the installation page has useful info that can be used debug any issues with the installer.
@@ -451,6 +424,7 @@ FunctionEnd
 ; Show run app after installation.
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_FUNCTION RunMainBinary
+!define MUI_FINISHPAGE_TEXT "$(setDefaultMdFinishText)"
 !define MUI_PAGE_CUSTOMFUNCTION_PRE SkipIfPassive
 !insertmacro MUI_PAGE_FINISH
 
@@ -512,15 +486,19 @@ FunctionEnd
   !include "{{this}}"
 {{/each}}
 
-; Custom strings for the "default .md handler" page
-LangString setDefaultMdTitle ${LANG_SIMPCHINESE} "默认打开方式"
-LangString setDefaultMdTitle ${LANG_ENGLISH} "Default program"
-LangString setDefaultMdSubtitle ${LANG_SIMPCHINESE} "在系统设置中将简牍设为 .md 的默认程序"
-LangString setDefaultMdSubtitle ${LANG_ENGLISH} "Set 简牍 as the default app for .md in system settings"
-LangString setDefaultMdDescription ${LANG_SIMPCHINESE} "Windows 11 限制安装程序直接修改默认程序。点击下方按钮打开系统设置，选择「简牍」作为 .md 文件的默认应用。"
-LangString setDefaultMdDescription ${LANG_ENGLISH} "Windows 11 prevents installers from changing default apps directly. Click the button below to open system settings and select 简牍 as the default app for .md files."
-LangString setDefaultMdButton ${LANG_SIMPCHINESE} "打开默认应用设置"
-LangString setDefaultMdButton ${LANG_ENGLISH} "Open Default Apps settings"
+; Custom strings for the "default .md handler" finish page link
+LangString setDefaultMdFinishText ${LANG_SIMPCHINESE} "简牍已安装完成。
+
+如需将简牍设为 .md 文件的默认打开程序，请在应用内「设置 → 默认程序」中一键跳转系统设置进行选择。"
+LangString setDefaultMdFinishText ${LANG_ENGLISH} "简牍 has been installed.
+
+To set 简牍 as the default app for .md files, open the app and go to Settings \u2192 Default Program to jump to system settings."
+LangString welcomeText ${LANG_SIMPCHINESE} "欢迎安装简牍。
+
+安装前请先关闭已运行的简牍，以免无法覆盖正在使用的程序文件。"
+LangString welcomeText ${LANG_ENGLISH} "Welcome to the 简牍 setup wizard.
+
+Please close any running instance of 简牍 before continuing, so the installer can overwrite files that may be in use."
 
 Function .onInit
   ${GetOptions} $CMDLINE "/P" $PassiveMode
