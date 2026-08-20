@@ -69,7 +69,7 @@ export default function DataDirSection() {
           数据目录
         </h3>
         <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-          绿色便携版优先使用程序目录下的 data/ 文件夹；不可写时自动 fallback 到系统目录。
+          优先使用程序目录下的 data/ 文件夹；不可写时自动 fallback 到系统目录。
         </p>
       </header>
 
@@ -109,8 +109,8 @@ export default function DataDirSection() {
         {status && (
           <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">
             {status.using_fallback
-              ? `当前使用 fallback 目录（便携目录 ${status.portable_writable ? "可写" : "不可写"}）`
-              : "当前使用便携目录"}
+              ? `当前使用 fallback 目录（程序目录 ${status.portable_writable ? "可写" : "不可写"}）`
+              : "当前使用程序目录"}
           </p>
         )}
       </div>

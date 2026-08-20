@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// 绿色便携版数据目录名称
+/// 数据目录名称
 const DATA_DIR_NAME: &str = "data";
 
 /// 目录检测与选择结果
@@ -21,17 +21,17 @@ pub struct DataDirService {
 }
 
 impl DataDirService {
-    /// 初始化数据目录服务：检测便携目录可写性，不可写则 fallback
+    /// 初始化数据目录服务：检测程序目录 data/ 可写性，不可写则 fallback
     pub fn new() -> Result<Self, String> {
         let portable = portable_data_dir()?;
         let portable_writable = is_dir_writable(&portable);
-        tracing::info!(path = %portable.display(), writable = portable_writable, "检测便携数据目录");
+        tracing::info!(path = %portable.display(), writable = portable_writable, "检测程序目录数据目录");
 
         let active_path = if portable_writable {
-            tracing::info!(path = %portable.display(), "使用便携数据目录");
+            tracing::info!(path = %portable.display(), "使用程序目录数据目录");
             portable
         } else {
-            tracing::warn!(path = %portable.display(), "便携数据目录不可写，尝试 fallback");
+            tracing::warn!(path = %portable.display(), "程序目录数据目录不可写，尝试 fallback");
             let fallback = fallback_data_dir()?;
             let fallback_writable = is_dir_writable(&fallback);
             tracing::info!(path = %fallback.display(), writable = fallback_writable, "检测 fallback 数据目录");
@@ -42,10 +42,10 @@ impl DataDirService {
                 tracing::error!(
                     portable = %portable.display(),
                     fallback = %fallback.display(),
-                    "便携目录和 fallback 目录均不可写"
+                    "程序目录和 fallback 目录均不可写"
                 );
                 return Err(format!(
-                    "数据目录均不可写：便携路径 [{}]，fallback 路径 [{}]",
+                    "数据目录均不可写：程序目录路径 [{}]，fallback 路径 [{}]",
                     portable.display(),
                     fallback.display()
                 ));
@@ -118,7 +118,7 @@ pub fn fallback_data_dir() -> Result<PathBuf, String> {
     Ok(PathBuf::from(local_app_data).join("简牍"))
 }
 
-/// 获取默认的便携版数据目录（exe 同级目录下的 data/）
+/// 获取默认的数据目录（exe 同级目录下的 data/）
 pub fn portable_data_dir() -> Result<PathBuf, String> {
     let dir = exe_dir()?;
     Ok(dir.join(DATA_DIR_NAME))
@@ -138,7 +138,7 @@ pub fn resolve_data_dir() -> Result<DataDirStatus, String> {
         (fallback.clone(), true)
     } else {
         return Err(format!(
-            "数据目录均不可写：便携路径 [{}]，fallback 路径 [{}]",
+            "数据目录均不可写：程序目录路径 [{}]，fallback 路径 [{}]",
             portable.display(),
             fallback.display()
         ));

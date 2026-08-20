@@ -2,7 +2,7 @@
 
 ## 1. 项目定位
 
-简牍是一款 Windows 离线绿色便携记事本，核心体验是类语雀的 WYSIWYG 编辑器 + 斜杠命令，所有功能在无网络环境下完全可用。
+简牍是一款 Windows 离线记事本，核心体验是类语雀的 WYSIWYG 编辑器 + 斜杠命令，所有功能在无网络环境下完全可用。
 
 ## 2. 目录结构红线
 
@@ -12,7 +12,7 @@ src/                   # 前端：按模块组织
 ├── components/, hooks/, stores/, utils/
 src-tauri/src/         # 后端：按类型分层
 ├── commands/, db/, models/, services/, utils/
-data/                  # 运行时数据（绿色便携）
+data/                  # 运行时数据
 ├── attachments/, db.sqlite
 ```
 

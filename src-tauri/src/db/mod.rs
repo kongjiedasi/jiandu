@@ -5,7 +5,7 @@ use std::str::FromStr;
 
 /// 初始化 SQLite 连接池并执行迁移
 ///
-/// `data_dir` 为绿色便携版数据目录（exe 同级 `data/`，或 fallback 路径）。
+/// `data_dir` 为数据目录（exe 同级 `data/`，或 fallback 路径）。
 /// 数据库文件为 `{data_dir}/db.sqlite`，不存在时自动创建（`mode=rwc`）。
 pub async fn init_db(data_dir: &Path) -> Result<SqlitePool, sqlx::Error> {
     // 确保数据目录存在

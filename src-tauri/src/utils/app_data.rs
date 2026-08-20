@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// 绿色便携版数据目录名称
+/// 数据目录名称
 const DATA_DIR_NAME: &str = "data";
 
 /// 获取可执行文件所在目录
@@ -37,7 +37,7 @@ pub fn fallback_data_dir() -> Result<PathBuf, String> {
     Ok(PathBuf::from(local_app_data).join("简牍"))
 }
 
-/// 获取默认的便携版数据目录（exe 同级目录下的 data/）
+/// 获取默认的数据目录（exe 同级目录下的 data/）
 pub fn portable_data_dir() -> Result<PathBuf, String> {
     let dir = exe_dir()?;
     Ok(dir.join(DATA_DIR_NAME))
@@ -71,7 +71,7 @@ pub fn resolve_data_dir() -> Result<DataDirStatus, String> {
         (fallback.clone(), true)
     } else {
         return Err(format!(
-            "数据目录均不可写：便携路径 [{}]，fallback 路径 [{}]",
+            "数据目录均不可写：程序目录路径 [{}]，fallback 路径 [{}]",
             portable.display(),
             fallback.display()
         ));

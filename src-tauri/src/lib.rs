@@ -77,7 +77,7 @@ fn cmd_open_default_program_settings() -> Result<(), String> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let data_dir_service = DataDirService::new()
-        .expect("启动失败：无法初始化数据目录服务（便携目录和 fallback 目录均不可写）");
+        .expect("启动失败：无法初始化数据目录服务（程序目录和 fallback 目录均不可写）");
 
     // 初始化日志系统（文件+stdout），必须在 tracing_subscriber 之前调用
     if let Err(e) = services::logging::init_logging(&data_dir_service.active_path) {

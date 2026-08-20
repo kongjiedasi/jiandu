@@ -1,12 +1,12 @@
 # 简牍
 
-一款面向 Windows 的离线绿色便携记事本，核心体验是类语雀的 WYSIWYG 编辑器 + 斜杠命令。所有功能在无网络环境下完全可用。
+一款面向 Windows 的离线记事本，核心体验是类语雀的 WYSIWYG 编辑器 + 斜杠命令。所有功能在无网络环境下完全可用。
 
 ## 技术栈
 
 - **前端**：React 19 + TypeScript + TailwindCSS + Vite
 - **后端**：Tauri 2 + Rust
-- **数据**：SQLite（绿色便携，数据存放在 `data/` 目录）
+- **数据**：SQLite（数据存放在 `data/` 目录）
 
 ## 启动项目
 
