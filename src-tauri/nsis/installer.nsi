@@ -481,7 +481,9 @@ FunctionEnd
   !include "{{this}}"
 {{/each}}
 
-; Custom strings for the finish page
+; Custom strings for the finish page and the WebView2 fallback prompt
+LangString webview2ManualInstallPrompt ${LANG_SIMPCHINESE} "自动下载或安装 WebView2 失败，简牍需要它才能正常运行。请手动下载安装后重新运行安装程序。$\r$\n$\r$\n是否立即打开 WebView2 官方下载页面？"
+LangString webview2ManualInstallPrompt ${LANG_ENGLISH} "Failed to download or install WebView2 automatically. 简牍 requires it to run. Please install it manually and restart the installer.$\r$\n$\r$\nOpen the official WebView2 download page now?"
 LangString setDefaultMdFinishText ${LANG_SIMPCHINESE} "简牍已安装完成。$\r$\n$\r$\n如需将简牍设为 .md 文件的默认打开程序，请在应用内「设置 → 默认程序」中一键跳转系统设置进行选择。"
 LangString setDefaultMdFinishText ${LANG_ENGLISH} "简牍 has been installed.$\r$\n$\r$\nTo set 简牍 as the default app for .md files, open the app and go to Settings \u2192 Default Program to jump to system settings."
 
@@ -579,7 +581,7 @@ Section WebView2
           DetailPrint "$(webview2DownloadSuccess)"
         ${Else}
           DetailPrint "$(webview2DownloadError)"
-          Abort "$(webview2AbortError)"
+          Call PromptWebview2ManualDownload
         ${EndIf}
         StrCpy $6 "$TEMP\MicrosoftEdgeWebview2Setup.exe"
         Goto install_webview2
@@ -611,7 +613,7 @@ Section WebView2
           DetailPrint "$(webview2InstallSuccess)"
         ${Else}
           DetailPrint "$(webview2InstallError)"
-          Abort "$(webview2AbortError)"
+          Call PromptWebview2ManualDownload
         ${EndIf}
       webview2_done:
     ${EndIf}
@@ -645,6 +647,14 @@ Section WebView2
     !endif
   ${EndIf}
 SectionEnd
+
+Function PromptWebview2ManualDownload
+  MessageBox MB_YESNO|MB_ICONINFORMATION "$(webview2ManualInstallPrompt)" IDYES open_webview2_url IDNO abort_install
+  open_webview2_url:
+    ExecShell open "https://developer.microsoft.com/zh-cn/microsoft-edge/webview2/"
+  abort_install:
+    Abort "$(webview2AbortError)"
+FunctionEnd
 
 Section Install
   SetOutPath $INSTDIR
