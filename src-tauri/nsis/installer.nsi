@@ -71,9 +71,8 @@ ${StrLoc}
 !define STARTMENUFOLDER "{{start_menu_folder}}"
 
 Var PassiveMode
-; Custom page: whether to set 简牍 as the default .md handler
-Var SetMdDefaultCheckbox  ; checkbox control handle
-Var SetMdDefault          ; 1 = user opted in
+; Custom page: guide user to system settings to set 简牍 as the default .md handler
+Var SetMdDefaultButton    ; "Open Default Apps settings" button handle
 ; 1 = user chose "uninstall only" on the reinstall page (same version),
 ; installer should quit after uninstall instead of continuing to install
 Var UninstallOnly
@@ -411,8 +410,12 @@ Var AppStartMenuFolder
 !endif
 !insertmacro MUI_PAGE_STARTMENU Application $AppStartMenuFolder
 
-; 7. Custom page: default .md handler
-Page custom SetMdDefaultPage SetMdDefaultPageLeave
+; 7. Custom page: guide user to system settings to set 简牍 as the default .md handler
+Function OpenDefaultAppsSettings
+  ExecShell "open" "ms-settings:defaultapps"
+FunctionEnd
+
+Page custom SetMdDefaultPage
 Function SetMdDefaultPage
   ; Skip in passive or silent mode
   ${If} $PassiveMode = 1
@@ -425,16 +428,12 @@ Function SetMdDefaultPage
   nsDialogs::Create 1018
   Pop $0
   ${IfThen} $(^RTL) = 1 ${|} nsDialogs::SetRTL $(^RTL) ${|}
-  ${NSD_CreateCheckbox} 0 28u 100% 24u "$(setDefaultMdCheckbox)"
-  Pop $SetMdDefaultCheckbox
-  ${NSD_SetState} $SetMdDefaultCheckbox 0
-  ${NSD_CreateLabel} 0 60u 100% 16u "$(setDefaultMdHint)"
+  ${NSD_CreateLabel} 0 0 100% 48u "$(setDefaultMdDescription)"
   Pop $0
-  ${NSD_SetFocus} $SetMdDefaultCheckbox
+  ${NSD_CreateButton} 0 60u 160u 24u "$(setDefaultMdButton)"
+  Pop $SetMdDefaultButton
+  ${NSD_OnClick} $SetMdDefaultButton OpenDefaultAppsSettings
   nsDialogs::Show
-FunctionEnd
-Function SetMdDefaultPageLeave
-  ${NSD_GetState} $SetMdDefaultCheckbox $SetMdDefault
 FunctionEnd
 
 ; 8. Installation page
@@ -516,12 +515,12 @@ FunctionEnd
 ; Custom strings for the "default .md handler" page
 LangString setDefaultMdTitle ${LANG_SIMPCHINESE} "默认打开方式"
 LangString setDefaultMdTitle ${LANG_ENGLISH} "Default program"
-LangString setDefaultMdSubtitle ${LANG_SIMPCHINESE} "选择 .md 文件的打开方式"
-LangString setDefaultMdSubtitle ${LANG_ENGLISH} "Choose how .md files are opened"
-LangString setDefaultMdCheckbox ${LANG_SIMPCHINESE} "将简牍设为 .md 文件的默认打开程序"
-LangString setDefaultMdCheckbox ${LANG_ENGLISH} "Set 简牍 as the default app for .md files"
-LangString setDefaultMdHint ${LANG_SIMPCHINESE} "未勾选也可稍后在应用的「设置 → 默认程序」中更改。"
-LangString setDefaultMdHint ${LANG_ENGLISH} "You can change this later in the app settings."
+LangString setDefaultMdSubtitle ${LANG_SIMPCHINESE} "在系统设置中将简牍设为 .md 的默认程序"
+LangString setDefaultMdSubtitle ${LANG_ENGLISH} "Set 简牍 as the default app for .md in system settings"
+LangString setDefaultMdDescription ${LANG_SIMPCHINESE} "Windows 11 限制安装程序直接修改默认程序。点击下方按钮打开系统设置，选择「简牍」作为 .md 文件的默认应用。"
+LangString setDefaultMdDescription ${LANG_ENGLISH} "Windows 11 prevents installers from changing default apps directly. Click the button below to open system settings and select 简牍 as the default app for .md files."
+LangString setDefaultMdButton ${LANG_SIMPCHINESE} "打开默认应用设置"
+LangString setDefaultMdButton ${LANG_ENGLISH} "Open Default Apps settings"
 
 Function .onInit
   ${GetOptions} $CMDLINE "/P" $PassiveMode
@@ -710,21 +709,15 @@ Section Install
   {{/each}}
 
   ; Create file associations
-  ; 简牍始终注册为「打开方式」候选（OpenWithProgids）；仅当安装时用户勾选，
-  ; 才设为 .md 的默认打开程序（替换前先备份原默认值）。
+  ; 简牍仅注册为「打开方式」候选（OpenWithProgids），不再尝试直接设为默认值。
+  ; Windows 11 的 UCPD 机制会阻止安装程序修改 UserChoiceLatest，因此改为在安装向导中
+  ; 引导用户前往系统设置手动选择默认程序。
   {{#each file_associations as |association| ~}}
     {{#each association.ext as |ext| ~}}
       WriteRegStr SHCTX "Software\Classes\${BUNDLEID}.{{ext}}" "" "{{association-description association.description ext}}"
       WriteRegStr SHCTX "Software\Classes\${BUNDLEID}.{{ext}}\DefaultIcon" "" "$\"$INSTDIR\${MAINBINARYNAME}.exe$\",0"
       WriteRegStr SHCTX "Software\Classes\${BUNDLEID}.{{ext}}\shell\open\command" "" "$\"$INSTDIR\${MAINBINARYNAME}.exe$\" $\"%1$\""
       WriteRegStr SHCTX "Software\Classes\.{{ext}}\OpenWithProgids" "${BUNDLEID}.{{ext}}" ""
-      ${If} $SetMdDefault = 1
-        ReadRegStr $R0 SHCTX "Software\Classes\.{{ext}}" ""
-        ${If} $R0 != ""
-          WriteRegStr SHCTX "Software\Classes\.{{ext}}\${BUNDLEID}.{{ext}}_backup" "" "$R0"
-        ${EndIf}
-        WriteRegStr SHCTX "Software\Classes\.{{ext}}" "" "${BUNDLEID}.{{ext}}"
-      ${EndIf}
     {{/each}}
   {{/each}}
   !insertmacro UPDATEFILEASSOC
@@ -858,7 +851,7 @@ Section Uninstall
   {{/each}}
 
   ; Delete app associations
-  ; 若安装时替换过 .md 默认值则恢复原值；随后删除 ProgId 与「打开方式」候选。
+  ; 兼容旧版本安装器：若曾经替换过 .md 默认值则恢复原值；随后删除 ProgId 与「打开方式」候选。
   {{#each file_associations as |association| ~}}
     {{#each association.ext as |ext| ~}}
       ReadRegStr $R0 SHCTX "Software\Classes\.{{ext}}\${BUNDLEID}.{{ext}}_backup" ""
