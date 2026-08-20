@@ -170,7 +170,6 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 ; Installer pages, must be ordered as they appear
 ; 1. Welcome Page
 !define MUI_PAGE_CUSTOMFUNCTION_PRE SkipIfPassive
-!define MUI_WELCOMEPAGE_TEXT "$(welcomeText)"
 !insertmacro MUI_PAGE_WELCOME
 
 ; 2. License Page (if defined)
@@ -486,19 +485,9 @@ FunctionEnd
   !include "{{this}}"
 {{/each}}
 
-; Custom strings for the "default .md handler" finish page link
-LangString setDefaultMdFinishText ${LANG_SIMPCHINESE} "简牍已安装完成。
-
-如需将简牍设为 .md 文件的默认打开程序，请在应用内「设置 → 默认程序」中一键跳转系统设置进行选择。"
-LangString setDefaultMdFinishText ${LANG_ENGLISH} "简牍 has been installed.
-
-To set 简牍 as the default app for .md files, open the app and go to Settings \u2192 Default Program to jump to system settings."
-LangString welcomeText ${LANG_SIMPCHINESE} "欢迎安装简牍。
-
-安装前请先关闭已运行的简牍，以免无法覆盖正在使用的程序文件。"
-LangString welcomeText ${LANG_ENGLISH} "Welcome to the 简牍 setup wizard.
-
-Please close any running instance of 简牍 before continuing, so the installer can overwrite files that may be in use."
+; Custom strings for the finish page
+LangString setDefaultMdFinishText ${LANG_SIMPCHINESE} "简牍已安装完成。如需将简牍设为 .md 文件的默认打开程序，请在应用内「设置 → 默认程序」中一键跳转系统设置进行选择。"
+LangString setDefaultMdFinishText ${LANG_ENGLISH} "简牍 has been installed. To set 简牍 as the default app for .md files, open the app and go to Settings \u2192 Default Program to jump to system settings."
 
 Function .onInit
   ${GetOptions} $CMDLINE "/P" $PassiveMode
